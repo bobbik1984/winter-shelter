@@ -2,16 +2,22 @@ class_name GameInput
 extends RefCounted
 
 ## 输入辅助（键盘为主）：
-## * ensure_joypad()：把手柄左摇杆 / A / X 写进 InputMap（移动、交互、探针）。
+## * ensure_joypad()：把手柄双摇杆 / A / X 写进 InputMap（移动、交互、探针）。
 ## * joy_to_key()：其余手柄键按当前情境转成等价键盘键，交给 GameDirector 的键盘处理逻辑。
 
-## 手柄：左摇杆移动、A 交互、X 探针（写进 InputMap）；其余按键转成等价键盘键处理。
+## 手柄：左摇杆移动、右摇杆环绕、A 交互、X 探针（写进 InputMap）；其余按键转成等价键盘键处理。
 static func ensure_joypad() -> void:
-	var axes := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0],
+	for action in ["camera_left", "camera_right"]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, 0.22)
+	var axes := {"camera_left": [JOY_AXIS_RIGHT_X, -1.0], "camera_right": [JOY_AXIS_RIGHT_X, 1.0],
+		"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0],
 		"move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
 	for action in axes:
 		if InputMap.has_action(action):
 			var e := InputEventJoypadMotion.new()
+			if action in ["camera_left", "camera_right"]:
+				e.device = -1
 			e.axis = axes[action][0]
 			e.axis_value = axes[action][1]
 			# InputMap 跨场景重载保留：已绑定就不再重复添加（R 重开会再次调用）

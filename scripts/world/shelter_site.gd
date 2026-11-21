@@ -75,7 +75,7 @@ func _ready() -> void:
 	_snow.set_shader_parameter("constructed_snow", true)
 	_snow.set_shader_parameter("site_snow_depth", clampf(TerrainHeight.snow_depth_at(global_position.x, global_position.z) / 2.5, 0.0, 1.0))
 	_snow.set_shader_parameter("site_ground_normal", TerrainHeight.normal_at(global_position.x, global_position.z))
-	if preset_id in ["RaisedCave", "BasicCave"]:
+	if preset_id in ["RaisedCave", "BasicCave", "Quinzhee", "SnowTrench", "TreeWell"]:
 		_snow.set_shader_parameter("constructed_normal_weight", 0.70)
 	_camp_snow = _snow.duplicate() as ShaderMaterial
 	_camp_snow.set_shader_parameter("packed_vertex_mask", true)
@@ -83,6 +83,8 @@ func _ready() -> void:
 		_terrain.snow_render_changed.connect(_sync_snow_render)
 		_sync_snow_render()
 	_wood = _snow_mat(EnvPalette.DEAD_WOOD, 0.3)
+	_wood.set_shader_parameter("surface_kind", 2)
+	_wood.set_shader_parameter("detail_strength", _detail.surface_detail_strength)
 	_bough = _snow_mat(EnvPalette.SPRUCE, 0.35)
 	_dark = StandardMaterial3D.new()
 	_dark.albedo_color = Color(0.05, 0.07, 0.12)
@@ -94,11 +96,12 @@ func _ready() -> void:
 	_glow.emission_energy_multiplier = 2.5
 	# 帐篷布：低饱和的苔绿帆布，和云杉 / 雪面同一套冷色环境里不刺眼。
 	_tent_mat = StandardMaterial3D.new()
-	_tent_mat.albedo_color = Color(0.46, 0.54, 0.44)
-	_tent_mat.roughness = 0.95
+	_tent_mat.vertex_color_use_as_albedo = true
+	_tent_mat.vertex_color_is_srgb = true
+	_tent_mat.roughness = 0.96
 	_tent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# 帐篷布在低角度阳光下容易整块变黑；用不受光的浅帆布色，仍然保留轮廓和雪地对比。
-	_tent_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tent_mat.backlight_enabled = true
+	_tent_mat.backlight = Color(0.12, 0.14, 0.10)
 	_bag_mat = StandardMaterial3D.new()
 	_bag_mat.albedo_color = Color(0.55, 0.32, 0.20)
 	_bag_mat.roughness = 0.9
@@ -263,7 +266,7 @@ func _ground_blend(s: int) -> void:
 	for i in seg:
 		var j := (i + 1) % seg
 		# Keep the passage floor clear of the ring of undisturbed snow.
-		if preset_id in ["BasicCave", "RaisedCave"] and (pin[i].z + pin[j].z) > 1.70 * inner:
+		if (pin[i].z + pin[j].z) > 1.70 * inner:
 			continue
 		st.add_vertex(pin[i]); st.add_vertex(pout[j]); st.add_vertex(pout[i])
 		st.add_vertex(pin[i]); st.add_vertex(pin[j]); st.add_vertex(pout[j])
@@ -340,9 +343,16 @@ func _dress_windthrow(s: int) -> void:
 func _model_visual(s: int) -> void:
 	if s <= 0:
 		return
-	var inst := (load(MODEL_DIR + preset_id + ".glb") as PackedScene).instantiate()
+	var inst := (load(MODEL_DIR + preset_id + ".glb") as PackedScene).instantiate() as Node3D
 	_visual.add_child(inst)
 	var drift := preset_id in ["RaisedCave", "BasicCave"]
+	if not drift:
+		# Follow the local snow plane without tipping the upright posts. All
+		# joined parts share the same frame, including the concealed bedding.
+		var grade_x := (_site_ground_y(Vector3.RIGHT) - _site_ground_y(Vector3.LEFT)) * 0.5
+		var grade_z := (_site_ground_y(Vector3.BACK) - _site_ground_y(Vector3.FORWARD)) * 0.5
+		inst.transform = Transform3D(Basis(Vector3(1, grade_x, 0), Vector3.UP,
+			Vector3(0, grade_z, 1)), Vector3.UP * _site_ground_y(Vector3.ZERO))
 	var glow_at := Vector3.INF
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -368,7 +378,12 @@ func _model_visual(s: int) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
-			var m := _model_material(src.resource_name if src else "")
+			var name_ := src.resource_name if src else ""
+			if label.begins_with("roofmat") or label.begins_with("thatch") or label in ["roof", "door"]:
+				name_ = "RoofThatch"
+			elif label in ["boughs", "floor", "bedthick"] and name_.get_slice(".", 0) == "Bough":
+				name_ = "ShelteredBedding"
+			var m := _model_material(name_)
 			if m:
 				mi.set_surface_override_material(i, m)
 		if label == "mound" and on:
@@ -394,6 +409,7 @@ func _model_visual(s: int) -> void:
 	if preset_id == "LeanTo" and s >= 5 and fire == null:
 		fire = Campfire.new()
 		fire.position = Vector3(0, 0, 2.0)
+		fire.position.y = _site_ground_y(fire.position)
 		add_child(fire)
 
 func _model_material(name_: String) -> Material:
@@ -405,11 +421,21 @@ func _model_material(name_: String) -> Material:
 		metal.albedo_color = Color(0.40, 0.48, 0.60)
 		metal.metallic = 0.4
 		metal.roughness = 0.45
+		var rock := _snow_mat(Color(0.33, 0.34, 0.38), 0.45)
+		rock.set_shader_parameter("surface_kind", 1)
+		rock.set_shader_parameter("detail_strength", _detail.surface_detail_strength)
+		var brush := _snow_mat(EnvPalette.SPRUCE.lerp(EnvPalette.DEAD_WOOD, 0.32), 0.31)
+		brush.set_shader_parameter("thatched_roof", true)
+		brush.set_shader_parameter("noise_scale", 0.95)
+		brush.set_shader_parameter("snow_softness", 0.17)
+		var bedding_mat := StandardMaterial3D.new()
+		bedding_mat.albedo_color = EnvPalette.SPRUCE.lerp(EnvPalette.DRY_GRASS, 0.25)
+		bedding_mat.roughness = 1.0
 		var grass := StandardMaterial3D.new()
 		grass.albedo_color = EnvPalette.DRY_GRASS
 		grass.roughness = 0.95
 		_model_mats = {"Snow": _snow, "SnowIn": inner, "Dark": _dark, "Bough": _bough, "Wood": _wood, "Glow": _glow,
-			"Rock": _snow_mat(Color(0.33, 0.34, 0.38), 0.45), "Metal": metal, "Grass": grass}
+			"Rock": rock, "Metal": metal, "Grass": grass, "RoofThatch": brush, "ShelteredBedding": bedding_mat}
 	return _model_mats.get(name_.get_slice(".", 0))
 
 ## 旧版程序化外观（没有模型文件时）。
@@ -688,41 +714,45 @@ func _process(_delta: float) -> void:
 func _tent_visual(s: int) -> void:
 	if s <= 0:
 		return
-	# 1 阶：草甸 / 地面隔热（即使还没支帐篷，也已经铺好）
-	_box(Vector3(0, 0.025, -0.1), Vector3(2.1, 0.05, 2.4), _bough)
+	var bed := Vector3(-0.36, 0, -0.10)
+	bed.y = _site_ground_y(bed)
+	# Lay boughs along the pitch, keeping the front and the stove side clear.
+	var bedding := CampGroundDress.bough_mesh()
+	for i in 4:
+		var mat := MeshInstance3D.new()
+		mat.mesh = bedding
+		mat.material_override = _bough
+		mat.position = Vector3(bed.x, 0, -0.90 + i * 0.48)
+		mat.position.y = _site_ground_y(mat.position) + 0.06
+		mat.rotation.y = PI * (i % 2)
+		mat.scale = Vector3(1.12, 0.62, 1.0)
+		_visual.add_child(mat)
 	if s >= 2:
-		# 帐篷本体：三棱柱 + 两端门帘；沿 Z 轴是脊线。
-		var pm := PrismMesh.new()
-		pm.size = Vector3(2.6, 1.45, 2.9)
 		var shell := MeshInstance3D.new()
-		shell.mesh = pm
+		shell.name = "PitchedCanvas"
+		shell.mesh = preload("res://scripts/world/tent_canvas.gd").build(_site_ground_y, s >= 5)
 		shell.material_override = _tent_mat
-		shell.position = Vector3(0, 0.72, -0.05)
 		_visual.add_child(shell)
-		# 入口暗帘（+Z 端）
-		_box(Vector3(0, 0.34, 1.38), Vector3(0.85, 0.6, 0.04), _dark)
-		# 两根脊杆 + 四根短地钉
-		for x in [-1.15, 1.15]:
-			_cyl(Vector3(x, 0.0, 0.0), 0.025, 1.5, _wood)
-		for p in [Vector3(-1.35, 0.02, 1.35), Vector3(1.35, 0.02, 1.35), Vector3(-1.35, 0.02, -1.35), Vector3(1.35, 0.02, -1.35)]:
-			_cyl(p, 0.018, 0.18, _wood)
 	if s >= 3:
-		# 小火盆 + 烟囱（在帐篷内部靠入口，不挡睡袋）
-		var pan := _cyl(Vector3(0.72, 0.12, 0.45), 0.16, 0.08, _dark)
-		pan.scale = Vector3(1.0, 1.0, 0.85)
-		_cyl(Vector3(0.72, 0.44, 0.45), 0.035, 1.15, _dark)
+		var stove := Vector3(0.72, 0, 0.45)
+		stove.y = _site_ground_y(stove)
+		_cyl(stove + Vector3.UP * 0.12, 0.17, 0.12, _dark)
+		_cyl(stove + Vector3.UP * 0.78, 0.045, 1.32, _dark)
+		_cyl(stove + Vector3.UP * 1.44, 0.060, 0.06, _dark)
 		if fire == null:
 			fire = Campfire.new()
 			fire.name = "TentFirePan"
-			fire.position = Vector3(0.72, 0.12, 0.45)
+			fire.position = stove + Vector3.UP * 0.12
 			fire.warm_radius = OldSpruces.tuning().tent_fire_warm_radius_m
 			add_child(fire)
 	if s >= 4:
-		# 睡袋 / 防潮垫：必须铺在草甸上
-		_box(Vector3(-0.45, 0.10, -0.15), Vector3(0.78, 0.14, 1.85), _bag_mat)
+		# Lofted footbox and hood can be seen through the separated door flaps.
+		_sphere(bed + Vector3.UP * 0.15, 1.0, Vector3(0.38,0.15,0.92), _bag_mat)
+		var hood := bed + Vector3(0,0,0.65)
+		hood.y = _site_ground_y(hood) + 0.17
+		_sphere(hood, 1.0, Vector3(0.34,0.17,0.29), _bag_mat)
+		_sphere(hood + Vector3(0,0.11,-0.04), 1.0, Vector3(0.22,0.065,0.15), _dark)
 	if s >= 5:
-		# 门帘压边 + 帐篷里的柴堆
-		_box(Vector3(0, 0.06, 1.58), Vector3(1.15, 0.08, 0.18), _tent_mat)
 		refresh_pile()
 
 ## 雪堆屋：雪丘一阶阶长高；插着当标记的木棍；掏空后才有洞口。本节点入口 = +Z。

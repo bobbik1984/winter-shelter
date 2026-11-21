@@ -59,6 +59,24 @@ func drag(idx: int, pos: Vector2) -> void:
 	_pt(e, idx, pos)
 	await process_frame
 
+## Use a patch of open sky/snow, away from the HUD, stick and contextual actions.
+func orbit_swipe() -> void:
+	var size: Vector2 = d._touch._canvas.size
+	var start := size * Vector2(0.59, 0.43)
+	var end := start + Vector2(size.x * 0.15, 0)
+	await down(4, start)
+	await drag(4, end)
+	await up(4, end)
+
+func right_stick(strength: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = JOY_AXIS_RIGHT_X
+	e.axis_value = strength
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	for i in 3: await process_frame
+
 func rect_of(id: String) -> Rect2:
 	var t: TouchControls = d._touch
 	for i in t._buttons.size():
@@ -107,6 +125,11 @@ func _run() -> void:
 	await tap("intel")
 	check(d.ui.intel_open(), "Intel opens by touch")
 	await shot("02_intel")
+	var yaw0: float = d.rig.camera_yaw_degrees
+	await orbit_swipe()
+	await right_stick(1.0)
+	await right_stick(0.0)
+	check(is_equal_approx(yaw0, d.rig.camera_yaw_degrees), "swiping or moving the right stick in Intel leaves the world camera alone")
 	await tap("next")
 	await tap("close")
 	check(not d.ui.intel_open(), "Close shuts Intel")
@@ -114,6 +137,12 @@ func _run() -> void:
 	check(d.state == d.State.PLAYING, "Begin starts the game by touch")
 	await wait(1.0)
 	await shot("03_playing")
+	await right_stick(0.10)
+	check(is_equal_approx(yaw0, d.rig.camera_yaw_degrees), "right-stick dead zone ignores drift")
+	await right_stick(1.0)
+	check(d.rig.camera_yaw_degrees < yaw0, "an actual right-stick axis event orbits the active camera")
+	await right_stick(0)
+	d.orbit_camera(yaw0 - d.rig.camera_yaw_degrees)
 	# 摇杆：多点触控，边走边按探针
 	var size: Vector2 = d._touch._canvas.get_rect().size
 	var p0: Vector3 = p.global_position
@@ -121,6 +150,14 @@ func _run() -> void:
 	await down(0, origin)
 	await drag(0, origin + Vector2(0, -80))
 	check(Input.get_action_strength("move_up") > 0.5, "stick pushes move_up")
+	await orbit_swipe()
+	check(is_equal_approx(d.rig.camera_yaw_degrees, wrapf(yaw0 - 54.0, 0, 360)), "right-hand orbit works while the left stick moves")
+	check(Input.get_action_strength("move_up") > 0.5, "orbit release leaves the walking finger active")
+	var walk_forward := Vector3.FORWARD.rotated(Vector3.UP, p._camera_yaw())
+	var cam_forward: Vector3 = -d.rig.camera_3d.global_transform.basis.z
+	cam_forward.y = 0
+	check(walk_forward.dot(cam_forward.normalized()) > 0.999, "screen-up movement follows the rotated lens")
+	d.orbit_drag(-size.x * 0.15)
 	await wait(0.8)
 	await shot("04_stick")
 	check(p.global_position.distance_to(p0) > 0.5, "stick walks the player (%.2f m)" % p.global_position.distance_to(p0))
@@ -147,7 +184,12 @@ func _run() -> void:
 	await tap("type")
 	check(d.build.preset_id != preset0 or d.build.available().size() <= 1 if d.build.has_method("available") else true, "Type cycles shelter")
 	d.build.preset_id = "SnowTrench"
+	var entrance0: Vector3 = d.build.entrance_dir
+	await orbit_swipe()
+	check(d.build.entrance_dir.is_equal_approx(entrance0), "looking around the placement preview preserves entrance direction")
+	d.orbit_drag(-size.x * 0.15)
 	await tap("rotate")
+	check(is_equal_approx(d.rig.camera_yaw_degrees, yaw0), "the entrance rotation button leaves the camera alone")
 	for i in 3: await process_frame
 	await tap("place")
 	await wait(0.2)
@@ -158,6 +200,23 @@ func _run() -> void:
 	check(d.site != null, "Place puts the site down")
 	check(d.session.focused(), "close-up starts")
 	await wait(1.0)
+	var placed_type: String = d.site.preset_id
+	d.site.preset_id = "TreeWell"
+	await orbit_swipe()
+	var tree_material: ShaderMaterial = get_first_node_in_group("forest")._fade_materials[0]
+	var expected_cut: Vector3 = d.rig.global_transform.basis.z
+	expected_cut.y = 0
+	var cut: Vector3 = tree_material.get_shader_parameter("section_normal")
+	check(bool(tree_material.get_shader_parameter("section_on")) and expected_cut.normalized().dot(cut) > 0.999, "tree-well focus clears the side facing the rotated camera")
+	d.site.preset_id = placed_type
+	d._update_section()
+	check(is_equal_approx(d.rig.camera_yaw_degrees, wrapf(yaw0 - 54.0, 0, 360)), "the construction close-up orbits its site")
+	var mouse := InputEventMouseMotion.new()
+	mouse.position = size * Vector2(0.59, 0.43)
+	mouse.relative = Vector2(-size.x * 0.15, 0.0)
+	mouse.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	root.push_input(mouse, true)
+	check(is_equal_approx(d.rig.camera_yaw_degrees, yaw0), "right mouse drag orbits back through the viewport")
 	await shot("06_focus")
 	await tap("back")
 	check(not d.session.focused() and d.site != null, "Step back keeps the site")
@@ -257,6 +316,8 @@ func _run() -> void:
 	var forest_mat: ShaderMaterial = get_first_node_in_group("forest")._fade_materials[0]
 	check(bool(forest_mat.get_shader_parameter("section_on")), "inside: trees in front of the section are cut away")
 	check(has_btn("out") and has_btn("sleep") and not has_btn("build") and not has_btn("fire"), "inside: Step outside and Sleep, no Build or Fire")
+	await orbit_swipe()
+	check(is_equal_approx(d.rig.camera_yaw_degrees, yaw0), "interior swipe does not rotate the outdoor camera")
 	await shot("07b_inside")
 	await tap("out")
 	await wait(0.7)

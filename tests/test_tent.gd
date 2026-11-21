@@ -17,6 +17,22 @@ func run() -> Dictionary:
 	_check(tent.min_snow_depth <= 0.01, "Tent 不要求雪深")
 	_check(bool(tent.validate_site(0.0, 2.0)["ok"]), "平地可以搭 Tent")
 	_check(not bool(tent.validate_site(0.0, 30.0)["ok"]), "陡坡不能搭 Tent")
+	# Probe the entry with a horizontal ray. The open front and closed rear
+	# should be actual geometry, so they stay readable when the camera orbits.
+	var grade := func(p: Vector3) -> float: return 0.10 * p.z
+	for finished: bool in [false, true]:
+		var cloth := preload("res://scripts/world/tent_canvas.gd").build(grade, finished)
+		var faces := cloth.get_faces()
+		var sees_inside := true
+		var rear_closed := false
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.segment_intersects_triangle(Vector3(0.1,0.68,2), Vector3(0.1,0.68,-2),
+				faces[i], faces[i+1], faces[i+2])
+			if hit is Vector3:
+				if hit.z > 0.5: sees_inside = false
+				if hit.z < -1.2: rear_closed = true
+		_check(sees_inside and rear_closed, "Tent has an open doorway and enclosed rear")
+		_check(cloth.get_surface_count() == 1 and faces.size() / 3 < 400, "Canvas and guys share a bounded mesh")
 	var before := LevelState.tent_kit
 	LevelState.tent_kit = true
 	LevelState.begin(1, 11111, 1, 0)

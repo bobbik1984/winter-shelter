@@ -11,7 +11,7 @@ enum ViewMode { ORTHO, TILT_SHIFT }
 @export var camera_size: float = 18.0
 ## 俯仰角（度）。-38° 为当前仓库既有值，保持到 T1.3 再定稿。
 @export var camera_pitch_degrees: float = -38.0
-## 偏航角（度）。135° = 镜头朝西南：1 月午后太阳的真实方位（SunModel），
+## 初始偏航角（度）。135° = 镜头朝西南：1 月午后太阳的真实方位（SunModel），
 ## 太阳与影子随时间在画面里移动、变长。玩家输入与罗盘都从相机朝向推导。
 @export var camera_yaw_degrees: float = 135.0
 @export var target: Node3D
@@ -40,7 +40,7 @@ enum ViewMode { ORTHO, TILT_SHIFT }
 @export var dof_amount: float = 0.08
 
 var _zoom: float = -1.0
-## D16 建造特写：只覆盖跟随目标与距离；偏航、移轴、太阳都不变，用户的 _zoom 退出后原样恢复。
+## 建造特写只覆盖跟随目标与距离，玩家仍可绕工地观察。
 var _focus_on := false
 var _focus_point := Vector3.ZERO
 var _focus_zoom := 1.0
@@ -66,7 +66,6 @@ var _attrs: CameraAttributesPractical
 
 func _ready() -> void:
 	_load_tuning()
-	# 固定 ISO 机位角度：Yaw 45°、Pitch -38°（真等距 -35.264° 的视感微调区间）
 	rotation_degrees = Vector3(camera_pitch_degrees, camera_yaw_degrees, 0.0)
 	add_to_group("camera_rig")
 	if _zoom < 0.0:
@@ -205,6 +204,13 @@ func reapply() -> void:
 	if camera_3d:
 		_apply_view_mode()
 
+func orbit_by(degrees: float) -> void:
+	if lens_suspended:
+		return
+	camera_yaw_degrees = wrapf(camera_yaw_degrees + degrees, 0.0, 360.0)
+	rotation_degrees.y = camera_yaw_degrees
+	_lift_check_t = 0.0
+
 func set_view_mode(mode: ViewMode) -> void:
 	view_mode = mode
 	if camera_3d:
@@ -232,7 +238,7 @@ func _process(delta: float) -> void:
 	var goal: Vector3 = _focus_point if _focus_on else (target.global_position if is_instance_valid(target) else global_position)
 	global_position = global_position.lerp(goal, minf(follow_speed * delta, 1.0))
 	_update_lift(goal, delta)
-	# 基向量只随模式变；每帧推送开销很小，也顺带处理窗口缩放后的宽高比
+	# 同步镜头朝向和窗口宽高比
 	_push_lens()
 	# 挡住"主体"的树镂空：平时主体是玩家，特写时是工地
 	get_tree().call_group("occlusion_fade", "set_focus", interior_focus if interior_focus != Vector3.INF else goal)

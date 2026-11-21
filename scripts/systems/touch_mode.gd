@@ -176,6 +176,9 @@ static func buttons_for(ctx: Dictionary) -> Array:
 static func _key(id: String, label: String, k: Key, slot: String, primary: bool = false) -> Dictionary:
 	return {"id": id, "label": label, "key": k, "slot": slot, "primary": primary}
 
+static func orbit_help() -> String:
+	return Loc.t("Swipe horizontally on empty space on the right to look around.") if enabled else Loc.t("Look around: drag horizontally with the right mouse button or move the right stick sideways.")
+
 ## 摇杆是否可用（只有能走路的时候）。
 static func stick_on(ctx: Dictionary) -> bool:
 	return ctx.get("state") == "playing" and not bool(ctx.get("focused", false)) and not bool(ctx.get("intel", false)) and not bool(ctx.get("inside", false))

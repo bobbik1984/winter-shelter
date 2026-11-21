@@ -16,6 +16,8 @@ uniform float noise_scale = 1.7;
 uniform float noise_strength : hint_range(0.0, 0.6) = 0.22;
 // 近景树单材质顶点掩码；默认关闭，旧网格与远景不受影响。
 uniform bool tree_branches = false;
+// Brush roofing shares patches of snow across neighbouring branches and backing.
+uniform bool thatched_roof = false;
 uniform vec4 bark_color : source_color;
 // 0 普通覆雪，1 岩石层理，2 树皮；只复用已有噪声，不增加纹理采样。
 uniform int surface_kind = 0;
@@ -99,7 +101,14 @@ void fragment() {
 	float up = normalize(w_normal).y;
 	float n = vnoise(w_pos * noise_scale) - 0.5;
 	float threshold = mix(1.0, -0.25, snow_amount);
-	float cover = smoothstep(threshold, threshold + snow_softness, up + n * noise_strength);
+	float snow_signal = up + n * noise_strength;
+	if (thatched_roof) {
+		// World-space broad patches: a bright upturned needle alone cannot
+		// acquire its own miniature snow cap. Share the single noise lookup.
+		snow_signal = 0.5 + n + 0.05 * up;
+	}
+	float cover = smoothstep(threshold, threshold + snow_softness, snow_signal);
+	if (thatched_roof) cover *= smoothstep(-0.35, 0.20, up);
 	// 复用单次噪声 n 给木头、树枝、岩石加细微肌理明暗，并在积雪与基底交界处加一层薄霜冷边（零额外纹理/噪声开销）
 	vec3 substrate = base_color.rgb;
 	if (tree_branches) substrate = mix(bark_color.rgb, base_color.rgb, COLOR.r);
@@ -110,7 +119,7 @@ void fragment() {
 		base_shaded *= 1.0 + grain * detail_strength * (1.0 - cover);
 	}
 	vec3 snow_shaded = snow_color.rgb + vec3(-0.02, -0.005, 0.025) * (1.0 - clamp(up, 0.0, 1.0)) + n * 0.035;
-	float frost_rim = smoothstep(threshold - 0.14, threshold + 0.02, up + n * noise_strength) * (1.0 - cover);
+	float frost_rim = smoothstep(threshold - 0.14, threshold + 0.02, snow_signal) * (1.0 - cover);
 	vec3 col = mix(base_shaded, snow_shaded, cover);
 	col = mix(col, vec3(0.68, 0.78, 0.92), frost_rim * 0.24);
 	ALBEDO = col;

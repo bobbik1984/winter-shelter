@@ -1046,6 +1046,7 @@ func show_pause(on: bool) -> void:
 			info.name = "BuildInfo"
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(info)
+		keys_lines.append(TouchMode.orbit_help())
 		for line in keys_lines:
 			var l := _label(line, 15 if line.begins_with("[Esc]") else 13, AMBER if line.begins_with("[Esc]") else MUTED)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

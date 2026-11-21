@@ -231,6 +231,8 @@ extends Resource
 ## 以下为移轴透视默认相机（D8，V9 定稿；IsometricCameraRig 从这里读取）。
 ## [GAME] 偏航 135° = 镜头朝西南（1 月午后太阳方位）。
 @export var tilt_yaw_deg: float = 135.0
+## [TUNE] Horizontal camera speed with the right stick fully deflected.
+@export var camera_stick_degrees_per_second: float = 135.0
 ## [TUNE] 垂直视场角。
 @export var tilt_fov_deg: float = 48.0
 ## [TUNE] 光轴俯仰（0 = 竖线不汇聚）。

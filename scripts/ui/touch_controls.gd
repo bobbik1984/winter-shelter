@@ -23,6 +23,8 @@ var _ctx: Dictionary = {}
 ## 手指 index → 按下的按钮 id（"" = 摇杆）
 var _touch: Dictionary = {}
 var _held: Dictionary = {}
+var _orbit_idx := -1
+var _orbit_x := 0.0
 var _stick_idx := -1
 var _stick_origin := Vector2.ZERO
 var _stick_now := Vector2.ZERO
@@ -175,6 +177,8 @@ func _process(delta: float) -> void:
 		_set_buttons([])
 		return
 	_portrait_paused = false
+	if not director.can_orbit_camera():
+		_orbit_idx = -1
 	_ctx = _context()
 	var list: Array = TouchMode.buttons_for(_ctx)
 	_set_buttons(list)
@@ -226,6 +230,13 @@ func _input(event: InputEvent) -> void:
 			_stick_now = e.position
 			_push_stick()
 			get_viewport().set_input_as_handled()
+		elif e.index == _orbit_idx:
+			if director.can_orbit_camera():
+				director.orbit_drag(e.position.x - _orbit_x)
+				_orbit_x = e.position.x
+			else:
+				_orbit_idx = -1
+			get_viewport().set_input_as_handled()
 
 func _on_down(idx: int, pos: Vector2) -> void:
 	if portrait:
@@ -256,8 +267,16 @@ func _on_down(idx: int, pos: Vector2) -> void:
 		_touch[idx] = ""
 		get_viewport().set_input_as_handled()
 		_canvas.queue_redraw()
+	elif _orbit_idx < 0 and pos.x >= _canvas.size.x * 0.5 and director != null and director.can_orbit_camera():
+		_orbit_idx = idx
+		_orbit_x = pos.x
+		get_viewport().set_input_as_handled()
 
 func _on_up(idx: int) -> void:
+	if idx == _orbit_idx:
+		_orbit_idx = -1
+		get_viewport().set_input_as_handled()
+		return
 	if idx == _stick_idx:
 		_end_stick()
 		_touch.erase(idx)
@@ -291,6 +310,7 @@ func _release_button(id: String) -> void:
 		_key_event(b["hold_key"], false)
 
 func _release_all() -> void:
+	_orbit_idx = -1
 	for id in _held.keys():
 		_release_button(id)
 	_touch.clear()

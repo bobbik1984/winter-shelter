@@ -588,7 +588,23 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 func _joy_to_key(btn: JoyButton) -> Key:
 	return GameInput.joy_to_key(btn, state, build.active or session.focused())
 
+func can_orbit_camera() -> bool:
+	return state == State.PLAYING and not _in_shelter and ui != null and not ui.intel_open() and rig != null
+
+## A drag across the viewport describes one full turn at any UI scale.
+func orbit_drag(horizontal_pixels: float) -> void:
+	orbit_camera(-360.0 * horizontal_pixels / maxf(1.0, get_viewport().get_visible_rect().size.x))
+
+func orbit_camera(degrees: float) -> void:
+	rig.orbit_by(degrees)
+	if site != null and site.preset_id == "TreeWell" and session.focused():
+		_update_section()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT and can_orbit_camera():
+		orbit_drag(event.relative.x)
+		get_viewport().set_input_as_handled()
+		return
 	# 按住辅助：轻点探针 / 交互即锁存（建造模式里 E 是放置，不锁存）
 	if HoldAssist.enabled and state == State.PLAYING and not build.active:
 		if event.is_action_pressed("probe"):
@@ -931,6 +947,7 @@ func _intel_tabs() -> Array:
 		Loc.t("[B] build mode    [F] light fire / add wood    [N] sleep    [V] camera    [Wheel] zoom") + "\n" + \
 		Loc.t("[I] intel    [H] field guide    [L] language    [M] sound    [-] [=] UI size    [Esc] pause") + "\n\n" + \
 		Loc.t("Night: [Enter] sleep on    [1]–[5] act when you wake    hold [Space] to speed up")
+	controls += "\n" + TouchMode.orbit_help()
 	var records := String(info.get("best", Records.text()))
 	if records == "":
 		records = Loc.t("No record on this stage yet.")
@@ -1138,6 +1155,9 @@ func _process(delta: float) -> void:
 			ui.set_fade(1.0)
 
 func _tick_playing(delta: float) -> void:
+	var orbit_axis := Input.get_axis("camera_left", "camera_right")
+	if orbit_axis != 0.0 and can_orbit_camera():
+		orbit_camera(-orbit_axis * tuning.camera_stick_degrees_per_second * delta)
 	# 选中的东西刚被释放（采完的草、枝）时，控制器要到它自己的 _process 才换目标：这一帧先清掉
 	if not is_instance_valid(interaction.current):
 		interaction.current = null

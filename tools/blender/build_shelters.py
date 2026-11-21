@@ -205,10 +205,24 @@ def bough_clump(c, size, length_dir, up_hint=(0, 1, 0), spin=0.0):
     ya = za.cross(xa).normalized()
     basis = Matrix((xa, ya, za)).transposed().to_4x4()
     def mk():
-        bm = bm_ell((0, 0, 0), (size * 0.32, size * 0.06, size * 0.5), 8, 5)
-        for v in bm.verts:
-            v.co.y += -0.25 * (v.co.z / (size * 0.5)) ** 2 * size * 0.3   # 枝梢下垂
-            v.co.x *= 1.0 + 0.35 * math.sin(v.co.z * 23.0)               # 锯齿边
+        # A drooping centre rib with three pairs of swept sprays. Each closed
+        # bough reads at phone scale and casts a shadow from either side.
+        bm = bmesh.new()
+        stations = [(-0.54, 0.035), (-0.29, 0.27), (-0.20, 0.15),
+                    (-0.03, 0.32), (0.04, 0.17), (0.22, 0.24),
+                    (0.29, 0.11), (0.53, 0.012)]
+        rings = []
+        for z, w in stations:
+            h = 0.045 - 0.28 * z * z
+            rings.append([bm.verts.new(Vector(v) * size) for v in
+                          [(-w, h - w * 0.24, z + w * 0.26), (0, h + w * 0.18, z),
+                           (w, h - w * 0.30, z + w * 0.34), (0, h - 0.045, z)]])
+        for a, b in zip(rings, rings[1:]):
+            for j in range(4):
+                bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         return transform(bm, Matrix.Translation(c) @ basis @ Matrix.Rotation(math.radians(spin), 4, "Y"))
     return mk
 
@@ -348,7 +362,14 @@ def cave(raised):
 
 def quinzhee():
     cav_c, cav_r = (0, 0, 0), (1.45, 1.15, 1.45)
-    mound = lambda: lumpy(bm_ell((0, -0.3, 0), (2.15, 1.75, 2.15), 56, 28), 0.06, 1.3, 11)
+    def mound():
+        bm = lumpy(bm_ell((0, -0.3, 0), (2.15, 1.75, 2.15), 48, 24), 0.09, 1.3, 11)
+        for v in bm.verts:
+            # A hand-piled heap spreads at its foot; its crown sits off-centre.
+            h = max(0.0, (v.co.y + 0.3) / 1.75)
+            v.co.x = v.co.x * (1.10 - 0.10 * h) - 0.18 * h
+            v.co.z = v.co.z * (1.08 - 0.08 * h) - 0.15 * h
+        return bm
     ground = (lambda: bm_box((0, -5.3, 0), (20, 10, 20)), "Snow")
     door = [(lambda: bm_box((0, 0.3, 1.9), (0.80, 0.6, 1.6)), "SnowIn"), (lambda: bm_cyl((0, 0.553, 1.01), (0, 0.553, 2.81), 0.43, 0.43, 15), "SnowIn")]
     vent = (lambda: bm_cyl((0.0, 0.9, -0.1), (0.0, 2.0, -0.1), 0.06), "SnowIn")
@@ -369,7 +390,7 @@ def quinzhee():
     parts.append(Part("floor", lambda: lumpy(bm_box((0.0, 0.025, -0.1), (2.2, 0.05, 2.2)), 0.012, 6.0, 12), "Bough", (5, 5), sec=False))
     parts += candle_parts((-1.05, 0.0, -0.6))
     parts += gear_parts(-1.0, 0.85, 75.0)
-    parts.append(Part("doorblock", lambda: lumpy(bm_box((0.0, 0.3, 2.5), (0.86, 0.62, 0.3), 0.05), 0.02, 4.0, 13), "Snow", (5, 5), sec=False))
+    parts.append(Part("doorblock", lambda: lumpy(transform(bm_box((0, 0, 0), (0.66, 0.52, 0.34), 0.08), Matrix.Translation((0.52, 0.24, 2.05)) @ rot_y(18)), 0.02, 4.0, 13), "Snow", (5, 5), sec=False))
     for i, (px, pz) in enumerate([(-1.7, 2.4), (1.6, 2.6)]):
         parts.append(Part(f"spoil{i}", lambda px=px, pz=pz, i=i: lumpy(bm_ell((px, -0.05, pz), (0.5, 0.38, 0.45), 14, 8), 0.06, 2.5, 14 + i), "Snow", (3, 5), sec=False))
     parts.append(Part("glow", lambda: bm_box((0, 0.3, 1.45), (0.7, 0.55, 0.04)), "Glow", (5, 5), sec=False, cut="none"))
@@ -389,17 +410,31 @@ def trench():
         for row in range(3):
             n = 6
             for k in range(n + (1 if row % 2 else 0)):
-                zz = z0 + (k - (0.5 if row % 2 else 0.0)) * (z1 - z0) / n + (z1 - z0) / n / 2
-                if zz < z0 + 0.1 or zz > z1 - 0.1:
-                    continue
-                c = (sx * 0.80, 0.12 + row * 0.24, zz)
-                blocks.append(lambda c=c, s=(row * 7 + k + sx): lumpy(bm_box(c, (0.36, 0.23, (z1 - z0) / n - 0.03), 0.04), 0.012, 5.0, s))
+                step = (z1 - z0) / n
+                raw_start = z0 + (k - (0.5 if row % 2 else 0.0)) * step
+                left, right = max(z0, raw_start), min(z1, raw_start + step)
+                c = (sx * 0.80, 0.12 + row * 0.235, (left + right) * 0.5)
+                blocks.append(lambda c=c, length=right-left, s=(row * 7 + k + sx):
+                              lumpy(bm_box(c, (0.36, 0.24, length - 0.015), 0.035), 0.012, 5.0, s))
     parts.append(Part("walls", merge(*blocks), "Snow", (2, 5)))
-    parts.append(Part("boughs", lambda: lumpy(bm_box((0, 0.04, (z0 + z1) / 2), (1.2, 0.07, z1 - z0 - 0.1)), 0.02, 6.0, 25), "Bough", (3, 5)))
+    bedding = thatch((-0.28, 0.05, z0 + 0.35), (0.58, 0, 0), (0, 0, 2.10),
+                     3, 5, 0.85, jitter=0.06, seed=25)
+    parts.append(Part("boughs", bedding, "Bough", (3, 5), cut="drop"))
     # 屋顶：横木 + 雪板（第 4 阶段）
-    poles = [lambda zz=zz: bm_cyl((-1.05, 0.78, zz), (1.05, 0.78, zz), 0.045, 0.045, 8) for zz in [z0 + 0.25 + i * 0.45 for i in range(7)]]
+    poles = [lambda zz=zz: bm_cyl((-1.05, 0.75, zz), (1.05, 0.75, zz), 0.06, 0.055, 8) for zz in [z0 + 0.25 + i * 0.45 for i in range(7)]]
     parts.append(Part("poles", merge(*poles), "Wood", (4, 5)))
-    parts.append(Part("slabs", lambda: lumpy(bm_box((0, 0.93, (z0 + z1) / 2 - 0.05), (2.15, 0.22, z1 - z0 + 0.1), 0.06), 0.03, 2.0, 26, up_only=True), "Snow", (4, 5)))
+    # Separate overlapping snow plates leave transverse seams and a stepped
+    # eave above the poles. The front pole stays visible from the opening.
+    plates = []
+    for i, (width, tilt) in enumerate([(2.05, 1), (2.13, -2), (2.02, 2), (1.94, -1)]):
+        centre = (0.035 * math.sin(i), 0.87 + 0.018 * math.cos(i), -1.73 + i * 0.70)
+        plates.append(lambda c=centre, w=width, t=tilt: transform(
+            bm_box((0, 0, 0), (w, 0.23, 0.74), 0.06), Matrix.Translation(c) @ rot_y(t) @ rot_z(t)))
+    # Cut the overlapping plate solids individually for the section. They
+    # stay batched into a single mesh in the ordinary world view.
+    parts.append(Part("slabs", merge(*plates), "Snow", (4, 5), sec=False))
+    for i, plate in enumerate(plates):
+        parts.append(Part(f"slab{i}", plate, "Snow", None))
     # 封住上风那头（第 5 阶段）
     parts.append(Part("endwall", lambda: lumpy(bm_box((0, 0.45, z0 - 0.18), (2.0, 0.9, 0.36), 0.05), 0.02, 4.0, 27), "Snow", (5, 5)))
     parts += bed_parts(-0.3, 0.07, -0.6, 0.26, 1.9)
@@ -419,7 +454,7 @@ def leanto():
     rafters = [lambda x=x: bm_cyl((x, ridge_y + 0.05, ridge_z + 0.15), (x, -0.05, back_z - 0.1), 0.04, 0.035, 8) for x in (-1.3, -0.65, 0.0, 0.65, 1.3)]
     parts.append(Part("rafters", merge(*rafters), "Wood", (1, 5)))   # 不相交的圆柱：可以一起布尔切开
     parts.append(Part("roofmat", roof_slab((-1.55, ridge_y + 0.08, ridge_z + 0.12), (3.1, 0, 0), (0, -ridge_y, back_z - ridge_z - 0.1), 0.14), "Bough", (2, 5)))
-    parts.append(Part("thatch", thatch((-1.5, ridge_y + 0.04, ridge_z + 0.1), (3.0, 0, 0), (0, -ridge_y + 0.1, back_z - ridge_z), 8, 7, 0.75, jitter=0.07, seed=31), "Bough", (2, 5), cut="drop"))
+    parts.append(Part("thatch", thatch((-1.5, ridge_y + 0.04, ridge_z + 0.1), (3.0, 0, 0), (0, -ridge_y + 0.1, back_z - ridge_z), 7, 5, 0.90, jitter=0.13, seed=31), "Bough", (2, 5), cut="drop"))
     parts += bed_parts(-0.6, 0.0, -0.35, 0.4, 1.9)
     parts.append(Part("grass", lambda: lumpy(bm_box((0.35, 0.05, -0.3), (0.6, 0.1, 1.6), 0.04), 0.02, 6.0, 33), "Grass", (3, 5)))
     # 反射墙：两根木桩夹住的一垛木头（第 4 阶段）
@@ -433,23 +468,38 @@ def treewell():
     Outside, the real tree stands in the world; the section draws its own trunk and boughs."""
     parts = []
     pit = lambda: bm_cyl((0, -0.4, 0), (0, 1.3, 0), 1.75, 1.45, 32)
-    berm = lambda: lumpy(bm_ell((0, -0.3, 0), (2.55, 1.25, 2.55), 48, 20), 0.08, 1.4, 41)
+    def berm():
+        bm = lumpy(bm_ell((0, -0.30, -0.10), (2.55, 1.25, 2.55), 42, 18), 0.11, 1.4, 41)
+        for v in bm.verts:
+            # Snow rests deeper against the back of the trunk and drops away
+            # toward the approach; the rim isn't a level circular parapet.
+            v.co.y -= 0.19 * v.co.z + 0.08 * v.co.x
+        return bm
     ground = (lambda: bm_box((0, -5.3, 0), (20, 10, 20)), "Snow")
     door = (lambda: bm_box((0, 0.45, 2.2), (0.9, 0.9, 1.6)), "SnowIn")
     parts.append(Part("berm", berm, "Snow", (1, 5), cutters=[ground, (pit, "SnowIn"), door]))
     parts.append(Part("pitfloor", lambda: bm_cyl((0, 0.0, 0), (0, 0.02, 0), 1.7, 1.7, 32), "Dark", (1, 2), sec=False, cut="none"))
     parts.append(Part("trimmings", merge(bough_clump((2.4, 0.12, -1.6), 1.0, (0.5, 0, -1)), bough_clump((2.75, 0.18, -1.0), 0.9, (1, 0, -0.3))), "Bough", (2, 5), sec=False, cut="none"))
-    parts.append(Part("floor", lambda: lumpy(bm_cyl((0, 0.0, 0), (0, 0.06, 0), 1.5, 1.5, 28), 0.015, 6.0, 42), "Bough", (3, 5)))
+    # One body-length bed alongside the trunk. The remaining floor stays
+    # open for entry; the bed and figure share an axis in the cutaway.
+    bed = thatch((-1.12, 0.11, -1.06), (0.64, 0, 0.12), (0.09, 0, 1.76),
+                 3, 5, 0.92, jitter=0.07, seed=42)
+    parts.append(Part("floor", bed, "Bough", (3, 5), cut="drop"))
     # 补顶（第 4 阶段，外观）：围着树干一圈向外斜下的枝条，补在真树的低枝之间
     ring = []
     for tier, (y, rad, n) in enumerate([(1.45, 1.75, 12), (1.85, 1.4, 10)]):
         for k in range(n):
             a = 2 * math.pi * (k + 0.5 * tier) / n
             out = Vector((math.sin(a), 0, math.cos(a)))
-            c = out * rad * 0.55 + Vector((0, y, 0))
+            if out.z > 0.80:
+                continue  # Keep the chosen entrance visible beneath the live spruce.
+            c = out * rad * 0.66 + Vector((0, y + 0.14 * math.sin(a * 3), 0))
             ring.append(bough_clump(tuple(c), rad * 0.95, out + Vector((0, -0.45, 0)), (0, 1, 0)))
     parts.append(Part("roof", merge(*ring), "Bough", (4, 5), sec=False, cut="none"))
-    parts.append(Part("door", merge(bough_clump((-0.25, 0.45, 2.15), 0.9, (0.1, -1, 0.15), (0, 0, 1)), bough_clump((0.3, 0.5, 2.2), 0.85, (-0.1, -1, 0.1), (0, 0, 1))), "Bough", (5, 5), sec=False, cut="none"))
+    # A wind screen of overlapping cut branches laid along one jamb.
+    screen = thatch((0.50, 0.54, 1.55), (0.46, -0.09, -0.32), (0.15, -0.40, 0.36),
+                    2, 2, 0.78, jitter=0.04, seed=43)
+    parts.append(Part("door", screen, "Bough", (5, 5), sec=False))
     # 剖面专用：自己的树（外面是世界里那棵真树）——树干 + 一层层圆锥形的枝条层，切开后是绿色的截面。
     # 最低一层就是庇护所的屋顶（第 4 阶段补过的枝条），低到雪墙上。
     parts.append(Part("trunk", lambda: bm_cyl((-0.24, -0.1, 0), (-0.24, 4.2, 0), 0.2, 0.08, 12), "Wood", None))   # 在切面后面：看到的是圆树干
@@ -476,17 +526,34 @@ def rock_overhang():
     entrance at +Z, the far (-Z) end blocked with a log at stage 5."""
     parts = []
     def rock():
-        # 几块圆滚滚的大石头挤在一起 + 顶上一块向外伸的岩檐
-        blocks = [((-1.9, 0.7, -1.6), (1.0, 1.25, 1.3)), ((-2.0, 0.85, 0.2), (1.1, 1.35, 1.25)),
-                  ((-1.85, 0.6, 1.5), (0.9, 1.05, 0.9)), ((-1.35, 1.75, -0.4), (0.95, 0.45, 2.2))]
+        # Broken bedding planes. Upper ledges project beyond the darker,
+        # narrow base; broad facets remain legible behind the brush roof.
+        strata = [((-1.80, 0.34, -0.25), (0.85, 0.62, 2.12)),
+                  ((-1.96, 1.05, -0.36), (0.87, 0.46, 2.05)),
+                  ((-1.55, 1.74, -0.45), (1.18, 0.32, 2.32))]
         bm = bmesh.new()
-        for c, r in blocks:
-            b = lumpy(bm_ell(c, r, 24, 14), 0.1, 1.4, 51 + c[2])
-            me = bpy.data.meshes.new("tmp")
-            b.to_mesh(me)
-            b.free()
-            bm.from_mesh(me)
-            bpy.data.meshes.remove(me)
+        outline = [(-0.93, -0.65), (-0.65, -1), (0.52, -1), (0.93, -0.75),
+                   (0.99, 0.44), (0.48, 1), (-0.64, 0.92), (-1, 0.63)]
+        for i, ((cx, cy, cz), (rx, ry, rz)) in enumerate(strata):
+            rings = []
+            for lift, width in [(-1.0, 0.78), (-0.53, 1.0), (0.76, 0.98), (1.0, 0.85)]:
+                ring = []
+                for j, (x, z) in enumerate(outline):
+                    edge = 0.12 * math.sin(j * 2.3 + i)
+                    # A fractured nose at the opening and changing bedding dip.
+                    dip = z * (-0.22 + i * 0.17) + x * 0.11 * math.cos(i)
+                    setback = 0.38 * math.sin(j * 1.7 + i * 2.0)
+                    ring.append(bm.verts.new((cx + rx * (x + edge) * width,
+                                              cy + ry * lift + dip + edge,
+                                              cz + rz * z * width + setback)))
+                rings.append(ring)
+            bm.faces.new(rings[0])
+            bm.faces.new(rings[-1])
+            for lower, upper in zip(rings, rings[1:]):
+                for j in range(len(outline)):
+                    k = (j + 1) % len(outline)
+                    bm.faces.new((lower[j], lower[k], upper[k], upper[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         return bm
     parts.append(Part("rock", rock, "Rock", (1, 5), cut="drop"))   # 石块彼此相交，不能布尔；整体在切面后面
     parts.append(Part("cleared", lambda: bm_box((0.0, 0.012, -0.3), (2.4, 0.024, 4.0)), "Dark", (1, 2), sec=False, cut="none"))
@@ -495,7 +562,7 @@ def rock_overhang():
     parts += bed_parts(-0.55, 0.0, -0.35, 0.4, 2.0)
     parts.append(Part("bedthick", lambda: lumpy(bm_box((-0.55, 0.03, -0.35), (0.95, 0.06, 2.1), 0.03), 0.015, 6.0, 52), "Bough", (3, 5)))
     parts.append(Part("roofmat", roof_slab((-0.75, 2.02, 1.75), (0, 0, -4.1), (2.25, -2.07, 0), 0.13), "Bough", (4, 5)))
-    parts.append(Part("thatch", thatch((-0.7, 2.04, 1.7), (0, 0, -4.0), (2.2, -2.0, 0), 11, 7, 0.6, jitter=0.07, seed=53), "Bough", (4, 5), cut="drop"))
+    parts.append(Part("thatch", thatch((-0.7, 2.04, 1.7), (0, 0, -4.0), (2.2, -2.0, 0), 8, 5, 0.78, jitter=0.16, seed=53), "Bough", (4, 5), cut="drop"))
     parts.append(Part("endlog", lambda: bm_cyl((-1.1, 0.16, -2.35), (1.5, 0.16, -2.35), 0.16, 0.15, 12), "Wood", (5, 5)))
     parts.append(Part("endlog2", lambda: bm_cyl((-0.8, 0.46, -2.35), (1.0, 0.46, -2.35), 0.14, 0.13, 12), "Wood", (5, 5)))
     return parts
@@ -507,6 +574,17 @@ def fallen_log():
     lx = -0.27
     parts.append(Part("log", lambda: bm_cyl((lx, 1.12, -2.3), (lx, 1.2, 2.7), 0.23, 0.18, 16), "Wood", (1, 5)))
     parts.append(Part("rootplate", lambda: lumpy(bm_ell((lx, 1.0, -2.48), (0.75, 0.85, 0.18), 16, 8), 0.06, 3.0, 61), "Wood", (1, 5)))
+    # The root plate fans into the snow behind the trunk. A surviving fork
+    # supports the other end so the ridge reads as a fallen tree before roofing.
+    roots = []
+    for i, sign in enumerate([-1, 1, -1, 1, -1]):
+        start = (lx + sign * 0.18, 0.53 + i * 0.17, -2.52)
+        joint = (lx + sign * (0.55 + 0.08 * i), 0.22 + i * 0.12, -2.74)
+        toe = (joint[0] + sign * 0.32, -0.09 + i * 0.10, -2.90 - 0.09 * i)
+        roots.extend([lambda a=start, b=joint: bm_cyl(a, b, 0.13, 0.075, 7),
+                      lambda a=joint, b=toe: bm_cyl(a, b, 0.08, 0.018, 6)])
+    roots.append(lambda: bm_cyl((lx, 1.13, 1.72), (lx + 0.65, -0.09, 1.94), 0.13, 0.095, 8))
+    parts.append(Part("groundroots", merge(*roots), "Wood", (1, 5), cut="drop"))
     parts.append(Part("stubs", merge(*[lambda z=z, s=s: bm_cyl((lx, 1.25, z), (lx + s * 0.45, 1.6, z + 0.2), 0.035, 0.02, 6) for z, s in ((-1.2, -1), (0.4, -1), (1.6, -1))]), "Wood", (1, 5)))
     ribs = []
     for zz in [-1.9 + i * 0.4 for i in range(11)]:
@@ -515,7 +593,7 @@ def fallen_log():
     parts.append(Part("ribs", merge(*ribs), "Wood", (2, 5)))
     for sx in (-1, 1):
         parts.append(Part(f"roofmat{sx}", roof_slab((lx + sx * 0.16, 1.4, 2.4), (0, 0, -4.6), (sx * 1.12, -1.42, 0), 0.12), "Bough", (3, 5)))
-        parts.append(Part(f"thatch{sx}", thatch((lx + sx * 0.2, 1.42, 2.35), (0, 0, -4.5), (sx * 1.05, -1.3, 0), 10, 5, 0.7, jitter=0.08, seed=62 + sx), "Bough", (3, 5), cut="drop"))
+        parts.append(Part(f"thatch{sx}", thatch((lx + sx * 0.2, 1.42, 2.35), (0, 0, -4.5), (sx * 1.05, -1.3, 0), 8, 4, 0.87, jitter=0.14, seed=62 + sx), "Bough", (3, 5), cut="drop"))
     parts += bed_parts(-0.4, 0.0, -0.3, 0.34, 1.9)
     # 上风侧堆雪（第 5 阶段）：贴在斜墙外面，只到半高
     parts.append(Part("snowbank", lambda: lumpy(bm_ell((lx - 1.55, -0.2, 0.15), (0.6, 0.85, 2.7), 28, 14), 0.08, 1.5, 64), "Snow", (5, 5)))
@@ -688,7 +766,7 @@ def build(preset):
             continue
         o = build_obj(p, stage_name(p))
         for poly in o.data.polygons:
-            poly.use_smooth = p.material in ("Snow", "SnowIn", "Rock")
+            poly.use_smooth = p.material in ("Snow", "SnowIn")
         ext.append(o)
     export(ext, f"{OUT_DIR}/{preset}.glb")
     tris_ext = sum(len(pp.vertices) - 2 for o in ext for pp in o.data.polygons)
