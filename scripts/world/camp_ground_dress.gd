@@ -4,7 +4,7 @@ extends RefCounted
 ## Local +Z is the entrance. No resources, terrain, collision or warmth are changed.
 
 static func build(at: Transform3D, door: float, stage: int, snow_shelter: bool,
-		config: EnvironmentDetailSettings = null, surface_height: Callable = Callable()) -> ArrayMesh:
+		config: EnvironmentDetailSettings = null, surface_height: Callable = Callable(), side_cast: bool = false) -> ArrayMesh:
 	if config == null: config = EnvironmentDetails.settings()
 	if config == null or not config.enabled or not config.camp_enabled or stage < 2: return null
 	var st := SurfaceTool.new()
@@ -18,6 +18,7 @@ static func build(at: Transform3D, door: float, stage: int, snow_shelter: bool,
 		var count := clampi(config.camp_mound_count, 0, 12)
 		for i in count:
 			var side := -1.0 if i % 2 == 0 else 1.0
+			if side_cast and i > 0: side = 1.0
 			var f := float(i / 2) / maxf(1.0, float(count / 2))
 			var jitter := TerrainHeight.hash2(i, roundi(at.origin.x * 10), 857)
 			var q := Vector2(side * (1.05 + jitter * 0.7), door + 0.2 + f * 1.5)

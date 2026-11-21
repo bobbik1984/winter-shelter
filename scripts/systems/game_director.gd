@@ -1597,6 +1597,7 @@ func _place_site() -> void:
 		site.queue_free()
 	site = ShelterSite.new()
 	site.name = "ShelterSite"
+	site.windthrow_roof = build.windthrow_roof if build.preset_id == "FallenLog" else null
 	site.setup(build.preset_id, build.entrance_dir, build.depth, build.slope, build.near_windbreak)
 	if build.is_snow_preset():
 		site.quick_roof = build.quick_roof
@@ -1982,7 +1983,7 @@ func _update_section(focus_on: bool = true) -> void:
 	var normal := Vector3.ZERO
 	var back := 0.0
 	if site != null and _in_shelter:
-		normal = site.global_basis.x
+		normal = site.entrance_dir if is_instance_valid(site.windthrow_roof) else site.global_basis.x
 		back = tuning.section_cut_behind_m
 	elif focus_on and site != null and rig and site.preset_id == "TreeWell" and session.focused():
 		normal = rig.global_transform.basis.z
@@ -2495,6 +2496,13 @@ func night_input() -> Dictionary:
 			"terrain_shelter": SnowField.lee_factor_at(p.x, p.z),
 			"completion_ratio": 0.0,
 		}
+		# Resting under the existing roof borrows only its actual wind protection.
+		# Construction stages, fire and bedding still require their own inputs.
+		for roof: Node3D in get_tree().get_nodes_in_group("windthrow_roofs"):
+			var local := roof.to_local(p)
+			if local.x >= 0.55 and local.x <= 2.55 and absf(local.z) < 0.85:
+				input["natural_wind_cover"] = wind_shelter_parts(p, tuning.wind_fire_height_m)["solid"]
+				break
 	else:
 		input = site.builder.build_night_sim_input(warmth)
 		var sp := site.global_position

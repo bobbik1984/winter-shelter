@@ -5,6 +5,24 @@ func check(ok: bool, label: String) -> void:
 	if ok: passed += 1
 	else: failures.append(label)
 func run() -> Dictionary:
+	var slope := func(p: Vector3) -> float: return p.x * 0.24 - p.z * 0.35
+	var bank := preload("res://scripts/world/snowbank_shell.gd").build(slope, null, null)
+	check(bank.get_surface_count() == 3, "continuous snowbank, passage lining and floor")
+	var reaches_grade := true
+	var reaches_rear := false
+	for p: Vector3 in bank.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]:
+		if p.z < -6.6:
+			reaches_rear = true
+			reaches_grade = reaches_grade and p.y <= slope.call(p)
+	check(reaches_rear and reaches_grade, "rear shoulder feathers into sloped terrain")
+	var root_mesh := PropMeshes.rootball(122, slope)
+	check(root_mesh.get_surface_count() == 2, "root buttress and sheltered soil present")
+	var earth := root_mesh.surface_get_arrays(1)
+	check((earth[Mesh.ARRAY_NORMAL] as PackedVector3Array)[0].y > 0.0, "earth patch faces the sky")
+	var aligned := true
+	for p: Vector3 in earth[Mesh.ARRAY_VERTEX]:
+		aligned = aligned and absf(p.y - float(slope.call(p))) < 0.06
+	check(aligned, "earth below irregular roof follows slope")
 	var recipe := TerrainHeight.RECIPE
 	var seed0 := TerrainHeight.SEED
 	TerrainHeight.RECIPE = TerrainRecipe.new()

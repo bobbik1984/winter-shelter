@@ -23,6 +23,7 @@ uniform float bare_none_m = 0.30;   // = D5 "太薄挖不了" 门槛：≥ 0.3 m
 // Constructed snow shares the terrain palette, without terrain-only rock and ice.
 uniform bool constructed_snow = false;
 uniform float site_snow_depth = 0.0;
+uniform float constructed_normal_weight = 0.18;
 uniform vec3 site_ground_normal = vec3(0.0, 1.0, 0.0);
 uniform bool packed_vertex_mask = false;
 varying float compaction_mask;
@@ -101,7 +102,7 @@ void fragment() {
 	// 逆光：太阳很低，用"朝太阳的水平分量 + 坡面朝上"判断受光，避免整片雪面发黑
 	// The mound keeps its actual lighting normals. Its material tint stays close
 	// to the local snowfield rather than treating a steep carved wall as a drift.
-	vec3 tint_normal = constructed_snow ? normalize(mix(site_ground_normal, bumped_world_n, 0.18)) : bumped_world_n;
+	vec3 tint_normal = constructed_snow ? normalize(mix(site_ground_normal, bumped_world_n, constructed_normal_weight)) : bumped_world_n;
 	float sun_face = clamp(dot(tint_normal, normalize(sun_dir + vec3(0.0, 0.55, 0.0))), 0.0, 1.0);
 	vec3 view_w = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float forward_scatter = pow(clamp(dot(-view_w, sun_dir), 0.0, 1.0), 6.0);

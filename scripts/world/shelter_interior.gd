@@ -44,6 +44,17 @@ var _st: SurfaceTool
 var _candle := false
 var _candle_pos := Vector3.ZERO
 
+## The root plate already exists in the world. Frame its open side and the
+## actual bedding instead of substituting the freestanding A-frame cutaway.
+func build_windthrow_view(bed_y: float) -> void:
+	_preset = "Windthrow"
+	figure_spot = Vector3(0.0, bed_y + 0.14, 0.55)
+	camera = Camera3D.new()
+	camera.fov = 38.0
+	camera.position = Vector3(0.9, bed_y + 1.6, 4.6)
+	add_child(camera)
+	camera.look_at(to_global(Vector3(0.0, bed_y + 0.70, 0)), Vector3.UP)
+
 func build(preset: String, finished: bool, vents: int) -> void:
 	_preset = preset
 	_vents = vents
@@ -150,6 +161,9 @@ func build(preset: String, finished: bool, vents: int) -> void:
 ## 剖面标注：[局部位置, 标题, 副标题]，每种庇护所写它真正有的东西。
 func labels() -> Array:
 	match _preset:
+		"Windthrow":
+			return [[Vector3(0,1.6,-0.5), Loc.t("Fallen log ridge"), Loc.t("Open at the front")],
+				[figure_spot, Loc.t("Bough bed"), Loc.t("Keeps you off the snow")]]
 		"RaisedCave":
 			var out := [[Vector3(-0.3, 0.45, -0.7), Loc.t("Raised sleeping platform"), Loc.t("Stay above cold air")],
 				[Vector3(0, 0.02, 0.9), Loc.t("Cold-air pit"), Loc.t("Traps cold air (lower)")],
@@ -188,6 +202,7 @@ func labels() -> Array:
 
 ## 天黑后压暗，但洞里的烛光不熄（烛光已经画在顶点色里）。
 func set_daylight(k: float) -> void:
+	if _mat == null: return  # The windthrow uses the live world lighting.
 	var d := clampf(k, 0.0, 1.0)
 	var v := lerpf(0.3, 1.0, d)
 	if _candle:

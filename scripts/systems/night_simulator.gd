@@ -133,7 +133,7 @@ static func evaluate(input: Dictionary, tuning: Tuning) -> Dictionary:
 	# ---------------------------------------------------------------- Site
 	var site := 0.0
 	if shelter_type == PRESET_NONE:
-		site = t.none_site_score
+		site = t.none_site_score + clampf(_input_float(input, "natural_wind_cover", 0.0), 0.0, 1.0) * t.terrain_shelter_bonus
 	else:
 		site = 1.0 - windward * (
 			t.site_wind_base_penalty + t.site_wind_gust_penalty * gust_factor

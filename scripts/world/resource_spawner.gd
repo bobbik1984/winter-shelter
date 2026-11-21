@@ -15,6 +15,7 @@ var _mat_snag: ShaderMaterial
 var _mat_birch: StandardMaterial3D
 var _mat_grass: StandardMaterial3D
 var _mat_log: ShaderMaterial
+var _mat_earth := StandardMaterial3D.new()
 var _mat_root: ShaderMaterial
 var _mat_bough: ShaderMaterial
 
@@ -69,7 +70,12 @@ func _make_materials() -> void:
 	_mat_snag.set_shader_parameter("occlusion_fade", true)
 	_mat_snag.set_shader_parameter("rim_amount", 0.45)
 	_mat_log = _snow_mat(EnvPalette.LOG, 0.55)
+	_mat_earth.albedo_color = EnvPalette.WOOD_IN.darkened(0.22)
+	_mat_earth.roughness = 1.0
 	_mat_root = _snow_mat(Color(0.24, 0.18, 0.13), 0.35)
+	_mat_root.set_shader_parameter("surface_kind", 2)
+	_mat_root.set_shader_parameter("detail_strength", 0.12)
+	_mat_root.set_shader_parameter("rim_amount", 0.22)
 	_mat_root.set_shader_parameter("occlusion_fade", true)   # 翻倒的树根盘有 3 m 高，会挡住走到它后面的玩家
 	_mat_bough = _snow_mat(EnvPalette.SPRUCE, 0.3)
 	_mat_birch = StandardMaterial3D.new()
@@ -217,7 +223,13 @@ func _spawn_rootball(p: Vector2, i: int) -> void:
 	# 以前固定朝 +X，旋转过的地图上根盘和树干都对不上风。
 	var blow := (load("res://resources/default_wind.tres") as WindData).get_blow_direction_3d()
 	var yaw := atan2(-blow.z, blow.x) + deg_to_rad((TerrainHeight.hash2(i, 17, 139) - 0.5) * 80.0)
-	_mesh(root, PropMeshes.rootball(120 + i), _mat_root, yaw)
+	var ground := func(local: Vector3) -> float:
+		var q := root.to_global(local.rotated(Vector3.UP, yaw))
+		return TerrainHeight.height_at(q.x, q.z) - root.global_position.y
+	var wood := _mesh(root, PropMeshes.rootball(120 + i, ground), null, yaw)
+	wood.set_surface_override_material(0, _mat_root)
+	wood.set_surface_override_material(1, _mat_earth)
+	wood.add_to_group("windthrow_roofs")
 	# 树根盘（竖立圆盘）碰撞：薄盒
 	var body := StaticBody3D.new()
 	body.rotation.y = yaw

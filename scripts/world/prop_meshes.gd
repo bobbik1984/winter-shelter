@@ -86,39 +86,110 @@ static func birch(seed_idx: int) -> ArrayMesh:
 
 
 ## 翻倒树根盘（Root Ball）+ 倒伏树干：天然挡风物。树根盘立在原点，树干沿 +X 躺倒。
-static func rootball(seed_idx: int) -> ArrayMesh:
+static func rootball(seed_idx: int, ground: Callable = Callable()) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# 树根盘：竖起的扁圆盘 + 放射状根须
-	var r := 1.5
-	var n := 14
-	var c := Vector3(0, r * 0.85, 0)
-	for i in range(n):
-		var a0 := TAU * float(i) / n
-		var a1 := TAU * float(i + 1) / n
-		var j0 := 0.8 + TerrainHeight.hash2(seed_idx, i, 91) * 0.35
-		var j1 := 0.8 + TerrainHeight.hash2(seed_idx, (i + 1) % n, 91) * 0.35
-		var p0 := c + Vector3(0, sin(a0) * r * j0, cos(a0) * r * j0)
-		var p1 := c + Vector3(0, sin(a1) * r * j1, cos(a1) * r * j1)
-		var f := Vector3(-0.35, 0, 0)
-		st.add_vertex(c + f); st.add_vertex(p0 + f); st.add_vertex(p1 + f)
-		st.add_vertex(c - f); st.add_vertex(p1 - f); st.add_vertex(p0 - f)
-		_frustum(st, p0 - f, 0.18, p0 + f, 0.18, 4)
-		_frustum(st, p0, 0.07, p0 + (p0 - c).normalized() * 0.6 + Vector3(0, -0.2, 0), 0.01, 3)
-	# 倒伏树干：长短不一、微微弯曲，沿途几根断枝桩（以前每棵都是同一根直棍，朝向也固定）
-	var tl := 5.2 + TerrainHeight.hash2(seed_idx, 3, 131) * 3.6
-	var bend := (TerrainHeight.hash2(seed_idx, 4, 131) - 0.5) * 1.4
-	var mid := Vector3(tl * 0.5, 0.5, bend)
-	var tip := Vector3(tl, 0.33, bend * 0.4 + (TerrainHeight.hash2(seed_idx, 5, 131) - 0.5) * 0.8)
-	_frustum(st, Vector3(0.2, 0.55, 0), 0.42, mid, 0.3, 8)
-	_frustum(st, mid, 0.3, tip, 0.18, 8)
+	# Soil mass at the hinge. Its thick, uneven edge overlaps the buttress.
+	var face := Vector3(0.44, 1.08, 0.12)
+	var back := Vector3(-0.92, 1.02, -0.08)
+	var rim := PackedVector3Array()
+	for i in 18:
+		var angle := TAU * i / 18.0
+		var radius := 1.36 + 0.28 * TerrainHeight.hash2(seed_idx, i, 91)
+		rim.append(Vector3(-0.10 + 0.21 * sin(3.0 * angle), 1.12 + sin(angle) * radius, cos(angle) * radius * 1.18))
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var edge := Vector3(0.42, -0.12, -0.07)
+		for v in [face, a + edge, b + edge, a + edge, a, b, a + edge, b, b + edge, back, b, a]:
+			st.add_vertex(v)
+		if i % 3 == 0:
+			var joint := a + edge + Vector3(0.24, -0.23, -0.16)
+			var end := joint + Vector3(0.31, -0.37, -0.12)
+			_frustum(st, face + Vector3(0.02, 0, 0), 0.17, joint, 0.11, 6)
+			_frustum(st, joint, 0.11, end, 0.025, 5)
+	# Splintered buttress over the seat: a continuous snow-catching back and roof,
+	# narrowing to the trunk. Leave the near (-Z) face open.
+	var last := PackedVector3Array()
+	for k in 8:
+		var t := float(k) / 7.0
+		var x := -0.24 + 3.65 * t
+		var span := lerpf(1.52, 0.28, pow(t, 1.45))
+		var top := lerpf(2.48, 1.42, t) + 0.11 * sin(PI * t)
+		var row := PackedVector3Array()
+		for j in 9:
+			var u := float(j) / 8.0
+			var z := lerpf(-span, span, u) + 0.28 * t
+			var edge := smoothstep(0.60, 1.0, u)
+			var at := Vector3(x, 0, z)
+			var ground_y := float(ground.call(at)) if ground.is_valid() else 0.0
+			var crest := top + 0.24 * sin(PI * u) - 0.35 * (1.0 - u) * (1.0 - u) + 0.14 * sin(7.0 * t + 2.5 * u)
+			at.y = lerpf(crest, ground_y - 0.1, edge * (1.0 - t * t))
+			at.x += sin(2.4 * k + j * 0.75) * 0.09
+			row.append(at)
+		if k > 0:
+			for j in 8:
+				var a := last[j]
+				var b := row[j]
+				var c := row[j + 1]
+				var d := last[j + 1]
+				for v in [a, b, c, a, c, d]:
+					st.add_vertex(v)
+				# Offset the underside to give the broken lip visible thickness.
+				var down := Vector3.DOWN * 0.24
+				for v in [a + down, c + down, b + down, a + down, d + down, c + down]:
+					st.add_vertex(v)
+				if k == 7:
+					for v in [b, b + down, c + down, b, c + down, c]: st.add_vertex(v)
+				if j == 0:
+					for v in [a, a + down, b + down, a, b + down, b]:
+						st.add_vertex(v)
+			if k % 2 == 0:
+				_frustum(st, row[0], 0.11, row[0] + Vector3(0.25, -0.4, -0.15), 0.025, 5)
+		last = row
+	# A forked trunk spans the hollow and touches the actual hillside at the toe.
+	var tl := 5.2 + TerrainHeight.hash2(seed_idx, 3, 131) * 2.8
+	var bend := (TerrainHeight.hash2(seed_idx, 4, 131) - 0.5) * 0.9
+	var heel := Vector3(0.22, 2.02, 0.48)
+	var mid := Vector3(tl * 0.45, 1.66, bend + 0.45)
+	var tip := Vector3(tl, 0, bend * 0.4)
+	tip.y = (float(ground.call(tip)) if ground.is_valid() else 0.0) + 0.11
+	_frustum(st, heel, 0.48, mid, 0.38, 10)
+	_frustum(st, mid, 0.38, tip, 0.16, 9)
+	var toe := Vector3(mid.x + 0.85, 0, mid.z + 1.0)
+	toe.y = (float(ground.call(toe)) if ground.is_valid() else 0.0) - 0.12
+	_frustum(st, mid, 0.22, toe, 0.11, 7)
 	for b in range(3 + int(TerrainHeight.hash2(seed_idx, 6, 131) * 3.0)):
 		var t := lerpf(0.3, 0.9, TerrainHeight.hash2(seed_idx, b, 133))
-		var base := mid.lerp(tip, (t - 0.5) * 2.0) if t > 0.5 else Vector3(0.2, 0.55, 0).lerp(mid, t * 2.0)
+		var base := mid.lerp(tip, (t - 0.5) * 2.0) if t > 0.5 else heel.lerp(mid, t * 2.0)
 		var side := 1.0 if TerrainHeight.hash2(seed_idx, b, 135) > 0.5 else -1.0
 		_frustum(st, base, 0.07, base + Vector3(0.25, 0.35, side * (0.5 + 0.4 * TerrainHeight.hash2(seed_idx, b, 137))), 0.02, 4)
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+	# Sheltered earth fades under the snow at the open side. The patch follows
+	# the site height field and stays with the original tree through all stages.
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var center := Vector3(1.38, 0, 0.05)
+	center.y = (float(ground.call(center)) if ground.is_valid() else 0.0) + 0.045
+	var inner := PackedVector3Array()
+	var outer := PackedVector3Array()
+	for i in 22:
+		var ang := TAU * i / 22.0
+		var r := 0.90 + 0.16 * TerrainHeight.hash2(seed_idx, i, 149)
+		var delta := Vector3(1.46 * cos(ang), 0, 0.98 * sin(ang)) * r
+		var a := center + delta * 0.74
+		var b := center + delta
+		a.y = (float(ground.call(a)) if ground.is_valid() else 0.0) + 0.04
+		b.y = (float(ground.call(b)) if ground.is_valid() else 0.0) - 0.025
+		inner.append(a)
+		outer.append(b)
+	for i in 22:
+		var j := (i + 1) % 22
+		for v in [center, inner[i], inner[j], inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	st.commit(mesh)
+	return mesh
 
 
 ## 倒伏的大树干（装饰 + 倒木庇护所的现成脊梁）：原点在中点，沿 +X；放置时随机朝向、微微陷进雪里。

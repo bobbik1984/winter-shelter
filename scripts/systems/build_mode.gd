@@ -21,6 +21,7 @@ var quick_roof: bool = false
 var vent_count: int = 1
 
 ## 当前预览点的校验结果（供 HUD 读取）
+var windthrow_roof: Node3D
 var site_pos: Vector3
 var depth: float
 var slope: float
@@ -142,6 +143,7 @@ func _process(_delta: float) -> void:
 	_ghost.rotation.y = atan2(entrance_dir.x, entrance_dir.z)
 
 func _update_site() -> void:
+	windthrow_roof = null
 	var yaw := visual.rotation.y if visual else 0.0
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	var p := player.global_position + fwd * tuning.ghost_distance_m
@@ -182,6 +184,13 @@ func _update_site() -> void:
 			return
 		var lp: Vector2 = ln["point"]
 		var la := LandFeatures.clear_spot_downwind(lp, wind_from, 1.4, _tree_points(), 2.2)
+		for roof: Node3D in get_tree().get_nodes_in_group("windthrow_roofs"):
+			if lp.distance_squared_to(Vector2(roof.global_position.x, roof.global_position.z)) < 0.01:
+				windthrow_roof = roof
+				var bed := roof.to_global(Vector3(1.55, 0, -0.42))
+				la = Vector2(bed.x, bed.z)
+				entrance_dir = -roof.global_basis.z.normalized()
+				break
 		site_pos = Vector3(la.x, SnowField.height_at(la.x, la.y), la.y)
 		depth = SnowField.snow_at(site_pos.x, site_pos.z)
 		slope = SnowField.slope_at(site_pos.x, site_pos.z)

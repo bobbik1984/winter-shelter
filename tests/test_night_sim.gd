@@ -201,6 +201,10 @@ func _test_none_preset() -> void:
 	_expect_outcome(label, report, "DANGEROUS")
 	_expect_note_contains(label, report, 1, "未选择庇护所")
 	_expect_note_contains(label, report, 4, "露天")
+	input["natural_wind_cover"] = 0.85
+	var sheltered := _run(input)
+	_check(label, sheltered.scores.site > report.scores.site, "root plate shelters the sleeping spot")
+	_check(label, sheltered.scores.structure == report.scores.structure, "natural cover grants no constructed walls")
 
 
 func _test_snow_trench_wall_variant() -> void:

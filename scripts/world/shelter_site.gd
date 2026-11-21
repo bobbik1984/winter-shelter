@@ -13,6 +13,7 @@ const ENTRANCE_DIST := {"RaisedCave": 2.3, "BasicCave": 2.3, "Quinzhee": 2.3, "S
 	"TreeWell": 2.3, "RockOverhang": 1.7, "FallenLog": 2.2, "Tent": 1.5}
 
 
+var windthrow_roof: Node3D
 var builder: ShelterBuilder
 ## D16 / B4：工地旁的材料堆。
 var pile := SitePile.new()
@@ -74,6 +75,8 @@ func _ready() -> void:
 	_snow.set_shader_parameter("constructed_snow", true)
 	_snow.set_shader_parameter("site_snow_depth", clampf(TerrainHeight.snow_depth_at(global_position.x, global_position.z) / 2.5, 0.0, 1.0))
 	_snow.set_shader_parameter("site_ground_normal", TerrainHeight.normal_at(global_position.x, global_position.z))
+	if preset_id in ["RaisedCave", "BasicCave"]:
+		_snow.set_shader_parameter("constructed_normal_weight", 0.70)
 	_camp_snow = _snow.duplicate() as ShaderMaterial
 	_camp_snow.set_shader_parameter("packed_vertex_mask", true)
 	if _terrain:
@@ -105,6 +108,7 @@ func _ready() -> void:
 	_has_model = ResourceLoader.exists(MODEL_DIR + preset_id + ".glb")
 	# 交互点在入口前面（模型的入口离中心更远）
 	interactable.position = Vector3(0, 0.3, maxf(1.4, float(ENTRANCE_DIST.get(preset_id, 1.9)) - 0.5) if _has_model else 1.4)
+	interactable.position.y += _site_ground_y(interactable.position)
 	add_child(interactable)
 	_refresh()
 
@@ -211,7 +215,9 @@ func _refresh() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	var s := builder.current_stage
-	if _has_model:
+	if preset_id == "FallenLog" and is_instance_valid(windthrow_roof):
+		_dress_windthrow(s)
+	elif _has_model:
 		_model_visual(s)
 	else:
 		_legacy_visual(s)
@@ -256,6 +262,9 @@ func _ground_blend(s: int) -> void:
 		pout.append(a_out)
 	for i in seg:
 		var j := (i + 1) % seg
+		# Keep the passage floor clear of the ring of undisturbed snow.
+		if preset_id in ["BasicCave", "RaisedCave"] and (pin[i].z + pin[j].z) > 1.70 * inner:
+			continue
 		st.add_vertex(pin[i]); st.add_vertex(pout[j]); st.add_vertex(pout[i])
 		st.add_vertex(pin[i]); st.add_vertex(pin[j]); st.add_vertex(pout[j])
 	st.generate_normals()
@@ -267,7 +276,7 @@ func _ground_blend(s: int) -> void:
 	_visual.add_child(skirt)
 	# Deposits live beside the actual opening; no fake stock or extra gameplay nodes.
 	var door_z := float(ENTRANCE_DIST.get(preset_id, 1.9)) if _has_model else entrance_point().distance_to(global_position)
-	var dressed := CampGroundDress.build(global_transform, door_z, s, is_snow_shelter(), _detail, _terrain.surface_height_at if _terrain else Callable())
+	var dressed := CampGroundDress.build(global_transform, door_z, s, is_snow_shelter(), _detail, _terrain.surface_height_at if _terrain else Callable(), preset_id in ["BasicCave", "RaisedCave"])
 	if dressed:
 		var camp := MeshInstance3D.new()
 		camp.name = "CampGroundDress"
@@ -300,11 +309,40 @@ func _ground_blend(s: int) -> void:
 		_visual.add_child(prints)
 
 ## 模型外观：按阶段显示部件，材质换成游戏里的雪 / 木头 / 枝条，完工后入口亮灯（倒棚生火）。
+func _dress_windthrow(s: int) -> void:
+	# The existing trunk is the roof, including before any construction.
+	# Brush is packed behind the bed; the open face remains usable.
+	if s < 1: return
+	var bedding := PropMeshes.bough_clump(151)
+	for i in mini(s, 3):
+		var screen := MeshInstance3D.new()
+		screen.mesh = bedding
+		screen.material_override = _bough
+		screen.position = Vector3(-0.68 + i * 0.60, 0, -0.66)
+		screen.position.y = _site_ground_y(screen.position) + 0.34
+		screen.rotation.x = 0.96
+		screen.scale = Vector3(0.79, 0.70, 0.94)
+		_visual.add_child(screen)
+	if s >= 4:
+		for x in [-0.48, 0.48]:
+			var bed := MeshInstance3D.new()
+			bed.mesh = bedding
+			bed.material_override = _bough
+			bed.position = Vector3(x, 0, 0.12)
+			bed.position.y = _site_ground_y(bed.position) + 0.04
+			bed.scale = Vector3(0.80, 0.32, 0.57)
+			_visual.add_child(bed)
+	if s >= 5:
+		var q := Vector3(-0.18, 0, -1.02)
+		q.y = _site_ground_y(q) - 0.06
+		_sphere(q, 0.56, Vector3(2.0, 0.73, 0.85), _snow)
+
 func _model_visual(s: int) -> void:
 	if s <= 0:
 		return
 	var inst := (load(MODEL_DIR + preset_id + ".glb") as PackedScene).instantiate()
 	_visual.add_child(inst)
+	var drift := preset_id in ["RaisedCave", "BasicCave"]
 	var glow_at := Vector3.INF
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -317,11 +355,16 @@ func _model_visual(s: int) -> void:
 		# Replace the GLB's isolated spoil balls with the ground-following side heaps.
 		if label.begins_with("spoil") and s >= 2 and _detail.enabled and _detail.camp_enabled:
 			on = false
+		if drift and (label.begins_with("berm") or label.begins_with("spoil")):
+			on = false
 		if label == "vent":
 			on = on and vent_count >= 1
 		elif label == "vent2":
 			on = on and vent_count >= 2
 		mi.visible = on
+		if drift and on and label != "mound":
+			var contact := to_local(mi.to_global(mi.get_aabb().get_center()))
+			mi.global_position.y += _site_ground_y(contact)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
@@ -330,10 +373,17 @@ func _model_visual(s: int) -> void:
 				mi.set_surface_override_material(i, m)
 		if label == "mound" and on:
 			_mound = mi
+			if drift:
+				var bank := MeshInstance3D.new()
+				bank.mesh = preload("res://scripts/world/snowbank_shell.gd").build(_site_ground_y, _snow, _model_material("SnowIn"))
+				bank.name = "ExcavatedBank"
+				_visual.add_child(bank)
+				mi.hide()
+				_mound = bank
 		if label == "glow":
 			# The GLB rectangle was a lighting proxy, not a luminous door panel.
 			mi.visible = false
-			if on: glow_at = mi.get_aabb().get_center()
+			if on: glow_at = to_local(mi.to_global(mi.get_aabb().get_center()))
 	if glow_at != Vector3.INF:
 		_entrance_light = OmniLight3D.new()
 		_entrance_light.light_color = Color(1.0, 0.6, 0.25)
@@ -553,11 +603,14 @@ func set_interior_view(on: bool) -> Camera3D:
 	if on and _interior_view == null:
 		_interior_view = ShelterInterior.new()
 		add_child(_interior_view)
-		_interior_view.build(preset_id, is_complete(), vent_count)
+		if is_instance_valid(windthrow_roof):
+			_interior_view.build_windthrow_view(_site_ground_y(Vector3(0,0,0.55)))
+		else:
+			_interior_view.build(preset_id, is_complete(), vent_count)
 	if _interior_view:
 		_interior_view.visible = on
 	if _visual:
-		_visual.visible = not on
+		_visual.visible = not on or is_instance_valid(windthrow_roof)
 	return _interior_view.camera if on else null
 
 func interior_view() -> ShelterInterior:
