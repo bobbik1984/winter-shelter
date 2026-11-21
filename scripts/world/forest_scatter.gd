@@ -74,15 +74,22 @@ func _ready() -> void:
 const OUTCROPS := ["res://assets/models/rock_outcrop_A.glb", "res://assets/models/rock_outcrop_B.glb", "res://assets/models/rock_outcrop_C.glb"]
 @export var outcrop_count: int = 10
 
-func _place_outcrops() -> void:
+static func outcrop_meshes() -> Array[Mesh]:
 	var meshes: Array[Mesh] = []
 	for path in OUTCROPS:
 		if not ResourceLoader.exists(path):
-			return
+			return []
 		var inst := (load(path) as PackedScene).instantiate()
-		var mi := inst.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D
-		meshes.append(mi.mesh)
+		var parts := inst.find_children("*", "MeshInstance3D", true, false)
+		if not parts.is_empty():
+			meshes.append((parts[0] as MeshInstance3D).mesh)
 		inst.free()
+	return meshes if meshes.size() == OUTCROPS.size() else []
+
+func _place_outcrops() -> void:
+	var meshes := outcrop_meshes()
+	if meshes.is_empty():
+		return
 	var mat := _material(Color(0.17, 0.17, 0.20), 0.38, 0.07)
 	_rock_detail(mat)
 	mat.set_shader_parameter("rim_amount", 0.35)

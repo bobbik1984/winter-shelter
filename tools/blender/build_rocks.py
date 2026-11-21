@@ -1,50 +1,80 @@
-"""Build 3 angular rock outcrops (rock_outcrop_A/B/C.glb) procedurally in Blender 4.x.
+"""Export the three snow-weathered, one-surface outcrops used by the game.
 
-Run:  blender --background --python tools/blender/build_rocks.py -- assets/models
-Faceted, broken-slab boulders ~1 m unit size (scaled in game), flat shaded, no material
-(the game applies snow_cover.gdshader so the tops get snow automatically).
+Run: blender --background --python tools/blender/build_rocks.py -- assets/models
+Heights and footprints use the existing unit dimensions of the forest variants.
+Blender Z is up. The game's material deposits snow from world-space normals.
 """
-import bpy, bmesh, sys, random, math
-from mathutils import Vector, noise
+import math
+import random
+import sys
+from pathlib import Path
 
-OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
+import bmesh
+import bpy
 
-def build(name, seed, squash, lean):
+OUT = Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else Path.cwd()
+
+
+def block(bm, rng, centre, radius, crown, dip, angle):
+    """A cracked joint nose and sloping shoulder joined below a broken crest."""
+    cx, cy = centre
+    rx, ry = radius
+    outline = [(-0.93, -0.60), (-0.52, -1.00), (0.89, -0.70),
+               (0.98, -0.05), (0.76, 0.72), (0.31, 1.00), (-0.63, 0.80),
+               (-0.97, 0.27)]
+    footprint = []
+    for x, y in outline:
+        x *= rx * rng.uniform(0.93, 1.06)
+        y *= ry * rng.uniform(0.92, 1.08)
+        footprint.append((x * math.cos(angle) - y * math.sin(angle),
+                          x * math.sin(angle) + y * math.cos(angle)))
+    rings = []
+    for level, width in [(-1.0, 0.92), (0.15, 1.0), (0.66, 0.97), (0.87, 0.80)]:
+        ring = []
+        for j, (x, y) in enumerate(footprint):
+            # One low side and one projecting lip. Intermediate points break
+            # the silhouette without the perfectly horizontal seams of a stack.
+            lift = -0.95 if level < 0 else crown * (level + 0.16 * x - 0.08 * y)
+            if level > 0:
+                lift += dip * y + 0.045 * math.sin(j * 1.7)
+            overhang = 0.06 * level if level > 0 else 0.0
+            ring.append(bm.verts.new((cx + x * width + overhang, cy + y * width, lift)))
+        rings.append(ring)
+    for lower, upper in zip(rings, rings[1:]):
+        for j in range(len(outline)):
+            k = (j + 1) % len(outline)
+            bm.faces.new((lower[j], lower[k], upper[k], upper[j]))
+    bm.faces.new(rings[0])
+    # A broken crest picks up several snow-lit planes. A single flat ngon
+    # reads as a detached polygon of white when seen from the player's camera.
+    summit = bm.verts.new((cx - 0.20 * rx, cy + 0.14 * ry, crown * 1.07))
+    for j, v in enumerate(rings[-1]):
+        bm.faces.new((v, rings[-1][(j + 1) % len(rings[-1])], summit))
+
+
+def build(name, seed, pieces):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    random.seed(seed)
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-    off = Vector((seed * 3.1, seed * 1.7, seed * 0.9))
-    for v in bm.verts:
-        n = noise.noise(v.co * 1.3 + off)
-        v.co *= 1.0 + 0.35 * n
-        v.co.z *= squash
-        v.co.x += lean * max(v.co.z, 0.0)
-        if v.co.z < -0.15:
-            v.co.z = -0.15
-    # 平切几刀：做出层理断面（棱角）
-    for k in range(4):
-        a = random.uniform(0, math.tau)
-        nrm = Vector((math.cos(a), math.sin(a), random.uniform(-0.2, 0.6))).normalized()
-        d = random.uniform(0.55, 0.8)
-        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
-        res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nrm * d, plane_no=nrm, clear_outer=True)
-        edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-        if edges:
-            bmesh.ops.holes_fill(bm, edges=edges, sides=0)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
+    rng = random.Random(seed)
+    for centre, radius, crown, dip, angle in pieces:
+        block(bm, rng, centre, radius, crown, dip, angle)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bmesh.ops.triangulate(bm, faces=list(bm.faces))
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
     bm.free()
-    for p in me.polygons:
-        p.use_smooth = False
-    obj = bpy.data.objects.new(name, me)
+    obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     obj.select_set(True)
-    path = f"{OUT}/{name}.glb"
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True)
-    print("EXPORTED", path, "tris", len(me.polygons))
+    bpy.ops.export_scene.gltf(filepath=str(OUT / (name + ".glb")), export_format="GLB",
+                              use_selection=True, export_apply=True)
+    print("EXPORTED", name, "triangles", len(mesh.polygons))
 
-build("rock_outcrop_A", 1, 0.75, 0.10)
-build("rock_outcrop_B", 2, 0.55, -0.15)
-build("rock_outcrop_C", 3, 0.95, 0.05)
+
+# Stepped ledge, low splitting slab and upright fractured rib.
+build("rock_outcrop_A", 11, [((-0.20, -0.10), (0.73, 0.87), 0.68, 0.11, -0.12),
+                             ((0.46, 0.08), (0.41, 0.73), 0.40, 0.12, -0.29)])
+build("rock_outcrop_B", 23, [((-0.23, 0.04), (0.60, 0.94), 0.53, -0.14, 0.21),
+                             ((0.48, -0.10), (0.34, 0.73), 0.36, -0.12, 0.14)])
+build("rock_outcrop_C", 37, [((-0.16, 0.08), (0.63, 0.75), 0.88, 0.12, -0.37),
+                             ((0.43, -0.22), (0.38, 0.64), 0.49, 0.20, -0.20)])

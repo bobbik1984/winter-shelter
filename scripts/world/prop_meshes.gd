@@ -10,26 +10,26 @@ static func snag(seed_idx: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := 6.2 + TerrainHeight.hash2(seed_idx, 1, 71) * 2.0
 	var lean := Vector2(TerrainHeight.hash2(seed_idx, 2, 71) - 0.5, TerrainHeight.hash2(seed_idx, 3, 71) - 0.5) * 0.5
-	var segs := 6
-	var prev_c := Vector3.ZERO
-	var prev_r := 0.24
-	for i in range(1, segs + 1):
-		var t := float(i) / float(segs)
-		var c := Vector3(lean.x * t * t, h * t, lean.y * t * t)
-		var r := lerpf(0.24, 0.035, pow(t, 0.8))
-		_frustum(st, prev_c, prev_r, c, r, 7)
-		prev_c = c
-		prev_r = r
-	# 断枝：下半部分短而下垂，上半部分更细
-	var branches := 9
-	for b in range(branches):
-		var bt := lerpf(0.25, 0.88, float(b) / float(branches - 1)) + (TerrainHeight.hash2(seed_idx, b, 91) - 0.5) * 0.06
-		var base := Vector3(lean.x * bt * bt, h * bt, lean.y * bt * bt)
-		var ang := TerrainHeight.hash2(seed_idx, b, 93) * TAU
-		var length := lerpf(1.5, 0.5, bt) * (0.5 + TerrainHeight.hash2(seed_idx, b, 97) * 0.7)
-		var droop := lerpf(-0.45, 0.15, bt)
-		var tip := base + Vector3(cos(ang), droop, sin(ang)).normalized() * length
-		_frustum(st, base, lerpf(0.06, 0.025, bt), tip, 0.008, 4)
+	# A flared base, a stripped bole, then a fork broken well below the old crown.
+	var shoulder := Vector3(lean.x, h * 0.78, lean.y)
+	var foot := Vector3(0, 0.58, 0)
+	var elbow := Vector3(lean.x * 0.3, h * 0.46, lean.y * 0.3)
+	_frustum(st, Vector3.DOWN * 0.16, 0.40, foot, 0.26, 8)
+	_frustum(st, foot, 0.26, elbow, 0.21, 8)
+	_frustum(st, elbow, 0.21, shoulder, 0.16, 8)
+	var split := Vector3(cos(seed_idx), 0, sin(seed_idx))
+	_frustum(st, shoulder, 0.16, shoulder + split * 0.22 + Vector3.UP * h * 0.22, 0.012, 6)
+	_frustum(st, shoulder, 0.11, shoulder - split * 0.38 + Vector3.UP * h * 0.11, 0.014, 5)
+	for b in 6:
+		var t := 0.30 + b * 0.085
+		var base := Vector3(lean.x * t, h * t, lean.y * t)
+		var angle := b * 2.4 + TerrainHeight.hash2(seed_idx, b, 93)
+		var outward := Vector3(cos(angle), 0, sin(angle))
+		var length := 0.65 + 0.85 * TerrainHeight.hash2(seed_idx, b, 97)
+		var joint := base + outward * length * 0.58 + Vector3.UP * 0.09
+		_frustum(st, base, 0.092, joint, 0.055, 5)
+		var end := joint + outward * length * 0.46 + Vector3.UP * (0.22 if b % 2 else -0.28)
+		_frustum(st, joint, 0.055, end, 0.018, 4)
 	st.generate_normals()
 	return st.commit()
 
@@ -67,20 +67,46 @@ static func birch(seed_idx: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := 5.5 + TerrainHeight.hash2(seed_idx, 1, 81) * 1.5
-	var segs := 10
-	for i in range(segs):
-		var t0 := float(i) / segs
-		var t1 := float(i + 1) / segs
-		var dark := TerrainHeight.hash2(seed_idx, i, 83) > 0.62
-		var col := Color(0.12, 0.11, 0.10) if dark else Color(0.88, 0.86, 0.80)
-		st.set_color(col)
-		_frustum(st, Vector3(0, h * t0, 0), lerpf(0.16, 0.05, t0), Vector3(0, h * t1, 0), lerpf(0.16, 0.05, t1), 7)
-	st.set_color(Color(0.35, 0.28, 0.22))
-	for b in range(7):
-		var bt := lerpf(0.45, 0.92, float(b) / 6.0)
-		var ang := TerrainHeight.hash2(seed_idx, b, 87) * TAU
-		var base := Vector3(0, h * bt, 0)
-		_frustum(st, base, 0.03, base + Vector3(cos(ang), 0.55, sin(ang)) * lerpf(1.2, 0.6, bt), 0.006, 4)
+	var lean := Vector3(cos(seed_idx), 0, sin(seed_idx)) * 0.52
+	var bark := Color(0.84, 0.81, 0.73)
+	var scar := Color(0.31, 0.28, 0.24)
+	var base := Vector3.DOWN * 0.12
+	var radius := 0.24
+	# A scar occupies a small tapering part of one facet. The pale bark
+	# continues around the trunk and never forms a stack of dark rings.
+	for row in 8:
+		var t := (row + 1) / 8.0
+		var centre := lean * t * t + Vector3.UP * h * t
+		var next_radius := lerpf(0.18, 0.024, t)
+		for j in 8:
+			var n := Vector3.RIGHT.rotated(Vector3.UP, TAU * j / 8.0)
+			var m := Vector3.RIGHT.rotated(Vector3.UP, TAU * (j + 1) / 8.0)
+			var a := base + n * radius
+			var b := base + m * radius
+			var c := centre + m * next_radius
+			var d := centre + n * next_radius
+			st.set_color(bark.darkened(0.22 if row == 0 else 0.0))
+			for v in [a, d, b, b, d, c]:
+				st.add_vertex(v)
+			if TerrainHeight.hash2(seed_idx + row, j, 83) > 0.40:
+				var offset := (n + m).normalized() * 0.004
+				st.set_color(scar)
+				for v in [a.lerp(d, 0.36), a.lerp(d, 0.47), b.lerp(c, 0.41)]:
+					st.add_vertex(v + offset)
+		base = centre
+		radius = next_radius
+	for k in 6:
+		var t := 0.38 + 0.085 * k
+		var stem := lean * t * t + Vector3.UP * h * t
+		var angle := k * 2.4 + TerrainHeight.hash2(seed_idx, k, 87)
+		var dir := Vector3(cos(angle), 0, sin(angle))
+		var reach := 1.0 - 0.07 * k
+		var joint := stem + dir * reach * 0.82 + Vector3.UP * reach
+		st.set_color(bark.darkened(0.18))
+		_frustum(st, stem, 0.095 * reach, joint, 0.058 * reach, 6)
+		st.set_color(scar)
+		_frustum(st, joint, 0.058 * reach, joint + (dir * 0.47 + Vector3.UP) * reach, 0.013, 5)
+		_frustum(st, joint, 0.036 * reach, joint + (dir.rotated(Vector3.UP, 0.78) * 0.69 + Vector3.UP * 0.34) * reach, 0.007, 4)
 	st.generate_normals()
 	return st.commit()
 
@@ -219,8 +245,24 @@ static func stump(seed_idx: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := 0.45 + TerrainHeight.hash2(seed_idx, 2, 151) * 0.5
 	var r := 0.28 + TerrainHeight.hash2(seed_idx, 3, 151) * 0.16
-	_frustum(st, Vector3(0, -0.1, 0), r * 1.25, Vector3(0.04, h, 0.03), r * 0.82, 8)
-	_frustum(st, Vector3(0.04, h, 0.03), r * 0.82, Vector3(0.1, h + 0.14, 0.06), r * 0.45, 5)
+	# Flaring roots and a collapsed, splintered crown keep the stump readable
+	# at walking distance. The crown shares its edge with the bark.
+	var roots := PackedVector3Array()
+	var waist := PackedVector3Array()
+	var rim := PackedVector3Array()
+	for i in 10:
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 10.0)
+		var flare := 1.65 if i % 2 == 0 else 1.02
+		roots.append(direction * r * flare + Vector3.DOWN * 0.14)
+		waist.append(direction * r + Vector3.UP * h * 0.36)
+		var split := 0.36 if i == 2 or i == 6 else 0.0
+		rim.append(direction * r * 0.79 + Vector3(0.05, h * (0.8 + split + 0.17 * direction.z), 0))
+	var heart := Vector3(0.05, h * 0.67, 0)
+	for i in 10:
+		var j := (i + 1) % 10
+		for v in [roots[i], waist[i], roots[j], roots[j], waist[i], waist[j],
+				waist[i], rim[i], waist[j], waist[j], rim[i], rim[j], rim[i], heart, rim[j]]:
+			st.add_vertex(v)
 	st.generate_normals()
 	return st.commit()
 
@@ -249,23 +291,48 @@ static func shrub(seed_idx: int) -> ArrayMesh:
 static func wet_log(seed_idx: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var l := 3.5 + TerrainHeight.hash2(seed_idx, 2, 95) * 1.5
-	_frustum(st, Vector3(-l * 0.5, 0.12, 0), 0.26, Vector3(l * 0.5, 0.08, 0.1), 0.18, 7)
+	var length := 3.5 + TerrainHeight.hash2(seed_idx, 2, 95) * 1.5
+	var butt := Vector3(-length * 0.50, 0.18, 0.08)
+	var crook := Vector3(-length * 0.08, 0.26, -0.10)
+	var tip := Vector3(length * 0.50, 0.11, 0.14)
+	_frustum(st, butt, 0.27, crook, 0.23, 8)
+	_frustum(st, crook, 0.23, tip, 0.14, 8)
+	_frustum(st, butt, 0.27, butt - Vector3(0.17, 0.035, 0.045), 0.012, 8)
+	_frustum(st, tip, 0.14, tip + Vector3(0.15, 0.04, 0.02), 0.008, 8)
+	for i in 3:
+		var t := 0.16 + 0.31 * i
+		var base := butt.lerp(tip, t)
+		var side := 1.0 if i % 2 == 0 else -1.0
+		_frustum(st, base, 0.092, base + Vector3(0.22, 0.26 + 0.15 * t, side * 0.43), 0.031, 5)
 	st.generate_normals()
 	return st.commit()
 
 
-## 干草丛（垫层来源）：一簇细锥。
-static func grass_tuft(seed_idx: int) -> ArrayMesh:
+## Folded blades and bowed seed stems. All patches at a gather spot share one mesh.
+static func grass_tuft(seed_idx: int, centres := PackedVector3Array([Vector3.ZERO])) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in range(9):
-		var a := TerrainHeight.hash2(seed_idx, k, 97) * TAU
-		var d := TerrainHeight.hash2(seed_idx, k, 99) * 0.25
-		var base := Vector3(cos(a) * d, 0, sin(a) * d)
-		var h := 0.45 + TerrainHeight.hash2(seed_idx, k, 101) * 0.35
-		var lean := Vector3(cos(a), 0, sin(a)) * 0.18
-		_frustum(st, base, 0.03, base + lean + Vector3(0, h, 0), 0.003, 3)
+	for patch in centres.size():
+		var origin := centres[patch]
+		var seed_ := seed_idx + patch
+		for k in 12:
+			var angle := k * 2.40 + TerrainHeight.hash2(seed_, k, 97)
+			var out := Vector3(cos(angle), 0, sin(angle))
+			var side := Vector3.UP.cross(out)
+			var base := origin + out * (0.04 + TerrainHeight.hash2(seed_, k, 99) * 0.17) + Vector3.DOWN * 0.045
+			var h := 0.36 + TerrainHeight.hash2(seed_, k, 101) * 0.50
+			var bend := base + Vector3.UP * h * 0.77 + out * 0.11
+			var tip := base + Vector3.UP * h + out * (0.23 + 0.10 * h)
+			if k % 4 == 0:
+				_frustum(st, base, 0.016, bend, 0.012, 3)
+				_frustum(st, bend, 0.012, tip, 0.026, 4)
+				_frustum(st, tip, 0.026, tip + out * 0.10 + Vector3.UP * 0.06, 0.002, 4)
+			else:
+				var width := side * 0.028
+				var ridge := bend - out * 0.022
+				for v in [base, bend - width, ridge, ridge, bend - width, tip,
+						base, ridge, bend + width, ridge, tip, bend + width]:
+					st.add_vertex(v)
 	st.generate_normals()
 	return st.commit()
 

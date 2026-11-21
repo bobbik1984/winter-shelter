@@ -80,10 +80,12 @@ func _make_materials() -> void:
 	_mat_bough = _snow_mat(EnvPalette.SPRUCE, 0.3)
 	_mat_birch = StandardMaterial3D.new()
 	_mat_birch.vertex_color_use_as_albedo = true
+	_mat_birch.vertex_color_is_srgb = true
 	_mat_birch.roughness = 0.9
 	_mat_grass = StandardMaterial3D.new()
 	_mat_grass.albedo_color = EnvPalette.DRY_GRASS
 	_mat_grass.roughness = 0.95
+	_mat_grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 func _snow_mat(base: Color, amount: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -197,9 +199,13 @@ func _spawn_birch(p: Vector2, i: int) -> void:
 
 func _spawn_grass(p: Vector2, i: int) -> void:
 	var root := _root("DryGrass", p)
-	for k in range(3):
-		var m := _mesh(root, PropMeshes.grass_tuft(90 + i * 3 + k), _mat_grass, k * 1.7)
-		m.position = Vector3(cos(k * 2.1) * 0.4, 0, sin(k * 2.1) * 0.4)
+	var centres := PackedVector3Array()
+	var terrain := get_tree().get_first_node_in_group("terrain") as TerrainBuilder
+	for k in 3:
+		var q := p + Vector2(cos(k * 2.1), sin(k * 2.1)) * 0.4
+		var h := terrain.surface_height_at(q.x, q.y) if terrain else TerrainHeight.height_at(q.x, q.y)
+		centres.append(Vector3(q.x - p.x, h - root.position.y, q.y - p.y))
+	_mesh(root, PropMeshes.grass_tuft(90 + i * 3, centres), _mat_grass)
 	_interactable(root, "grass", Loc.t("Gather dry grass (bedding)"), 1, 0.8)
 
 func _spawn_bough(p: Vector2, i: int) -> void:

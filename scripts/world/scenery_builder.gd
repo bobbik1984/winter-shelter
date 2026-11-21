@@ -25,6 +25,7 @@ var _mat_spruce: ShaderMaterial
 var deadwood_points: PackedVector2Array = PackedVector2Array()
 var spruce_points: PackedVector2Array = PackedVector2Array()
 var _spruce_meshes: Dictionary = {}
+var _outcrop_meshes: Array[Mesh] = []
 
 const SPRUCE_VARIANTS := 4
 const SNOW_COVER_SHADER := preload("res://shaders/snow_cover.gdshader")
@@ -84,6 +85,7 @@ func _make_materials() -> void:
 	_mat_rock.set_shader_parameter("rim_amount", 0.35)
 	_mat_rock_snow = _fade_material(Color(0.86, 0.90, 0.98), 1.0)
 	_mat_grass = _make_material(EnvPalette.DRY_GRASS, 0.94)
+	_mat_grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_footprint = _make_material(Color(0.42, 0.49, 0.60), 0.92)
 	_mat_peak_rock = _make_material(Color(0.28, 0.34, 0.46), 0.98)
 	_mat_peak_snow = _make_material(Color(0.70, 0.81, 0.95), 0.78)
@@ -174,33 +176,57 @@ func _rock_outcrop(pos: Vector3, scale_vec: Vector3, yaw_deg: float) -> void:
 	root.rotation.y = deg_to_rad(yaw_deg)
 	add_child(root)
 
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
+	if _outcrop_meshes.is_empty():
+		_outcrop_meshes = ForestScatter.outcrop_meshes()
+		if _outcrop_meshes.is_empty():
+			_outcrop_meshes.append(PropMeshes.rock(0))
+	var mesh := _outcrop_meshes[posmod(roundi(yaw_deg / 31.0), _outcrop_meshes.size())]
 	var rock := MeshInstance3D.new()
 	rock.name = "Rock"
 	rock.mesh = mesh
 	rock.material_override = _mat_rock
-	rock.position = Vector3(0.0, scale_vec.y * 0.45, 0.0)
-	rock.scale = scale_vec
+	# Match the existing shelter windbreak height; the deep underside buries
+	# both shoulders even where the terrain falls away to one side.
+	rock.scale = Vector3(scale_vec.x, scale_vec.y * 1.45 / mesh.get_aabb().end.y, scale_vec.z)
 	root.add_child(rock)
 
-	# Coat the rock's actual faces instead of adding a detached, uniformly white cap.
-
-	# 背风侧雪枕：局部 +x（东侧）1.1m 处贴地隆起。
-	var pillow_mesh := SphereMesh.new()
-	pillow_mesh.radius = 1.0
-	pillow_mesh.height = 2.0
-	pillow_mesh.radial_segments = 8
-	pillow_mesh.rings = 4
+	var depth := TerrainHeight.snow_depth_at(pos.x, pos.z)
+	if depth <= 0.0:
+		return
+	var blow := _wind_dir().normalized()
+	var side := Vector3.UP.cross(blow).normalized()
+	var centre := root.position + blow * scale_vec.x * 0.72
+	var terrain := get_tree().get_first_node_in_group("terrain") as TerrainBuilder
+	var crown := minf(depth * 0.24, scale_vec.y * 0.36)
+	var rings: Array[PackedVector3Array] = []
+	for r in [0.10, 0.58, 1.0]:
+		var ring := PackedVector3Array()
+		for i in 12:
+			var a := TAU * float(i) / 12.0
+			var edge := 1.0 + 0.10 * sin(3.0 * a + yaw_deg) + 0.06 * cos(5.0 * a)
+			var p: Vector3 = centre + (side * sin(a) * scale_vec.z +
+				blow * cos(a) * (1.25 + 0.30 * cos(a)) * scale_vec.x) * edge * r
+			p.y = terrain.surface_height_at(p.x, p.z) if terrain else TerrainHeight.height_at(p.x, p.z)
+			p.y += crown * (1.0 - r * r) - 0.045
+			ring.append(root.to_local(p))
+		rings.append(ring)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 12:
+		var j := (i + 1) % 12
+		if i > 0 and i < 11:
+			for v in [rings[0][0], rings[0][j], rings[0][i]]:
+				st.add_vertex(v)
+		for k in 2:
+			for v in [rings[k][i], rings[k + 1][j], rings[k + 1][i],
+					rings[k][i], rings[k][j], rings[k + 1][j]]:
+				st.add_vertex(v)
+	st.generate_normals()
 	var pillow := MeshInstance3D.new()
 	pillow.name = "SnowPillow"
-	pillow.mesh = pillow_mesh
+	pillow.mesh = st.commit()
 	pillow.material_override = _mat_rock_snow
-	pillow.position = Vector3(1.1, 0.12, 0.0)
-	pillow.scale = Vector3(1.8, 0.55, 1.3)
+	pillow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(pillow)
 
 # -----------------------------------------------------------------------------
@@ -250,7 +276,7 @@ func _build_clusters() -> void:
 				LandFeatures.rocks.append(Vector2(p.x, p.z))
 			var rs := Vector3(0.8 + float(rock_idx) * 0.25, (0.55 + float(cluster_idx % 3) * 0.12) * (2.0 if rock_idx == 0 else 1.0), 0.95)
 			_rock_outcrop(p, rs, float(cluster_idx) * 31.0 + float(rock_idx) * 47.0)
-			# 挡风：岩顶约在 1.45 × 纵向缩放处（见 _rock_outcrop 的雪帽）；高的挡得住人，矮的只挡得住火
+			# 挡风：岩顶约在 1.45 × 纵向缩放处（见 _rock_outcrop 的岩冠高度）；高的挡得住人，矮的只挡得住火
 			var rw := maxf(rs.x, rs.z)
 			LandFeatures.wind_rocks.append({"pos": Vector2(p.x, p.z), "h": rs.y * 1.45, "r": rw * 0.8, "w": rw})
 
@@ -264,22 +290,14 @@ func _build_clusters() -> void:
 			)
 
 func _dry_grass_tuft(pos: Vector3, seed_idx: int) -> void:
-	var root := Node3D.new()
-	root.name = "DryGrass"
-	root.position = Vector3(pos.x, TerrainHeight.height_at(pos.x, pos.z) + 0.02, pos.z)
-	root.rotation.y = TerrainHeight.hash2(seed_idx, 5, 83) * TAU
-	add_child(root)
-	for stem in range(4):
-		var rnd := TerrainHeight.hash2(seed_idx, stem, 191)
-		var rnd_b := TerrainHeight.hash2(seed_idx, stem, 293)
-		var height := 0.32 + rnd * 0.24
-		var grass := _add_cylinder(root, 0.004, 0.018, height, height * 0.5, _mat_grass)
-		grass.position = Vector3((rnd - 0.5) * 0.12, height * 0.5, (rnd_b - 0.5) * 0.12)
-		grass.rotation_degrees = Vector3(
-			(rnd_b - 0.5) * 42.0,
-			float(stem) * 50.0,
-			(rnd - 0.5) * 35.0
-		)
+	var grass := MeshInstance3D.new()
+	grass.name = "DryGrass"
+	grass.mesh = PropMeshes.grass_tuft(seed_idx)
+	grass.material_override = _mat_grass
+	grass.position = Vector3(pos.x, TerrainHeight.height_at(pos.x, pos.z), pos.z)
+	grass.rotation.y = TerrainHeight.hash2(seed_idx, 5, 83) * TAU
+	grass.scale = Vector3.ONE * 0.68
+	add_child(grass)
 
 # -----------------------------------------------------------------------------
 # D. 参考图标志性交互圈 + 雪地脚印链
@@ -392,59 +410,11 @@ func _build_distant_peaks() -> void:
 
 func _deadwood(pos: Vector3, scale_factor: float, yaw_deg: float, seed_idx: int) -> void:
 	deadwood_points.append(Vector2(pos.x, pos.z))
-	var root := Node3D.new()
-	root.name = "StandingDeadwood"
-	root.position = Vector3(pos.x, TerrainHeight.height_at(pos.x, pos.z) - 0.1, pos.z)
-	root.rotation.y = deg_to_rad(yaw_deg)
-	root.scale = Vector3.ONE * scale_factor
-	add_child(root)
-
-	_add_cylinder(root, 0.13, 0.28, 7.0, 3.5, _mat_deadwood)
-	_add_cone(root, 0.14, 1.2, 7.4, _mat_deadwood)
-	for branch in range(5):
-		_add_branch(
-			root, 3.0 + float(branch) * 0.8,
-			float(branch) * 67.0 + TerrainHeight.hash2(seed_idx, branch, 431) * 28.0,
-			1.1 + float(branch % 3) * 0.35, 0.045, _mat_deadwood
-		)
-
-func _add_cone(parent: Node3D, bottom_radius: float, height: float, y: float,
-		material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.0
-	mesh.bottom_radius = bottom_radius
-	mesh.height = height
-	mesh.radial_segments = 7
-	mesh.rings = 2
-	mesh.cap_top = false
-	mesh.cap_bottom = true
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = material
-	mi.position = Vector3(0.0, y, 0.0)
-	parent.add_child(mi)
-	return mi
-
-func _add_cylinder(parent: Node3D, top_radius: float, bottom_radius: float,
-		height: float, y: float, material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top_radius
-	mesh.bottom_radius = bottom_radius
-	mesh.height = height
-	mesh.radial_segments = 8
-	mesh.rings = 1
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = material
-	mi.position = Vector3(0.0, y, 0.0)
-	parent.add_child(mi)
-	return mi
-
-func _add_branch(parent: Node3D, y: float, yaw_degrees: float,
-		length: float, radius: float, material: Material) -> void:
-	var pivot := Node3D.new()
-	pivot.position = Vector3(0.0, y, 0.0)
-	pivot.rotation_degrees = Vector3(0.0, yaw_degrees, 58.0)
-	parent.add_child(pivot)
-	var branch := _add_cylinder(pivot, 0.02, radius, length, length * 0.5, material)
-	branch.position = Vector3(0.0, length * 0.5, 0.0)
+	var tree := MeshInstance3D.new()
+	tree.name = "StandingDeadwood"
+	tree.mesh = PropMeshes.snag(seed_idx)
+	tree.material_override = _mat_deadwood
+	tree.position = Vector3(pos.x, TerrainHeight.height_at(pos.x, pos.z) - 0.1, pos.z)
+	tree.rotation.y = deg_to_rad(yaw_deg)
+	tree.scale = Vector3.ONE * scale_factor
+	add_child(tree)

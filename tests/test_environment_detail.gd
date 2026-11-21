@@ -17,6 +17,12 @@ func mesh_ok(mesh: ArrayMesh, max_triangles: int, label: String) -> void:
 	for n in normals: valid = valid and n.is_finite() and n.length_squared() > 0.5
 	check(valid, label + " has finite nondegenerate geometry")
 func run() -> Dictionary:
+	mesh_ok(PropMeshes.birch(80), 520, "forked birch")
+	mesh_ok(PropMeshes.stump(180), 60, "splintered stump")
+	mesh_ok(PropMeshes.wet_log(110), 100, "wet log with broken limbs")
+	mesh_ok(PropMeshes.snag(70), 225, "broken snag")
+	var centres := PackedVector3Array([Vector3.LEFT, Vector3.UP * 0.3, Vector3.RIGHT])
+	mesh_ok(PropMeshes.grass_tuft(90, centres), 360, "grass patch grouped for gathering")
 	var recipe0 := TerrainHeight.RECIPE
 	var seed0 := TerrainHeight.SEED
 	var rot0 := TerrainHeight.ROTATION_DEG
