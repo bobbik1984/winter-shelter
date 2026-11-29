@@ -87,8 +87,41 @@ func rect_of(id: String) -> Rect2:
 func has_btn(id: String) -> bool:
 	return rect_of(id).size != Vector2.ZERO
 
+func press_ui_button(id: String) -> bool:
+	var button := current_scene.find_child(id, true, false) as Button
+	if button == null or not button.is_visible_in_tree() or button.disabled:
+		check(false, "button unavailable: " + id)
+		return false
+	var point := button.get_global_transform_with_canvas() * (button.size * 0.5)
+	if not root.get_visible_rect().has_point(point):
+		check(false, "button outside viewport: " + id)
+		return false
+	if TouchMode.enabled:
+		await down(1, point)
+		await up(1, point)
+	else:
+		for pressed in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			click.position = point
+			root.push_input(click, true)
+			await process_frame
+	for i in 3: await process_frame
+	return true
+
 ## 点一下：等按钮出现（情境切换后一帧才更新），按下、抬起。
 func tap(id: String) -> void:
+	if d.state == GameDirector.State.BRIEFING and not d.ui.intel_open():
+		if id == "begin":
+			await press_ui_button("BriefingBegin")
+			return
+		if id == "intel":
+			var intel := current_scene.find_child("BriefingIntel", true, false) as Button
+			if intel == null or not intel.is_visible_in_tree():
+				if not await press_ui_button("BriefingDetailsToggle"): return
+			await press_ui_button("BriefingIntel")
+			return
 	for i in 30:
 		if has_btn(id): break
 		await process_frame

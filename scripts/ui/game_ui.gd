@@ -10,6 +10,7 @@ const MUTED := Color(0.75, 0.78, 0.84)
 const AMBER := Color(1.0, 0.62, 0.20)
 
 signal report_retry_requested
+signal briefing_key_requested(key: Key)
 
 func show_loading() -> void:
 	var shade := ColorRect.new()
@@ -27,6 +28,8 @@ var _prompt_label: Label
 var _progress: ProgressBar
 var _tray: Label
 var _objective: Label
+var _action_disclosure: Button
+var _short_action := ""
 ## 「第一步」清单：每个里程碑一行，做完打勾，当前这一步高亮（参考图里的 First Steps）。
 var _steps_box: VBoxContainer
 var _step_labels: Array[Label] = []
@@ -46,6 +49,10 @@ var _build_reason: Label
 var _build_info: Label
 var _briefing: Control
 var _briefing_loadout: Label
+var _briefing_options_open := false
+var _briefing_options: ScrollContainer
+var _briefing_first_action: Label
+var _briefing_toggle: Button
 var _fade: ColorRect
 var _report: Control
 var _report_box: VBoxContainer
@@ -141,14 +148,23 @@ func _ready() -> void:
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 3 if TouchMode.enabled else 4)
 	tray_card.add_child(tv)
+	_action_disclosure = _panel_button(tv, "ActionDisclosure", "", 0)
+	_action_disclosure.flat = true
+	_action_disclosure.focus_mode = Control.FOCUS_NONE
+	_action_disclosure.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_action_disclosure.custom_minimum_size.y = 44 if TouchMode.enabled else 36
+	_action_disclosure.add_theme_color_override("font_color", AMBER)
+	_action_disclosure.add_theme_font_size_override("font_size", 18)
+	_action_disclosure.pressed.connect(toggle_day_details)
 	_objective = _label("", 12 if TouchMode.enabled else 14, AMBER)
-	if TouchMode.enabled:
-		_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_objective.custom_minimum_size = Vector2(246, 0)
-		_objective.visible = _details_open
+	_objective.name = "ObjectiveDetail"
+	_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objective.custom_minimum_size.x = 270 if TouchMode.enabled else 390
+	_objective.hide()
 	# 清单在提示句上面：先看"我在哪一步"，下面才是这一步具体怎么做
 	_steps_box = VBoxContainer.new()
 	_steps_box.name = "FirstSteps"
+	_steps_box.hide()
 	_steps_box.add_theme_constant_override("separation", 1)
 	tv.add_child(_steps_box)
 	tv.add_child(_objective)
@@ -157,6 +173,7 @@ func _ready() -> void:
 	tv.add_child(_tray)
 	_slot_box = HBoxContainer.new()
 	_slot_box.name = "PackSlots"
+	_slot_box.hide()
 	_slot_box.add_theme_constant_override("separation", 6 if TouchMode.enabled else 14)
 	tv.add_child(_slot_box)
 	for c in [Color(0.55, 0.36, 0.2), Color(0.93, 0.92, 0.88), Color(0.78, 0.66, 0.36)]:
@@ -373,20 +390,32 @@ func set_steps(steps: Array) -> void:
 		l.text = ("✓ " if done else ("▸ " if i == cur else "○ ")) + String(steps[i]["label"])
 		l.add_theme_color_override("font_color", Color(0.55, 0.85, 0.6) if done else (AMBER if i == cur else MUTED))
 
-func set_objective(text: String) -> void:
-	_objective.text = "▸ " + text
-	if TouchMode.enabled:
-		_objective.visible = _details_open
+func set_objective(text: String, short_action: String) -> void:
+	_objective.text = text
+	if short_action != _short_action:
+		_short_action = short_action
+		_refresh_action_button()
+
+func _refresh_action_button() -> void:
+	_action_disclosure.text = ("▾  " if _details_open else "▸  ") + _short_action
+	_action_disclosure.tooltip_text = Loc.t("Hide details") if _details_open else Loc.t("Show details")
+
+func details_open() -> bool:
+	return _details_open
+
+func toggle_day_details() -> void:
+	if not _action_disclosure.is_visible_in_tree():
+		return
+	_details_open = not _details_open
+	_steps_box.visible = _details_open
+	_objective.visible = _details_open
+	_slot_box.visible = _details_open
+	_tray_card.reset_size()
+	_refresh_action_button()
 
 ## D18 / U1：手机左上紧凑任务条点击展开/收起详情，不侵占雪坡视野。
-func toggle_details_at(pos: Vector2) -> bool:
-	if not TouchMode.enabled or _tray_card == null or not _tray_card.is_visible_in_tree():
-		return false
-	if not _tray_card.get_global_rect().grow(6.0).has_point(pos):
-		return false
-	_details_open = not _details_open
-	_objective.visible = _details_open
-	return true
+func action_button_at(pos: Vector2) -> bool:
+	return _action_disclosure.is_visible_in_tree() and _action_disclosure.get_global_rect().has_point(pos)
 
 ## D18 / U1：手机左侧卡片栈随紧凑保暖卡底边顺排，不留空白也不重叠。
 func sync_touch_stack(warmth_bottom: float) -> void:
@@ -414,6 +443,8 @@ func show_build(visible_: bool, title: String = "", reason: String = "", ok: boo
 	_build_reason.text = reason
 	_build_reason.add_theme_color_override("font_color", Color(0.55, 1.0, 0.6) if ok else Color(1.0, 0.5, 0.42))
 	_build_info.text = info
+	_build_info.visible = _details_open
+	_build_keys.visible = not TouchMode.enabled and _details_open
 	var s := _build_card.get_theme_stylebox("panel") as StyleBoxFlat
 	s.border_color = Color(0.45, 1.0, 0.55) if ok else Color(1.0, 0.35, 0.25)
 
@@ -430,166 +461,162 @@ func set_tent_kit(_on: bool) -> void:
 	if _briefing_loadout != null:
 		_briefing_loadout.text = _tent_kit_line()
 
-func show_briefing(on: bool, forecast: String = "", intro: String = "", level: Dictionary = {}) -> void:
+func show_briefing(on: bool, _forecast: String = "", intro: String = "", level: Dictionary = {}) -> void:
 	if on:
-		# 选项变化时仅刷新简报控件；旧缓存不能继续显示上一个关卡。
 		if _briefing != null:
-			if _briefing.get_parent():
-				_briefing.get_parent().remove_child(_briefing)
+			_briefing.get_parent().remove_child(_briefing)
 			_briefing.queue_free()
-		_briefing = _make_briefing(forecast, intro, level)
+		_briefing = _make_briefing(intro, level)
 		get_child(0).add_child(_briefing)
-	if _briefing:
-		_briefing.visible = on
+		if is_instance_valid(_intel):
+			get_child(0).move_child(_briefing, _intel.get_index())
+		_refresh_briefing_options()
+	elif _briefing != null:
+		_briefing.hide()
+		_briefing_options_open = false
 
-## 第三次评审（UI）：首屏只负责"选关和开始"——左栏选章 / 阶，右栏一句话目标 + 天气时间条件 + 唯一主行动。
-## 装备、庇护所、地图种子、完整课题、操作、记录都在 [I] 情报面板里（与 [H] 野外手册是同一个面板）。
-func _make_briefing(forecast: String = "", intro: String = "", level: Dictionary = {}) -> Control:
-	var shade := ColorRect.new()
-	shade.name = "Briefing"
-	shade.color = Color(0.018, 0.030, 0.052, 0.78)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if TouchMode.enabled:
-		center.offset_bottom = -76.0   # 底部是按钮
-	shade.add_child(center)
-	var board := _card(AMBER)
-	var bs := board.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	bs.bg_color = Color(0.025, 0.038, 0.062, 0.92)
-	bs.border_width_left = 4
-	bs.border_color = Color(1.0, 0.65, 0.24, 0.85)
-	bs.set_corner_radius_all(8)
-	bs.content_margin_left = 28 if TouchMode.enabled else 42
-	bs.content_margin_right = 28 if TouchMode.enabled else 42
-	bs.content_margin_top = 22 if TouchMode.enabled else 32
-	bs.content_margin_bottom = 22 if TouchMode.enabled else 30
-	bs.shadow_color = Color(0, 0, 0, 0.48)
-	bs.shadow_size = 16
-	board.add_theme_stylebox_override("panel", bs)
-	center.add_child(board)
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 22)
-	board.add_child(outer)
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 24 if TouchMode.enabled else 44)
-	outer.add_child(cols)
-	# 左栏：标题 + 章 / 阶选择
-	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(430 if TouchMode.enabled else 500, 0)
-	left.add_theme_constant_override("separation", 10)
-	cols.add_child(left)
-	left.add_child(_label(Loc.t("SNOW SHELTER"), 38 if TouchMode.enabled else 48, CREAM))
-	left.add_child(_label(Loc.t("C H A L L E N G E"), 16, MUTED))
-	left.add_child(_label(Loc.t("FIND  ·  GATHER  ·  BUILD  ·  SURVIVE"), 13, AMBER))
-	_briefing_loadout = _label(_tent_kit_line(), 13, Color(0.72, 0.86, 1.0))
-	_briefing_loadout.name = "BriefingLoadout"
-	left.add_child(_briefing_loadout)
-	left.add_child(HSeparator.new())
-	if not level.is_empty():
-		_chip_row(left, Loc.t("[←] CHAPTER [→]"), level.get("chips", []), "LevelChip_", "LevelRow")
-		if not (level.get("stage_chips", []) as Array).is_empty():
-			_chip_row(left, Loc.t("[↓] CHALLENGE [↑]") if bool(level.get("optional", false)) else Loc.t("[↓] STAGE [↑]"), level["stage_chips"], "StageChip_", "StageRow")
-		if bool(level.get("has_challenges", false)):
-			left.add_child(_label(Loc.t("After the 3 main stages, use ▲/▼ to revisit optional challenges."), 13, MUTED))
-		var meta := Loc.t("Map %d  ·  [N] new map") % int(level.get("map", 1))
-		meta += "\n" + Loc.t("Map loads when you press Start.")
-		var ml := _label(meta, 13, MUTED)
-		ml.name = "LevelMeta"
-		left.add_child(ml)
-		if String(level.get("locked_hint", "")) != "":
-			var lh := _label(String(level["locked_hint"]), 13, Color(MUTED, 0.75))
-			lh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			left.add_child(lh)
-	cols.add_child(VSeparator.new())
-	# 右栏：这一阶是什么、条件、开始
-	var right_card := PanelContainer.new()
-	var rcs := StyleBoxFlat.new()
-	rcs.bg_color = Color(0.055, 0.080, 0.125, 0.55)
-	rcs.border_color = Color(0.62, 0.78, 0.95, 0.25)
-	rcs.set_border_width_all(1)
-	rcs.set_corner_radius_all(6)
-	rcs.set_content_margin_all(18)
-	right_card.add_theme_stylebox_override("panel", rcs)
-	right_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cols.add_child(right_card)
-	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(500 if TouchMode.enabled else 580, 0)
-	right.add_theme_constant_override("separation", 12)
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	right_card.add_child(right)
-	var title := _label(String(level.get("title", Loc.t("Free play"))), 15, Color(0.68, 0.82, 0.98))
-	title.name = "LevelTitle"
-	right.add_child(title)
-	var lesson_text := String(level.get("lesson", "")) if not level.is_empty() else Loc.t("Read the land, find deep snow on the sheltered side, and build a shelter before dark.")
-	var lesson := _label(lesson_text, 22, CREAM)
-	lesson.name = "LevelLesson"
-	lesson.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(lesson)
-	var cond_box := PanelContainer.new()
-	var cbs := StyleBoxFlat.new()
-	cbs.bg_color = Color(1.0, 0.62, 0.20, 0.12)
-	cbs.border_color = Color(1.0, 0.62, 0.20, 0.42)
-	cbs.border_width_left = 3
-	cbs.set_corner_radius_all(4)
-	cbs.content_margin_left = 10
-	cbs.content_margin_right = 10
-	cbs.content_margin_top = 6
-	cbs.content_margin_bottom = 6
-	cond_box.add_theme_stylebox_override("panel", cbs)
-	cond_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cond := _label(String(level.get("conditions", intro.split("\n")[0])), 15, AMBER)
-	cond.name = "LevelConditions"
-	cond.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cond_box.add_child(cond)
-	right.add_child(cond_box)
-	if forecast != "":
-		var fl := _label(forecast, 13, MUTED)
-		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		right.add_child(fl)
-	# 唯一主行动
-	var go := _label(Loc.t("ENTER  Begin          [I]  Intel: gear, shelters, map, controls"), 18, AMBER)
-	go.name = "BriefingGo"
-	go.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+func toggle_briefing_details() -> void:
+	if _briefing != null and _briefing.is_visible_in_tree():
+		_briefing_options_open = not _briefing_options_open
+		_refresh_briefing_options()
+
+func close_briefing_details() -> void:
+	_briefing_options_open = false
+	if _briefing != null:
+		_refresh_briefing_options()
+
+func _refresh_briefing_options() -> void:
+	_briefing_options.visible = _briefing_options_open
+	_briefing_first_action.visible = not _briefing_options_open
+	_briefing_toggle.text = Loc.t("Close") if _briefing_options_open else Loc.t("Stage options")
 	if not TouchMode.enabled:
-		outer.add_child(HSeparator.new())
-		outer.add_child(go)
-	if not TouchMode.enabled and (level.is_empty() or bool(level.get("full_day_option", false))):
-		var alt := _label(Loc.t("[2]  Full day — start at 10:00 (more time, watch the shadows shorten and grow)"), 13, MUTED)
-		alt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		outer.add_child(alt)
-	return shade
+		_briefing_toggle.text += "  [Tab]"
 
-## 章节行 + 阶行（D12 / D13）：当前高亮、未开放变暗。
-func _chip_row(v: VBoxContainer, head_text: String, chips: Array, prefix: String, row_name: String) -> void:
+func _briefing_button(parent: Container, id: String, caption: String, key: Key) -> Button:
+	var button := _panel_button(parent, id, caption, 0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 54 if TouchMode.enabled else 44
+	if key != KEY_NONE:
+		button.pressed.connect(briefing_key_requested.emit.bind(key))
+	return button
+
+func _make_briefing(intro: String, level: Dictionary) -> Control:
+	var margin := MarginContainer.new()
+	margin.name = "Briefing"
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.alignment = BoxContainer.ALIGNMENT_END
+	margin.add_child(column)
+	var board := _card(AMBER)
+	board.name = "BriefingCard"
+	column.add_child(board)
+	var style := board.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	style.bg_color = Color(0.023, 0.040, 0.060, 0.96)
+	style.border_width_left = 3
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 13
+	style.content_margin_bottom = 13
+	board.add_theme_stylebox_override("panel", style)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	board.add_child(content)
+	_wrapped_line(content, String(level.get("title", Loc.t("Free play"))), 17, AMBER).name = "LevelTitle"
+	_briefing_first_action = _wrapped_line(content, String(level.get("first_action", Loc.t("Probe a sheltered patch of snow."))), 23, CREAM)
+	_briefing_first_action.name = "LevelFirstAction"
+	_wrapped_line(content, String(level.get("conditions", intro.get_slice("\n", 0))), 17, MUTED).name = "LevelConditions"
+	_briefing_options = ScrollContainer.new()
+	_briefing_options.name = "BriefingOptions"
+	_briefing_options.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(_briefing_options)
+	var options := VBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_theme_constant_override("separation", 8)
+	_briefing_options.add_child(options)
+	_build_briefing_options(options, level)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	content.add_child(actions)
+	var begin := _briefing_button(actions, "BriefingBegin", Loc.t("Begin") + ("" if TouchMode.enabled else "  [Enter]"), KEY_ENTER)
+	begin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	begin.add_theme_color_override("font_color", AMBER)
+	var primary := StyleBoxFlat.new()
+	primary.bg_color = Color(0.22, 0.14, 0.065)
+	primary.border_color = AMBER
+	primary.set_border_width_all(1)
+	primary.set_corner_radius_all(4)
+	begin.add_theme_stylebox_override("normal", primary)
+	_briefing_toggle = _briefing_button(actions, "BriefingDetailsToggle", "", KEY_NONE)
+	_briefing_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_briefing_toggle.pressed.connect(toggle_briefing_details)
+	# Respond to window rotation and the player's UI scale without covering the centre of the valley.
+	var fit := func():
+		column.custom_minimum_size.x = minf(580.0, maxf(280.0, margin.size.x * 0.46))
+		_briefing_options.custom_minimum_size.y = clampf(margin.size.y - 236.0, 88.0, 420.0)
+	margin.resized.connect(fit)
+	margin.ready.connect(fit)
+	return margin
+
+func _build_briefing_options(options: VBoxContainer, level: Dictionary) -> void:
+	var tools_row := HFlowContainer.new()
+	tools_row.add_theme_constant_override("h_separation", 8)
+	tools_row.add_theme_constant_override("v_separation", 6)
+	options.add_child(tools_row)
+	_briefing_button(tools_row, "BriefingIntel", Loc.t("Intel"), KEY_I)
+	_briefing_button(tools_row, "BriefingLanguage", "中文 / EN", KEY_L)
+	if level.is_empty() or bool(level.get("full_day_option", false)):
+		_briefing_button(tools_row, "BriefingFullDay", Loc.t("Full day"), KEY_2)
+	if not level.is_empty():
+		var ch: int = level["index"]
+		var can_switch: bool = level["chips"].any(func(c): return c["unlocked"] and not c["current"])
+		_briefing_stepper(options, "Chapter", Loc.t("Free play") if ch == 0 else (Loc.t("Chapter") + " " + str(ch)), KEY_LEFT, KEY_RIGHT, can_switch, can_switch)
+		if ch > 0:
+			var stage_word := Loc.t("Challenge") if bool(level["optional"]) else Loc.t("Stage")
+			var selected := ""
+			for chip in level["stage_chips"]:
+				if chip["current"]:
+					selected = String(chip["label"])
+					break
+			var st := LevelState.stage
+			_briefing_stepper(options, "Stage", stage_word + " " + selected, KEY_DOWN, KEY_UP,
+				st > 1 and Records.stage_unlocked(ch, st - 1), st < LevelState.STAGES and Records.stage_unlocked(ch, st + 1))
+		var map := _briefing_button(options, "BriefingMap", Loc.t("Map") + " " + str(level["map"]) + "   ·   " + Loc.t("New map"), KEY_N)
+		map.tooltip_text = Loc.t("Map loads when you press Start.")
+		_wrapped_line(options, Loc.t("Map loads when you press Start."), 15, MUTED).name = "LevelMeta"
+		if String(level.get("locked_hint", "")) != "":
+			_wrapped_line(options, String(level["locked_hint"]), 15, MUTED)
+	var kit := _briefing_button(options, "BriefingTent", "", KEY_T)
+	_briefing_loadout = _label(_tent_kit_line(), 16, CREAM)
+	_briefing_loadout.name = "BriefingLoadout"
+	_briefing_loadout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_briefing_loadout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_briefing_loadout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_briefing_loadout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kit.add_child(_briefing_loadout)
+	var lesson := String(level.get("lesson", ""))
+	if lesson != "":
+		_wrapped_line(options, lesson, 17, CREAM).name = "LevelLesson"
+
+func _briefing_stepper(parent: Container, stem: String, value: String, prev_key: Key, next_key: Key, can_prev: bool, can_next: bool) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var head := _label(head_text, 13, MUTED)
-	head.custom_minimum_size = Vector2(142, 0)
-	row.add_child(head)
-	for chip in chips:
-		var cur := bool(chip["current"])
-		var open := bool(chip["unlocked"])
-		var text := String(chip["label"])
-		var col := AMBER if cur else (CREAM if open else Color(MUTED, 0.35))
-		var badge := PanelContainer.new()
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bs := StyleBoxFlat.new()
-		bs.bg_color = Color(1.0, 0.62, 0.20, 0.22) if cur else (Color(1, 1, 1, 0.06) if open else Color(1, 1, 1, 0.02))
-		bs.border_color = AMBER if cur else (Color(1, 1, 1, 0.18) if open else Color(1, 1, 1, 0.06))
-		bs.set_border_width_all(2 if cur else 1)
-		bs.set_corner_radius_all(4)
-		bs.content_margin_left = 7
-		bs.content_margin_right = 7
-		bs.content_margin_top = 2
-		bs.content_margin_bottom = 2
-		badge.add_theme_stylebox_override("panel", bs)
-		var l := _label(text, 15 if cur else 13, col)
-		l.name = "%s%s" % [prefix, chip["label"]]
-		badge.add_child(l)
-		row.add_child(badge)
-	row.name = row_name
-	v.add_child(row)
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var prev := _briefing_button(row, "Briefing" + stem + "Prev", "◀", prev_key)
+	prev.custom_minimum_size.x = 55
+	prev.disabled = not can_prev
+	var current := _label(value, 19, CREAM)
+	current.name = "Briefing" + stem + "Value"
+	current.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(current)
+	var next := _briefing_button(row, "Briefing" + stem + "Next", "▶", next_key)
+	next.custom_minimum_size.x = 55
+	next.disabled = not can_next
 
 # ---------------------------------------------------------------- [I] 情报面板（含 [H] 野外手册）
 
@@ -917,7 +944,8 @@ func set_shelter_card(title: String, line: String, done: bool) -> void:
 		get_child(0).add_child(_shelter_card)
 	_shelter_card.visible = title != "" and _day_hud_on
 	var tray := _objective.get_parent().get_parent() as Control
-	_shelter_card.position.y = tray.position.y + tray.size.y + (6.0 if TouchMode.enabled else 10.0)
+	if TouchMode.enabled:
+		_shelter_card.position.y = tray.position.y + tray.size.y + 6.0
 	_shelter_title.text = title
 	_shelter_line.text = line
 	(_shelter_card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(1.0, 0.7, 0.35) if done else Color(0.62, 0.78, 0.95)

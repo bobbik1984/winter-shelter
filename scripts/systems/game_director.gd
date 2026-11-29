@@ -205,6 +205,7 @@ func _ready() -> void:
 	ui = GameUI.new()
 	add_child(ui)
 	ui.report_retry_requested.connect(_restart)
+	ui.briefing_key_requested.connect(_briefing_key)
 	_on_inventory_changed()
 
 	callouts = get_tree().get_first_node_in_group("world_callouts") as WorldCallouts
@@ -226,6 +227,10 @@ func _ready() -> void:
 		_touch = TouchControls.new()
 		_touch.director = self
 		add_child(_touch)
+	else:
+		var warmth_card := hud.get_parent().get_node_or_null("HUDWarmth")
+		if warmth_card:
+			warmth_card.set_compact(true)
 	warmth.auto_update = false
 	warmth.has_extra_clothing = bool(gear["layer"])
 	warmth.set_body_warmth(tuning.warmth_max * 0.92)
@@ -284,10 +289,6 @@ func start_game() -> void:
 	player.controls_enabled = true
 	interaction.enabled = true
 	weather.time_scale = _saved_time_scale
-	if LevelState.active() and not LevelState.level.is_free():
-		ui.toast(Loc.t(LevelState.lesson()), 5.0 if TouchMode.enabled else 7.0)
-	elif not TouchMode.enabled:
-		ui.toast(Loc.t("Probe the snow [Space]: its depth decides which shelter you can build."), 6.0)
 
 func _load_selected_game() -> void:
 	# 先让加载提示真正绘制出来，再进行同步场景重建；headless 同样可验证。
@@ -651,32 +652,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match state:
 		State.BRIEFING:
-			if k == KEY_I or k == KEY_H:
-				ui.toggle_intel("brief" if k == KEY_I else "guide")
-			elif ui.intel_open() and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB]:
-				ui.intel_step(-1 if k == KEY_LEFT or Input.is_key_pressed(KEY_SHIFT) else 1)
-			elif ui.intel_open() and k == KEY_ESCAPE:
-				ui.toggle_intel()
-			elif k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_1:
-				start_game()
-			elif k == KEY_2 and (not LevelState.active() or LevelState.level.is_free()):
-				full_day = true
-				weather.current_time_minutes = float(tuning.full_day_start_minutes)
-				weather.day_start_minutes = weather.current_time_minutes
-				weather.advance_minutes(0.0)
-				_last_minutes = weather.current_time_minutes
-				start_game()
-			elif k == KEY_T:
-				_toggle_tent_kit()
-			elif k == KEY_LEFT or k == KEY_RIGHT:
-				_switch_chapter(-1 if k == KEY_LEFT else 1)
-			elif k == KEY_UP or k == KEY_DOWN:
-				_switch_stage(-1 if k == KEY_DOWN else 1)
-			elif k == KEY_N:
-				_new_map()
-			elif k == KEY_L:
-				_toggle_lang()
-				ui.show_briefing(true, weather.forecast_text(), _briefing_intro(), _level_info())
+			_briefing_key(k)
 		State.NIGHT:
 			if night != null and night.waiting():
 				var acts := night.available_actions()
@@ -704,6 +680,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_Q: get_tree().quit()
 				KEY_C: ui.toggle_credits()
 		State.PLAYING:
+			if k == KEY_F1 and not ui.intel_open():
+				ui.toggle_day_details()
+				return
 			if ui.intel_open() and (k == KEY_ESCAPE or (k == KEY_TAB and not build.active)):
 				if k == KEY_ESCAPE:
 					ui.toggle_intel()
@@ -744,6 +723,40 @@ func _unhandled_input(event: InputEvent) -> void:
 					else:
 						_begin_fire()
 				KEY_N: _request_sleep()
+
+func _briefing_key(k: Key) -> void:
+	if state != State.BRIEFING:
+		return
+	if k == KEY_I or k == KEY_H:
+		ui.toggle_intel("brief" if k == KEY_I else "guide")
+	elif ui.intel_open() and k in [KEY_LEFT, KEY_RIGHT, KEY_TAB]:
+		ui.intel_step(-1 if k == KEY_LEFT or Input.is_key_pressed(KEY_SHIFT) else 1)
+	elif ui.intel_open() and k == KEY_ESCAPE:
+		ui.toggle_intel()
+	elif k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_1:
+		start_game()
+	elif k == KEY_2 and (not LevelState.active() or LevelState.level.is_free()):
+		full_day = true
+		weather.current_time_minutes = float(tuning.full_day_start_minutes)
+		weather.day_start_minutes = weather.current_time_minutes
+		weather.advance_minutes(0.0)
+		_last_minutes = weather.current_time_minutes
+		start_game()
+	elif k == KEY_T:
+		_toggle_tent_kit()
+	elif k == KEY_LEFT or k == KEY_RIGHT:
+		_switch_chapter(-1 if k == KEY_LEFT else 1)
+	elif k == KEY_UP or k == KEY_DOWN:
+		_switch_stage(-1 if k == KEY_DOWN else 1)
+	elif k == KEY_N:
+		_new_map()
+	elif k == KEY_L:
+		_toggle_lang()
+		ui.show_briefing(true, weather.forecast_text(), _briefing_intro(), _level_info())
+	elif k == KEY_TAB:
+		ui.toggle_briefing_details()
+	elif k == KEY_ESCAPE:
+		ui.close_briefing_details()
 
 ## 环境卡提示行（V3）。简报时也刷新一次，否则显示的是 hud.tscn 的空默认值。
 func _update_hint() -> void:
@@ -849,11 +862,21 @@ func _level_info() -> Dictionary:
 	var title := Loc.t("Free play")
 	if ch > 0:
 		title = Loc.t("Chapter %d · Optional challenge %d/%d") % [ch, LevelState.stage - LevelState.main_stage_count(ch), LevelState.STAGES - LevelState.main_stage_count(ch)] if optional else Loc.t("Chapter %d · Stage %d/%d") % [ch, LevelState.stage, LevelState.main_stage_count(ch)]
-	return {"index": ch, "title": title, "lesson": Loc.t(LevelState.lesson()), "seed": LevelState.game_seed, "conditions": _conditions_line(),
+	return {"index": ch, "title": title, "first_action": _first_action(), "lesson": Loc.t(LevelState.lesson()), "seed": LevelState.game_seed, "conditions": _conditions_line(),
 		"map": LevelState.map_index + 1, "shelters_only": shelters, "chips": chips, "stage_chips": stage_chips,
 		"optional": optional, "has_challenges": ch > 0 and LevelState.main_stage_count(ch) < LevelState.STAGES,
 		"best": Records.stage_best(ch, LevelState.stage) if ch >= 1 else Records.text(),
 		"locked_hint": locked_hint, "full_day_option": ch == 0}
+
+func _first_action() -> String:
+	var profile := LevelState.stage_profile()
+	if profile != null and profile.camp_pair != null:
+		return Loc.t("Probe both sides of the ridge.")
+	var targets := LevelState.target_presets()
+	if "TreeWell" in targets: return Loc.t("Look beneath the low spruce branches.")
+	if "FallenLog" in targets or "LeanTo" in targets: return Loc.t("Find shelter behind a fallen root plate.")
+	if "RockOverhang" in targets: return Loc.t("Look for the sheltered side of a rock.")
+	return Loc.t("Probe a sheltered patch of snow.")
 
 ## 简报只更新所选配置；按开始后才重建世界，报告页进入下一阶仍返回简报。
 func _switch_chapter(step: int) -> void:
@@ -1240,7 +1263,7 @@ func _tick_playing(delta: float) -> void:
 	if _cutaway_panel:
 		var show := build.active and build.preset_id in ["RaisedCave", "BasicCave"]
 		show = show or (site != null and site.preset_id in ["RaisedCave", "BasicCave"] and site.stage() >= 1 and _inside_site())
-		show = show and not session.focused() and not _in_shelter
+		show = show and ui.details_open() and not session.focused() and not _in_shelter
 		_cutaway_panel.visible = show
 		if show and _cutaway_panel.has_method("set_progress"):
 			_cutaway_panel.set_progress(site.stage() if site != null and not build.active else -1)
@@ -1248,13 +1271,17 @@ func _tick_playing(delta: float) -> void:
 	# 提示行：影子就是时钟（V3）
 	_update_hint()
 
+	hud.set_field_details(ui.details_open(), warmth.body_warmth < tuning.tip_cold_warmth or weather.minutes_to_sunset() < tuning.tip_hurry_minutes, session.focused() or _in_shelter)
 	_update_world_callouts()
 	var atm := weather.atmosphere
 	if _compass:
 		_compass.set_sun(atm.sun_azimuth_deg, atm.sun_elevation_deg)
 	audio.wind_strength = clampf(atm.wind_kmh / 40.0, 0.2, 1.4)
 	var octx := _objective_ctx()
-	ui.set_objective(GameRules.next_objective(octx, tuning))
+	var action := GameRules.next_objective(octx, tuning, true)
+	if build.active:
+		action = Loc.t("Place the entrance") if build.valid else Loc.t("Choose a site or adjust the shelter")
+	ui.set_objective(GameRules.next_objective(octx, tuning), action)
 	ui.set_steps(first_steps(octx))
 	ui.set_inside_hud(_in_shelter)
 	# 傍晚降雪：16:00 起渐密（氛围 + 能见度下降的暗示）
@@ -1372,7 +1399,7 @@ func _update_cloth_label() -> void:
 		return
 	var st := GameRules.clothing_state(dampness, tuning)
 	var compact := warm != null and bool(warm.get("compact_mode"))
-	_cloth_label.visible = (not compact) or st != "dry"
+	_cloth_label.visible = not compact or ui.details_open() or st != "dry"
 	match st:
 		"dry":
 			_cloth_label.text = Loc.t("▣ CLOTHING · DRY LAYER")
@@ -1752,7 +1779,7 @@ func _set_focus_hud(on: bool) -> void:
 		_compass.visible = not on
 	var instr := hud.get_node_or_null("Instructions") as Control
 	if instr:
-		instr.visible = not on
+		instr.visible = not on and ui.details_open()
 	ui.set_day_hud(not on)
 
 ## 取景点：工地和入口之间；向角色一侧略偏，让两者都在画面里。
@@ -2405,12 +2432,12 @@ func _update_world_callouts() -> void:
 	# D18 / U1：走进立枯木交互圈后由操作提示与主键接管，不再在同一棵树上叠第二张远景标签。
 	var building := build.active
 	var at_deadwood := interaction != null and interaction.current != null and interaction.current.kind == "deadwood"
-	if best and not building and not at_deadwood:
+	if best and ui.details_open() and not building and not at_deadwood:
 		callouts.set_callout("deadwood", best.global_position + Vector3(0, 1.0, 0), Loc.t("Deadwood"), Loc.t("Harvest for fuel"),
 			Color(1.0, 0.55, 0.12), Vector2(28.0, 18.0), 1)
 	elif callouts.has_callout("deadwood"):
 		callouts.remove_callout("deadwood")
-	_update_near_item_callout(building)
+	_update_near_item_callout(building or not (ui.details_open() or _bedding_short() > 0))
 	_update_fire_callout()
 	# 工地还缺垫层时标出最近的一处（不限距离：垫层点围绕出生点散布，工地可能离得很远）
 	var bedding := _nearest_bedding() if _bedding_short() > 0 and not building else null
@@ -2440,8 +2467,13 @@ func _update_world_callouts() -> void:
 	# R3 + 第三次评审：庇护所 = 固定 HUD 卡片（名字 · 阶段 · 入口朝向 · 下一步）；世界里只在入口画环和箭头
 	if site != null and not _in_shelter:
 		callouts.set_marker("my_shelter", site.entrance_point(), Color(1.0, 0.7, 0.35))
-		var t := _shelter_card_text()
-		ui.set_shelter_card(t[0], t[1], site.is_complete())
+		if ui.details_open():
+			var card := _shelter_card_text()
+			ui.set_shelter_card(card[0], card[1], site.is_complete())
+		elif site.stage() > 0 and _inside_site() and not session.focused():
+			ui.set_shelter_card(Loc.t(site.builder.active_preset().display_name), _bedside_facts_line(), site.is_complete())
+		else:
+			ui.set_shelter_card("", "", false)
 	else:
 		if callouts.has_callout("my_shelter"):
 			callouts.remove_callout("my_shelter")

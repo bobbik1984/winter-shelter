@@ -95,18 +95,7 @@ static func buttons_for(ctx: Dictionary) -> Array:
 		return b
 	match String(ctx.get("state", "")):
 		"briefing":
-			var stage_word := Loc.t("Challenge") if bool(ctx.get("optional_challenge", false)) else Loc.t("Stage")
-			b.append(_key("ch_prev", "◀ " + Loc.t("Chapter"), KEY_LEFT, "bar"))
-			b.append(_key("ch_next", Loc.t("Chapter") + " ▶", KEY_RIGHT, "bar"))
-			b.append(_key("st_prev", "▼ " + stage_word, KEY_DOWN, "bar"))
-			b.append(_key("st_next", stage_word + " ▲", KEY_UP, "bar"))
-			b.append(_key("map", Loc.t("New map"), KEY_N, "bar"))
-			b.append(_key("lang", "中文 / EN", KEY_L, "bar"))
-			b.append(_key("intel", Loc.t("Intel"), KEY_I, "bar"))
-			b.append(_key("tent", Loc.t("Tent kit"), KEY_T, "bar"))
-			if bool(ctx.get("free_play", false)):
-				b.append(_key("full_day", Loc.t("Full day"), KEY_2, "bar"))
-			b.append(_key("begin", Loc.t("Begin"), KEY_ENTER, "bar", true))
+			return b  # The briefing card handles both touch and mouse directly.
 		"playing":
 			if bool(ctx.get("inside", false)):
 				b.append({"id": "out", "label": Loc.t("Step outside"), "action": "interact", "slot": "big_r", "primary": true})
@@ -139,13 +128,14 @@ static func buttons_for(ctx: Dictionary) -> Array:
 					b.append(_key("build", Loc.t("Build"), KEY_B, "arc"))
 				var near_fire := bool(ctx.get("near_fire", false))
 				var can_fire := bool(ctx.get("can_fire", true)) or near_fire
-				b.append({
-					"id": "fire",
-					"label": Loc.t("Add log") if near_fire else Loc.t("Fire"),
-					"hold_key": KEY_F,
-					"slot": "arc",
-					"dim": not can_fire,
-				})
+				if can_fire or bool(ctx.get("details_open", false)):
+					b.append({
+						"id": "fire",
+						"label": Loc.t("Add log") if near_fire else Loc.t("Fire"),
+						"hold_key": KEY_F,
+						"slot": "arc",
+						"dim": not can_fire,
+					})
 				# D18 / U1 防误睡：平时野外探索不把"睡觉"塞进高频操作区；仅在铺位旁或日落后出现于独立槽位。
 				if bool(ctx.get("at_bed", false)) or bool(ctx.get("after_dark", false)):
 					b.append(_key("sleep", Loc.t("Sleep"), KEY_N, "sleep"))

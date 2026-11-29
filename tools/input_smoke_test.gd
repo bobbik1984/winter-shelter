@@ -105,9 +105,8 @@ func _run() -> void:
 		await hold("interact", d.tuning.stage_hold_seconds + 0.6)
 		check(d.site.stage() >= 1, "holding E at the site advances a stage")
 		for i in 3: await process_frame
-		var card: Control = m.find_child("ShelterCard", true, false)
-		var card_title: Label = m.find_child("ShelterTitle", true, false)
-		check(card != null and card_title.text.contains("/5"), "shelter status is ready for the fixed HUD card (%s)" % (card_title.text if card_title else "none"))
+		var focus_title: Label = d.ui._focus_title
+		check(focus_title.is_visible_in_tree() and focus_title.text.contains("%d/5" % d.site.stage()), "the active work panel shows this construction stage")
 		check(d.callouts.has_callout("my_shelter") and not ("my_shelter" in d.callouts.shown_ids()), "in the world the shelter is only a ring at the entrance, no text card")
 		check(d.callouts.shown_ids().size() <= d.callouts.max_cards(), "no more world label cards than the screen allows (%d)" % d.callouts.shown_ids().size())
 		await _build_focus_part(m, d, p)
@@ -317,7 +316,9 @@ func _build_focus_part(m, d, p) -> void:
 	check(d.site == site_ref and d.site.stage() == 2, "the site and its progress stay")
 	for i in 40: await process_frame
 	check(p.visual_node.visible and p.visual_node.position.distance_to(d._figure_home) < 0.01, "the figure is back at the player")
-	check(card.visible and m.find_child("ShelterLine", true, false).text.contains("gather"), "the far-view card shows what is still needed")
+	await key(KEY_F1)
+	check(card.is_visible_in_tree() and m.find_child("ShelterLine", true, false).text.contains("gather"), "expanded field details show missing construction supplies")
+	await key(KEY_F1)
 	# 同一时间一个工地：走远了按 B 不会新建
 	p.global_position = Vector3(stand.x + 15.0, TerrainHeight.height_at(stand.x + 15.0, stand.z) + 0.5, stand.z)
 	for i in 5: await physics_frame
@@ -368,9 +369,14 @@ func _levels_part() -> void:
 	var m = await _scene_after_reload(prev_id)
 	var d = m.get_node("GameDirector")
 	check(d.state == d.State.BRIEFING and LevelState.level.index == 1 and LevelState.stage == 1, "chapter mode boots on chapter 1, stage 1")
+	var first_action: Label = m.find_child("LevelFirstAction", true, false)
+	check(first_action != null and first_action.is_visible_in_tree() and not first_action.text.is_empty(), "briefing opens with a playable first action")
+	await key(KEY_TAB)
 	var lesson: Label = m.find_child("LevelLesson", true, false)
-	check(lesson != null and lesson.text == LevelState.lesson(), "briefing shows the current stage lesson")
-	check(m.find_child("LevelChip_1", true, false) != null and m.find_child("StageChip_3", true, false) != null and m.find_child("StageChip_4", true, false) == null, "first chapter shows only three main stages")
+	check(lesson != null and lesson.is_visible_in_tree() and lesson.text == LevelState.lesson(), "expanded briefing shows the current stage lesson")
+	var stage: Label = m.find_child("BriefingStageValue", true, false)
+	check(stage != null and stage.is_visible_in_tree() and LevelState.main_stage_count(1) == 3, "first chapter offers a stage selector with three main stages")
+	await key(KEY_TAB)
 	var cond: Label = m.find_child("LevelConditions", true, false)
 	check(cond != null and cond.text.contains("°C") and cond.text.contains("sunset"), "briefing first screen shows one line of conditions")
 	check(m.find_child("LevelShelters", true, false) == null, "gear / shelters are not on the first screen")

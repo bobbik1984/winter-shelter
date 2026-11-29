@@ -49,6 +49,7 @@ func _run() -> void:
 	Records.record_stage_result(1, 1, "COLD")
 	Records.record_stage_result(1, 5, "COLD")
 	var identity: int = scene.get_instance_id()
+	await key(KEY_TAB)
 	var start := Time.get_ticks_usec()
 	await key(KEY_UP)
 	await key(KEY_RIGHT)
@@ -58,8 +59,8 @@ func _run() -> void:
 	check(d._selection_pending and int(d.weather.day_start_minutes) == int(LevelState.roll.start_minutes), "preview shows selected level weather and defers the world rebuild")
 	var title: Label = scene.find_child("LevelTitle", true, false)
 	check(title != null and title.text == String(d._level_info().title), "visible briefing title immediately matches the selected chapter and stage")
-	var meta: Label = scene.find_child("LevelMeta", true, false)
-	check(meta != null and meta.text.begins_with(Loc.t("Map %d  ·  [N] new map") % (LevelState.map_index + 1)), "visible map number follows new-map selection")
+	var map_button := scene.find_child("BriefingMap", true, false) as Button
+	check(map_button != null and map_button.is_visible_in_tree() and map_button.text.contains(str(LevelState.map_index + 1)), "visible map number follows new-map selection")
 	await shot("selection")
 	await key(KEY_ENTER)
 	check(d.state == d.State.LOADING and scene.find_child("MapLoading", true, false) != null, "Start displays loading feedback before rebuilding")

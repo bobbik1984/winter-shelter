@@ -39,6 +39,8 @@ static func joy_to_key(btn: JoyButton, state: int, building: bool) -> Key:
 				GameDirector.State.REPORT: return KEY_R
 				_: return KEY_ESCAPE
 		JOY_BUTTON_BACK: return KEY_I if state == GameDirector.State.BRIEFING else KEY_H
+		JOY_BUTTON_X:
+			if state == GameDirector.State.BRIEFING: return KEY_TAB
 		JOY_BUTTON_Y:
 			if state == GameDirector.State.BRIEFING: return KEY_N
 			return KEY_R if state == GameDirector.State.PAUSED else KEY_B

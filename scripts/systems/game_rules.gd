@@ -195,20 +195,27 @@ static func work_efficiency(warmth_eff: float, minutes_to_sunset: float, t: Tuni
 ## 当前目标行（M2 闸门"零口头帮助打完一局"）：根据进度给出下一步具体动作。
 ## ctx: {probed: bool, best_depth: float, has_site: bool, stage: int, complete: bool,
 ##       missing: String（下一阶段缺的材料，空 = 不缺）, next_stage: String, minutes_to_sunset: float, preset: String}
-static func next_objective(ctx: Dictionary, t: Tuning) -> String:
+static func next_objective(ctx: Dictionary, t: Tuning, brief: bool = false) -> String:
 	if bool(ctx.get("clothes_wet", false)):
+		if brief: return Loc.t("Dry your layers by the fire")
 		return Loc.t("Your layers are wet and no longer warm — dry them by a fire [F]: right behind a root plate on its downwind side, away from spruce branches.")
 	if bool(ctx.get("complete", false)):
 		if bool(ctx.get("needs_vent_stick", false)):
+			if brief: return Loc.t("Clear the air vent")
 			return Loc.t("Snow is falling — hold [E] at your shelter: stick in the vent (1 wood).")
+		if brief: return Loc.t("Prepare for sleep")
 		if String(ctx.get("preset", "")) == "LeanTo":
 			return Loc.t("Shelter done. Stockpile dry wood for the fire, then rest [N].")
 		return Loc.t("Shelter done. Warm up by a fire [F] + hot drink, then rest [N].")
 	if not bool(ctx.get("has_site", false)):
 		# 只依据玩家自己的探测结果 + D5 门槛说话（不泄露关卡设定，也不预设"一定要挖雪洞"）
 		if not bool(ctx.get("probed", false)):
+			if brief: return Loc.t("Probe the lee side") + ("" if TouchMode.enabled else "  [Space]")
 			return Loc.t("Hold [Space] to probe the snow on leeward slopes. Its depth decides which shelter you can build.")
 		var best := float(ctx.get("best_depth", 0.0))
+		if brief:
+			if best < t.snow_depth_trench_wall_min_m: return Loc.t("Probe another spot")
+			return Loc.t("Choose a shelter site") + ("" if TouchMode.enabled else "  [B]")
 		if best < t.snow_depth_trench_wall_min_m:
 			return Loc.t("Deepest so far %.2f m — too thin to dig. Probe elsewhere, or build a lean-to by a root plate [B].") % best
 		if best < t.snow_depth_cave_min_m:
@@ -218,7 +225,9 @@ static func next_objective(ctx: Dictionary, t: Tuning) -> String:
 		return Loc.t("Deep snow found (%.1f m) — room for a raised cave. Stand next to it and press [B].") % best
 	var missing := String(ctx.get("missing", ""))
 	if missing != "":
+		if brief: return Loc.t("Gather %s") % missing
 		return Loc.t("Gather %s — then hold [E] at your site.") % missing
+	if brief: return String(ctx.get("next_stage", ""))
 	return Loc.t("Hold [E] at your site: %s") % String(ctx.get("next_stage", ""))
 
 

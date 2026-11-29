@@ -11,11 +11,35 @@ extends Control
 var popup_timer: float = 0.0
 ## 日落时刻字符串，由 MainLevel 从 WeatherController.sunset_clock() 注入。
 var _sunset_clock: String = "16:18"
+var _clock := ""
+var _temperature := ""
+var _expanded := true
+var _urgent := false
+
+func set_field_details(expanded: bool, urgent: bool, focused: bool) -> void:
+	$Instructions.visible = expanded and not focused and not TouchMode.enabled
+	if _expanded == expanded and _urgent == urgent:
+		return
+	_expanded = expanded
+	_urgent = urgent
+	sunset_label.get_parent().visible = expanded or urgent
+	temp_label.get_parent().visible = expanded
+	$TopRightCard/VBox/HSeparator.visible = expanded
+	$TopRightCard/VBox/HintLabel.visible = expanded or urgent
+	$TopRightCard.reset_size()
+	_refresh_clock()
+
+func _refresh_clock() -> void:
+	time_label.text = Loc.t("Jan 14  ") + _clock if _expanded else _clock + "  ·  " + _temperature
 
 func set_sunset_clock(clock: String) -> void:
 	_sunset_clock = clock
 
 func _ready() -> void:
+	var card := $TopRightCard as PanelContainer
+	card.offset_right = -20.0
+	card.offset_left = -212.0
+	card.offset_bottom = card.offset_top
 	if probe_popup:
 		probe_popup.visible = false
 	# 参考图的天气卡图标：日落 / 气温 / 风前各加一个小图标（运行时把 Label 包进 HBox）
@@ -47,7 +71,8 @@ func _process(delta: float) -> void:
 
 func update_time(time_str: String, sunset_str: String) -> void:
 	if time_label:
-		time_label.text = Loc.t("Jan 14  ") + time_str
+		_clock = time_str
+		_refresh_clock()
 	if sunset_label:
 		if sunset_str == "0h 00m":
 			sunset_label.text = Loc.t("Sun set at %s — dusk") % _sunset_clock
@@ -56,7 +81,9 @@ func update_time(time_str: String, sunset_str: String) -> void:
 
 func update_weather(temp: float, wind_str: String) -> void:
 	if temp_label:
-		temp_label.text = "%d°C" % int(temp)
+		_temperature = "%d°C" % int(temp)
+		temp_label.text = _temperature
+		_refresh_clock()
 	if wind_label:
 		wind_label.text = wind_str
 

@@ -89,7 +89,10 @@ func _read(stage_name: String, focused: bool, wait_min: int = 0) -> void:
 	if wait_min > 0:
 		check(label.text.contains(Loc.t(" (incl. %d min settling)") % wait_min), stage_name + " includes exact outstanding settling time")
 	if not focused:
-		check(d.ui._build_info.is_visible_in_tree() and d.ui._build_info.text.contains(Loc.t("Assumes steady warmth and materials on site.")), stage_name + " states estimate assumptions")
+		check(not d.ui._build_info.is_visible_in_tree(), stage_name + " folds estimate assumptions")
+		if await press_ui_button("ActionDisclosure"):
+			check(d.ui._build_info.is_visible_in_tree() and d.ui._build_info.text.contains(Loc.t("Assumes steady warmth and materials on site.")), stage_name + " explains estimate on demand")
+			await press_ui_button("ActionDisclosure")
 	if language == "zh":
 		check(prefix != "To finish ~", stage_name + " Chinese translation is actually in use")
 	print("PACE_UI ", stage_name, " label=", label.text, " card=", panel, " primary=", rect_of(primary), " canvas=", bounds)

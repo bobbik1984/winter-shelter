@@ -93,14 +93,11 @@ func _apply_hud_layout() -> void:
 		card.offset_left = -204.0
 		card.offset_right = -10.0
 		card.offset_top = 10.0
-		card.offset_bottom = 104.0
+		card.offset_bottom = card.offset_top
 		var hint := card.get_node_or_null("VBox/HintLabel") as Control
 		if hint:
-			hint.modulate.a = 0.0
-			hint.custom_minimum_size = Vector2.ZERO
-			hint.set("autowrap_mode", TextServer.AUTOWRAP_OFF)
-			hint.set("clip_text", true)
-			hint.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			hint.custom_minimum_size.x = 180.0
+			hint.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
 	var instr := director.hud.get_node_or_null("Instructions") as Control
 	if instr:
 		instr.modulate.a = 0.0
@@ -129,7 +126,9 @@ func _apply_hud_layout() -> void:
 		compass.offset_bottom = 186.0
 		compass.anchor_top = 0.0
 		compass.anchor_bottom = 0.0
-		compass.position.y = 134.0
+		compass.position.y = card.position.y + card.size.y + 6.0 if card else 10.0
+		if card:
+			card.resized.connect(func(): compass.position.y = card.position.y + card.size.y + 6.0)
 
 func _context() -> Dictionary:
 	var d := director
@@ -156,7 +155,7 @@ func _context() -> Dictionary:
 		"building": d.build.active, "focused": d.session.focused(),
 		"waiting": d.night != null and d.night.waiting(),
 		"fire_place": d.night != null and d.night.has_fire_place, "fire_watch": d.night != null and d.night.fire_watch, "has_next": d.state == GameDirector.State.REPORT and d._next_stage().x >= 0,
-		"camp_report": d.ui.has_camp_report,
+		"camp_report": d.ui.has_camp_report, "details_open": d.ui.details_open(),
 		"optional_challenge": LevelState.is_optional(), "free_play": not LevelState.active() or LevelState.level.is_free(), "credits": d.ui.credits_open(), "web": OS.has_feature("web")}
 
 func _process(delta: float) -> void:
@@ -259,8 +258,8 @@ func _on_down(idx: int, pos: Vector2) -> void:
 			return
 	# D18 / U1：点击左上紧凑任务条可展开或收起详细指引，不误触摇杆
 	if director != null and director.ui != null and director.state == GameDirector.State.PLAYING \
-			and not director.ui.intel_open() and director.ui.toggle_details_at(pos):
-		get_viewport().set_input_as_handled()
+			and not director.ui.intel_open() and director.ui.action_button_at(pos):
+		# Leave this finger to the native button instead of starting the stick.
 		return
 	if _stick_idx < 0 and TouchMode.stick_on(_ctx) and pos.x < _canvas.get_rect().size.x * 0.5:
 		_stick_idx = idx
