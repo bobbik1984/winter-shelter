@@ -103,7 +103,7 @@ static func tree_cover(points: PackedVector2Array, p: Vector2, r: float) -> floa
 	return clampf(n * 0.15, 0.0, 1.0)
 
 
-## 生火判定（D2/D3）：返回 {ok, reason}。顺序即"第一条原因"。
+## 生火判定（D2/D3）。extinguished_by 记录引火物燃起后被吹灭或压灭的原因。
 static func fire_check(wood: int, bark: int, exposure: float, under_canopy: bool,
 		inside_snow_shelter: bool, t: Tuning) -> Dictionary:
 	if inside_snow_shelter:
@@ -113,10 +113,10 @@ static func fire_check(wood: int, bark: int, exposure: float, under_canopy: bool
 	if wood < t.fire_wood_cost:
 		return {"ok": false, "reason": Loc.t("Need %d dry wood. Standing dead trees burn; fallen logs are wet.") % t.fire_wood_cost}
 	if under_canopy:
-		return {"ok": false, "reason": Loc.t("Fire put out by snow falling from the branches above. Move out from under the tree.")}
+		return {"ok": false, "extinguished_by": "canopy", "reason": Loc.t("Fire put out by snow falling from the branches above. Move out from under the tree.")}
 	# 与 NightSimulator 同一条规则：暴露度超过 fire_blowout_dot 火就会被吹灭（白天 / 夜里一致）
 	if exposure > t.fire_blowout_dot:
-		return {"ok": false, "reason": Loc.t("The wind blew the flame out. Get low behind something solid, on its downwind side: a rock, a root plate or your own walls. A deep hollow works too; trees alone let too much wind through.")}
+		return {"ok": false, "extinguished_by": "wind", "reason": Loc.t("The wind blew the flame out. Get low behind something solid, on its downwind side: a rock, a root plate or your own walls. A deep hollow works too; trees alone let too much wind through.")}
 	return {"ok": true, "reason": Loc.t("Fire lit.")}
 
 

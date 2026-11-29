@@ -52,8 +52,8 @@ static var _key := ""
 static var _cache: Dictionary = {}
 
 static func _current_key() -> String:
-	return "%d|%s|%f|%f|%f|%f|%d" % [TerrainHeight.SEED, TerrainHeight.RECIPE.describe(), TerrainHeight.ROTATION_DEG,
-		TerrainHeight.SNOW_SCALE, TerrainHeight.SNOW_PATCHINESS, DIFFICULTY, ROOTBALL_BONUS]
+	return "%d|%s|%f|%f|%f|%f|%d|%s" % [TerrainHeight.SEED, TerrainHeight.RECIPE.describe(), TerrainHeight.ROTATION_DEG,
+		TerrainHeight.SNOW_SCALE, TerrainHeight.SNOW_PATCHINESS, DIFFICULTY, ROOTBALL_BONUS, TerrainHeight.CAMP_PAIR]
 
 ## 本图布局：{spawn, special_deadwood, rootballs[], clusters[], footprint_start, footprint_end, cutaway, keep_out[]}
 ## 点均为世界坐标 Vector2(x, z)；keep_out 为 Vector3(x, z, 半径)。legacy = 是否旧地图布局。
@@ -61,8 +61,36 @@ static func get_layout() -> Dictionary:
 	var key := _current_key()
 	if key != _key:
 		_cache = _legacy() if TerrainHeight.RECIPE.is_default() else _by_rules()
+		if TerrainHeight.CAMP_PAIR != null:
+			_place_camp_pair(_cache, TerrainHeight.CAMP_PAIR)
 		_key = key
 	return _cache
+
+static func _place_camp_pair(layout: Dictionary, pair: CampPairLayout) -> void:
+	var near_site := TerrainHeight.to_world(pair.center + pair.near_offset)
+	var far_site := TerrainHeight.to_world(pair.center + pair.far_offset)
+	var wood := TerrainHeight.to_world(pair.center + pair.wood_offset)
+	var bedding := TerrainHeight.to_world(pair.center + pair.bedding_offset)
+	var trees := TerrainHeight.to_world(pair.center + pair.forest_offset)
+	var tuning := OldSpruces.tuning()
+	var yaw := deg_to_rad(tuning.tilt_yaw_deg)
+	var spawn_point := TerrainHeight.to_world(pair.center + pair.start_offset) + Vector2(sin(yaw), cos(yaw)) * pair.start_setback_m
+	layout["spawn"] = spawn_point
+	layout["special_deadwood"] = wood
+	layout["camp_pair"] = {"near": near_site, "far": far_site, "bedding": bedding}
+	# Keep random trunks, rocks and snags away from both work sites and the saddle.
+	# ForestScatter consumes these same circles when populating harvestable scenery.
+	var keep: Array = layout["keep_out"]
+	for p: Vector2 in [near_site, spawn_point, TerrainHeight.to_world(pair.center)]:
+		keep.append(Vector3(p.x, p.y, pair.clearing_m))
+	keep.append(Vector3(far_site.x, far_site.y, pair.drift_supply_clearance_m))
+	# The first scenery cluster contains wind-shaped spruces. Other clusters have
+	# satellite trees/rocks, so reserve room for their whole footprint.
+	var clusters: Array = [trees]
+	for p: Vector2 in layout["clusters"]:
+		if p.distance_to(far_site) >= pair.drift_supply_clearance_m + pair.clearing_m and p.distance_to(near_site) >= pair.clearing_m * 2.0 and p.distance_to(trees) >= pair.clearing_m:
+			clusters.append(p)
+	layout["clusters"] = clusters
 
 static func spawn() -> Vector2:
 	return get_layout()["spawn"]

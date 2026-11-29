@@ -26,6 +26,7 @@ static var SNOW_PATCHINESS: float = 0.0
 static var ROTATION_DEG: float = 0.0
 ## D13 / S1 地形配方（形态 × 起伏 × 树密度）。默认 = 旧的固定地图。由 LevelState.apply_world / 开发参数设置。
 static var RECIPE: TerrainRecipe = TerrainRecipe.new()
+static var CAMP_PAIR: CampPairLayout
 
 ## 地图坐标 → 世界坐标（脚本里写死的出生点、树根、枯木等都是地图坐标）。
 static func to_world(map_xz: Vector2) -> Vector2:
@@ -117,7 +118,11 @@ static func _height_from_grid(i: float, j: float) -> float:
 		"basin": return _height_basin(i, j)
 		"lakeshore": return _height_lakeshore(i, j)
 		"cliff_band": return _height_cliff(i, j)
-	return _height_ridge(i, j)
+	var h := _height_ridge(i, j)
+	if CAMP_PAIR != null:
+		var map_pos := Vector2(i, j) * (WORLD_SIZE / float(GRID - 1)) - Vector2.ONE * HALF_SIZE
+		return CAMP_PAIR.surface(map_pos, h)
+	return h
 
 static func _rolling(i: float, j: float) -> float:
 	return (fbm(i / 8.5, j / 8.5, SEED, 4) - 0.5) * 1.85 * RECIPE.roughness
@@ -218,6 +223,8 @@ static func snow_depth_at(x: float, z: float) -> float:
 	# 高处风蚀：超过 5.2 m 的脊顶雪变薄；悬崖高台从台面起算（否则整片高台都会被当成脊顶吹秃）
 	var exposed_h0 := 5.2 + (RECIPE.feature_h if RECIPE.shape == "cliff_band" else 0.0)
 	var d := clampf(base + lee * 0.62 + lee_band - maxf(0.0, h - exposed_h0) * 0.14, 0.04, 3.0)
+	if CAMP_PAIR != null:
+		return CAMP_PAIR.snow(m, clampf(d * SNOW_SCALE, 0.04, 3.0))
 	if SNOW_SCALE == 1.0 and SNOW_PATCHINESS == 0.0:
 		return d
 	if SNOW_PATCHINESS > 0.0:

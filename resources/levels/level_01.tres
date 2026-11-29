@@ -1,7 +1,11 @@
-[gd_resource type="Resource" script_class="LevelDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="LevelDef" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/level_def.gd" id="1_level"]
 [ext_resource type="Script" path="res://scripts/resources/chapter_stage.gd" id="2_stage"]
+[ext_resource type="Script" path="res://scripts/resources/camp_pair_layout.gd" id="3_pair"]
+
+[sub_resource type="Resource" id="CampPair"]
+script = ExtResource("3_pair")
 
 [sub_resource type="Resource" id="Stage1"]
 script = ExtResource("2_stage")
@@ -13,9 +17,10 @@ difficulty = 0.0
 
 [sub_resource type="Resource" id="Stage2"]
 script = ExtResource("2_stage")
-lesson = "2. Raise the bed: find deeper snow and build a raised cave. Keep the sleeping platform above the entrance passage; the weather is as gentle as in stage 1."
+lesson = "2. Two campsites: standing deadwood marks the forest edge. Beyond the low ridge lies a snowdrift. Probe both; where could you raise a bed above the entrance?"
 introduced_presets = PackedStringArray("BasicCave", "RaisedCave")
 target_presets = PackedStringArray("RaisedCave")
+camp_pair = SubResource("CampPair")
 start_minutes = 600
 difficulty = 0.0
 

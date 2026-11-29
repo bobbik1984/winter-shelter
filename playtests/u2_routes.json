@@ -1,0 +1,723 @@
+{
+  "base_commit": "41f778a",
+  "godot": "4.3.stable.official.77dcf97d8",
+  "seed": 686950,
+  "host_gpu": "Intel UHD 620",
+  "opening": {
+    "frame": "39.8 gpu_ms=13.81 frames=36",
+    "mobile": "61.1 gpu_ms=9.06 frames=36"
+  },
+  "cases": {
+    "survey": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@500",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@550/@Node3D@552",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ],
+      "walk": [
+        "near:probe actual_m=3.75 game_min=0.26",
+        "near:to deadwood actual_m=1.43 game_min=0.09",
+        "near:return from deadwood actual_m=0.72 game_min=0.04",
+        "near:to bough actual_m=0.96 game_min=0.06",
+        "near:return from bough actual_m=0.66 game_min=0.04",
+        "far:probe actual_m=9.53 game_min=0.93",
+        "far:to deadwood actual_m=10.04 game_min=1.08",
+        "far:return from deadwood actual_m=10.37 game_min=1",
+        "far:to grass actual_m=8.5 game_min=0.89",
+        "far:return from grass actual_m=8.35 game_min=0.91"
+      ],
+      "probes": [
+        "near actual_xz=(6.929515, -6.02706) depth=0.95",
+        "far actual_xz=(16.93419, -5.997395) depth=2.44980594400403"
+      ],
+      "night": []
+    },
+    "near": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@500",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@550/@Node3D@552",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ],
+      "walk": [],
+      "probes": [],
+      "night": [
+        {
+          "bedding_quality": 1,
+          "bedtime": "11:59",
+          "budget_walk_game_min": 8.12021207737087,
+          "budget_walk_m": 124.347726821899,
+          "done": "11:17",
+          "events": [
+            [
+              180,
+              "fire_watch"
+            ],
+            [
+              1060,
+              "cold"
+            ]
+          ],
+          "min_warmth": 51.1238846330961,
+          "outcome": "SAFE",
+          "preset": "SnowTrench",
+          "route": "near",
+          "site_returns": 1,
+          "spare_bedding": 3,
+          "spare_wood": 1,
+          "trial_seed": 686950,
+          "wakes": 1
+        }
+      ]
+    },
+    "far": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@500",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@550/@Node3D@552",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ],
+      "walk": [],
+      "probes": [],
+      "night": [
+        {
+          "bedding_quality": 1,
+          "bedtime": "13:25",
+          "budget_walk_game_min": 10.9986200614559,
+          "budget_walk_m": 130.55410194397,
+          "done": "12:42",
+          "events": [],
+          "min_warmth": 90.6979236651262,
+          "outcome": "SAFE",
+          "preset": "RaisedCave",
+          "route": "far",
+          "site_returns": 1,
+          "spare_bedding": 3,
+          "spare_wood": 1,
+          "trial_seed": 686950,
+          "wakes": 0
+        }
+      ]
+    }
+  },
+  "matrix": {
+    "matrix-0": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@500",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@550/@Node3D@552",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@498",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-1": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@511",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 5.26849508285522,
+          "label": "near",
+          "screen_fraction": "(0.453424, 0.468587)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@509",
+          "wood_m": 2.91547560691833,
+          "xz": "(-6, -7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@564/@Node3D@566",
+          "bedding_m": 12.1413555145264,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 6.24399662017822,
+          "label": "far",
+          "screen_fraction": "(0.819925, 0.677571)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@532/@Node3D@536",
+          "wood_m": 12.1143560409546,
+          "xz": "(-6.000001, -17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-10": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@513",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 5.26849508285522,
+          "label": "near",
+          "screen_fraction": "(0.453424, 0.468587)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@511",
+          "wood_m": 2.91547560691833,
+          "xz": "(-6, -7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@566/@Node3D@568",
+          "bedding_m": 12.1413555145264,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 6.24399662017822,
+          "label": "far",
+          "screen_fraction": "(0.819925, 0.677571)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@534/@Node3D@538",
+          "wood_m": 12.1143560409546,
+          "xz": "(-6.000001, -17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-11": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@501",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@499",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@551/@Node3D@553",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@499",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-12": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@514",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.517482095322468,
+          "depth_m": 0.95,
+          "from_spawn_m": 1.1326789855957,
+          "label": "near",
+          "screen_fraction": "(0.556333, 0.596276)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@512",
+          "wood_m": 2.91547584533691,
+          "xz": "(6, 7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@567/@Node3D@569",
+          "bedding_m": 10.0549211502075,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.27644920349121,
+          "label": "far",
+          "screen_fraction": "(0.272212, 0.4457)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@530/@Node3D@534",
+          "wood_m": 9.31022262573242,
+          "xz": "(6, 17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-13": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@523",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 2.93885517120361,
+          "label": "near",
+          "screen_fraction": "(0.3794, 0.537874)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@521",
+          "wood_m": 2.91547584533691,
+          "xz": "(-7, 6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@570/@Node3D@572",
+          "bedding_m": 9.52689456939697,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.66470050811768,
+          "label": "far",
+          "screen_fraction": "(0.666995, 0.4059)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@521",
+          "wood_m": 12.5896787643433,
+          "xz": "(-17, 6.000001)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-17": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@514",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.517482095322468,
+          "depth_m": 0.95,
+          "from_spawn_m": 1.1326789855957,
+          "label": "near",
+          "screen_fraction": "(0.556333, 0.596276)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@512",
+          "wood_m": 2.91547584533691,
+          "xz": "(6, 7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@567/@Node3D@569",
+          "bedding_m": 10.0549211502075,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.27644920349121,
+          "label": "far",
+          "screen_fraction": "(0.272212, 0.4457)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@530/@Node3D@534",
+          "wood_m": 9.31022262573242,
+          "xz": "(6, 17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-19": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@501",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@499",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@551/@Node3D@553",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@499",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-2": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@515",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.517482095322468,
+          "depth_m": 0.95,
+          "from_spawn_m": 1.1326789855957,
+          "label": "near",
+          "screen_fraction": "(0.556333, 0.596276)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@513",
+          "wood_m": 2.91547584533691,
+          "xz": "(6, 7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@565/@Node3D@567",
+          "bedding_m": 10.0549211502075,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.27644920349121,
+          "label": "far",
+          "screen_fraction": "(0.272212, 0.4457)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@531/@Node3D@535",
+          "wood_m": 9.31022262573242,
+          "xz": "(6, 17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-20": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@505",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 4.51698207855225,
+          "label": "near",
+          "screen_fraction": "(0.608547, 0.536758)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@503",
+          "wood_m": 2.91547584533691,
+          "xz": "(7, -6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@555/@Node3D@557",
+          "bedding_m": 10.5980100631714,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 5.62437343597412,
+          "label": "far",
+          "screen_fraction": "(0.244705, 0.777654)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@503",
+          "wood_m": 12.5896787643433,
+          "xz": "(17, -6)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-24": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@508",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 5.26849508285522,
+          "label": "near",
+          "screen_fraction": "(0.453424, 0.468587)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@506",
+          "wood_m": 2.91547560691833,
+          "xz": "(-6, -7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@561/@Node3D@563",
+          "bedding_m": 12.1413555145264,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 6.24399662017822,
+          "label": "far",
+          "screen_fraction": "(0.819925, 0.677571)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@529/@Node3D@533",
+          "wood_m": 12.1143560409546,
+          "xz": "(-6.000001, -17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-25": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@513",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 5.26849508285522,
+          "label": "near",
+          "screen_fraction": "(0.453424, 0.468587)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@511",
+          "wood_m": 2.91547560691833,
+          "xz": "(-6, -7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@566/@Node3D@568",
+          "bedding_m": 12.1413555145264,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 6.24399662017822,
+          "label": "far",
+          "screen_fraction": "(0.819925, 0.677571)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@534/@Node3D@538",
+          "wood_m": 12.1143560409546,
+          "xz": "(-6.000001, -17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-3": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@515",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 2.93885517120361,
+          "label": "near",
+          "screen_fraction": "(0.3794, 0.537874)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@513",
+          "wood_m": 2.91547584533691,
+          "xz": "(-7, 6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@562/@Node3D@564",
+          "bedding_m": 9.52689456939697,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.66470050811768,
+          "label": "far",
+          "screen_fraction": "(0.666995, 0.4059)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@513",
+          "wood_m": 12.5896787643433,
+          "xz": "(-17, 6.000001)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-35": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@523",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 2.93885517120361,
+          "label": "near",
+          "screen_fraction": "(0.3794, 0.537874)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@521",
+          "wood_m": 2.91547584533691,
+          "xz": "(-7, 6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@570/@Node3D@572",
+          "bedding_m": 9.52689456939697,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.66470050811768,
+          "label": "far",
+          "screen_fraction": "(0.666995, 0.4059)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@521",
+          "wood_m": 12.5896787643433,
+          "xz": "(-17, 6.000001)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-6": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@515",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.517482095322468,
+          "depth_m": 0.95,
+          "from_spawn_m": 1.1326789855957,
+          "label": "near",
+          "screen_fraction": "(0.556333, 0.596276)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@513",
+          "wood_m": 2.91547584533691,
+          "xz": "(6, 7)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@568/@Node3D@570",
+          "bedding_m": 10.0549211502075,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.27644920349121,
+          "label": "far",
+          "screen_fraction": "(0.272212, 0.4457)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/@Node3D@531/@Node3D@535",
+          "wood_m": 9.31022262573242,
+          "xz": "(6, 17)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    },
+    "matrix-7": {
+      "sites": [
+        {
+          "bedding": "/root/Main/Resources/SpruceBoughs/@Node3D@522",
+          "bedding_m": 2.82842707633972,
+          "cover": 0.411443488660715,
+          "depth_m": 0.95,
+          "from_spawn_m": 2.93885517120361,
+          "label": "near",
+          "screen_fraction": "(0.3794, 0.537874)",
+          "slope_deg": 2.74232950737934,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@520",
+          "wood_m": 2.91547584533691,
+          "xz": "(-7, 6)"
+        },
+        {
+          "bedding": "/root/Main/Resources/@Node3D@569/@Node3D@571",
+          "bedding_m": 9.52689456939697,
+          "cover": 0.526270088438124,
+          "depth_m": 2.45,
+          "from_spawn_m": 9.66470050811768,
+          "label": "far",
+          "screen_fraction": "(0.666995, 0.4059)",
+          "slope_deg": 16.1444899477478,
+          "wood": "/root/Main/Resources/Deadwood/@Node3D@520",
+          "wood_m": 12.5896787643433,
+          "xz": "(-17, 6.000001)"
+        }
+      ],
+      "result": [
+        "PASS []"
+      ]
+    }
+  },
+  "logic": [
+    "18 passed, 0 skipped, 0 failed",
+    "4406"
+  ],
+  "touch": [
+    "PASS"
+  ],
+  "chapter_ui": [
+    "PASS"
+  ],
+  "c3_capture": [
+    "c3-980999-0-16-b5ca3cb59dac eligible fire samples (natural/furnished)=108/146 FPS=33 GPU ms=5.79199981689453"
+  ],
+  "scope": "survey uses actual character input and collision; near/far use timed travel and production build and night simulation; frame checks projected positions; human observations are separate."
+}

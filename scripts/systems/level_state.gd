@@ -98,6 +98,8 @@ static func stage_seed(ch: int, st: int, k: int) -> int:
 ## 场景加载前调用（MainLevel._init）：把本局抽取写进地形 / 雪深 / 布局的静态旋钮。
 ## 未进入关卡时全部复位，不碰 TerrainHeight.SEED（保留旧的山谷轮换）。
 static func apply_world() -> void:
+	var profile := stage_profile()
+	TerrainHeight.CAMP_PAIR = profile.camp_pair if profile != null else null
 	if not active():
 		TerrainHeight.SNOW_SCALE = 1.0
 		TerrainHeight.SNOW_PATCHINESS = 0.0

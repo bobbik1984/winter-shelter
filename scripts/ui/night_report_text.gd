@@ -121,7 +121,7 @@ static func level_takeaway(theme: String, targets: PackedStringArray, preset: St
 			else:
 				verdict = Loc.t("You read the land right.")
 	elif good:
-		verdict = Loc.t("%s got you through, but %s fits these conditions better.") % [String(names.get(preset, preset)), target_text]
+		verdict = Loc.t("You reached dawn in your %s. To try this lesson on the same map, build a %s.") % [String(names.get(preset, preset)), target_text]
 	else:
 		verdict = Loc.t("%s was the harder road here; %s fits these conditions.") % [String(names.get(preset, preset)), target_text]
 	return head + cond + ("" if Loc.is_zh() else " ") + verdict

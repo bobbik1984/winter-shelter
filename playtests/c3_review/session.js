@@ -1,0 +1,1 @@
+window.C3_FIXTURE = "c3-980999-0-16-b5ca3cb59dac";

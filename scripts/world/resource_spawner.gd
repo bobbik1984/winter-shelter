@@ -33,11 +33,16 @@ func _ready() -> void:
 	for p in layout["rootballs"]:
 		_spawn_rootball(p, _placed.size())
 	_spawn_deadwood(layout["special_deadwood"], 0)
+	var pair: Dictionary = layout.get("camp_pair", {})
+	var bough_count := tuning.bedding_spots - int(tuning.bedding_spots * 0.6)
+	if not pair.is_empty() and bough_count > 0:
+		_spawn_bough(pair["bedding"], 0)
+		bough_count -= 1
 	var k := 0
 	k = _scatter(int(round((tuning.deadwood_spots - 1) * LevelState.snag_density_scale())), 10.0, 38.0, 11, _spawn_deadwood)
 	k = _scatter(tuning.birch_spots, 8.0, 34.0, 23, _spawn_birch)
 	k = _scatter(int(tuning.bedding_spots * 0.6), 4.0, 26.0, 37, _spawn_grass)
-	k = _scatter(tuning.bedding_spots - int(tuning.bedding_spots * 0.6), 6.0, 30.0, 41, _spawn_bough)
+	k = _scatter(bough_count, 6.0, 30.0, 41, _spawn_bough)
 	k = _scatter(tuning.fallen_log_spots, 6.0, 30.0, 53, _spawn_wet_log)
 	_attach_existing_snags.call_deferred()
 
@@ -116,6 +121,10 @@ func _scatter(count: int, rmin: float, rmax: float, seed_k: int, spawn_fn: Calla
 func _free(p: Vector2, min_d: float) -> bool:
 	if TerrainHeight.is_lake_at(p.x, p.y):
 		return false
+	if TerrainHeight.CAMP_PAIR != null:
+		var pair: Dictionary = MapLayout.get_layout()["camp_pair"]
+		if p.distance_to(pair["far"]) < TerrainHeight.CAMP_PAIR.drift_supply_clearance_m or p.distance_to(pair["near"]) < TerrainHeight.CAMP_PAIR.clearing_m:
+			return false
 	if p.distance_to(MapLayout.spawn()) < 3.5 or p.distance_to(MapLayout.get_layout()["cutaway"]) < 3.0:
 		return false
 	for q in _placed:

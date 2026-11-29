@@ -1,0 +1,226 @@
+{
+  "assessment": "Independent AI image reviews with production input replay",
+  "human_responses": 0,
+  "logic": [
+    "suites: 18 passed, 0 skipped, 0 failed",
+    "assertions passed: 4420",
+    "RESULT: PASS"
+  ],
+  "touch": [
+    "RESULT PASS"
+  ],
+  "replay": [
+    {
+      "actual_attempt_xyz": [
+        -5.24749231338501,
+        1.80542027950287,
+        29.1262512207031
+      ],
+      "actual_fire_error_px": 0.0607259310781956,
+      "actually_ignited": true,
+      "bark_after": 0,
+      "bark_before": 1,
+      "bed_distance_m": 1.44136500358582,
+      "blowout_threshold": 0.35,
+      "calibration_max_error_px": 0.000244140625,
+      "facing_xz": [
+        0.798635542392731,
+        0.601815044879913
+      ],
+      "final_toast": "火点着了。取暖、烘干，按住 [E] 喝口热水。[F] 添柴。",
+      "fire_exposure": 0.104275703346071,
+      "fixture": "c3-980999-0-16-b5ca3cb59dac",
+      "game_minutes_spent": 5,
+      "ground_error_px": 0.000737490598112345,
+      "hold_hint": "擦打火棒……按住 [F] 别松",
+      "hold_progress": 0.02,
+      "lang": "zh",
+      "night_input_fire_lit": true,
+      "night_input_fire_near": true,
+      "night_reach_m": 6,
+      "outside_roof": true,
+      "reason": "火生起来了。",
+      "requested_ground_xyz": [
+        -5.24749231338501,
+        1.80478155612946,
+        29.1262512207031
+      ],
+      "stance_xyz": [
+        -6.28571844100952,
+        1.80542027950287,
+        28.3438911437988
+      ],
+      "uv": [
+        0.419999986886978,
+        0.660000026226044
+      ],
+      "view": "natural",
+      "viewport_px": [
+        1920,
+        1080
+      ],
+      "within_bed_range": true,
+      "wood_after": 0,
+      "wood_before": 2
+    },
+    {
+      "actual_attempt_xyz": [
+        -5.24749231338501,
+        1.80542027950287,
+        29.1262512207031
+      ],
+      "actual_fire_error_px": 0.0607259310781956,
+      "actually_ignited": true,
+      "bark_after": 0,
+      "bark_before": 1,
+      "bed_distance_m": 1.44136500358582,
+      "blowout_threshold": 0.35,
+      "calibration_max_error_px": 0.000244140625,
+      "facing_xz": [
+        0.798635542392731,
+        0.601815044879913
+      ],
+      "final_toast": "火点着了。取暖、烘干，按住 [E] 喝口热水。[F] 添柴。",
+      "fire_exposure": 0.1,
+      "fixture": "c3-980999-0-16-b5ca3cb59dac",
+      "game_minutes_spent": 5,
+      "ground_error_px": 0.000737490598112345,
+      "hold_hint": "擦打火棒……按住 [F] 别松",
+      "hold_progress": 0.02,
+      "lang": "zh",
+      "night_input_fire_lit": true,
+      "night_input_fire_near": true,
+      "night_reach_m": 6,
+      "outside_roof": true,
+      "reason": "火生起来了。",
+      "requested_ground_xyz": [
+        -5.24749231338501,
+        1.80478155612946,
+        29.1262512207031
+      ],
+      "stance_xyz": [
+        -6.28571844100952,
+        1.80542027950287,
+        28.3438911437988
+      ],
+      "uv": [
+        0.419999986886978,
+        0.660000026226044
+      ],
+      "view": "furnished",
+      "viewport_px": [
+        1920,
+        1080
+      ],
+      "within_bed_range": true,
+      "wood_after": 0,
+      "wood_before": 2
+    },
+    {
+      "actual_attempt_xyz": [
+        -4.75279426574707,
+        1.68439888954163,
+        28.9530239105225
+      ],
+      "actual_fire_error_px": 0.0230459254235029,
+      "actually_ignited": false,
+      "bark_after": 0,
+      "bark_before": 1,
+      "bed_distance_m": 1.68446969985962,
+      "blowout_threshold": 0.35,
+      "calibration_max_error_px": 0.000244140625,
+      "facing_xz": [
+        0.719339787960052,
+        0.694658398628235
+      ],
+      "final_toast": "风把火苗吹灭了。贴低躲到实心的东西下风一侧：岩石、树根盘或者你自己的墙。够深的洼地也行；光靠树林挡不住，风会透过来。",
+      "fire_exposure": 0.403297268641396,
+      "fixture": "c3-980999-0-16-b5ca3cb59dac",
+      "game_minutes_spent": 4,
+      "ground_error_px": 8.63167442730628e-05,
+      "hold_hint": "火星刚擦出来，就被贴地的风吹向一旁。",
+      "hold_progress": 0.02,
+      "lang": "zh",
+      "night_input_fire_lit": false,
+      "night_input_fire_near": false,
+      "night_reach_m": 6,
+      "outside_roof": true,
+      "reason": "风把火苗吹灭了。贴低躲到实心的东西下风一侧：岩石、树根盘或者你自己的墙。够深的洼地也行；光靠树林挡不住，风会透过来。",
+      "requested_ground_xyz": [
+        -4.75279426574707,
+        1.68463289737701,
+        28.9530239105225
+      ],
+      "stance_xyz": [
+        -5.6879358291626,
+        1.68439888954163,
+        28.0499687194824
+      ],
+      "uv": [
+        0.419999986886978,
+        0.709999978542328
+      ],
+      "view": "natural",
+      "viewport_px": [
+        1920,
+        1080
+      ],
+      "within_bed_range": true,
+      "wood_after": 2,
+      "wood_before": 2
+    },
+    {
+      "actual_attempt_xyz": [
+        -4.75279426574707,
+        1.68439888954163,
+        28.9530239105225
+      ],
+      "actual_fire_error_px": 0.0230459254235029,
+      "actually_ignited": true,
+      "bark_after": 0,
+      "bark_before": 1,
+      "bed_distance_m": 1.68446969985962,
+      "blowout_threshold": 0.35,
+      "calibration_max_error_px": 0.000244140625,
+      "facing_xz": [
+        0.719339787960052,
+        0.694658398628235
+      ],
+      "final_toast": "火点着了。取暖、烘干，按住 [E] 喝口热水。[F] 添柴。",
+      "fire_exposure": 0.1,
+      "fixture": "c3-980999-0-16-b5ca3cb59dac",
+      "game_minutes_spent": 5,
+      "ground_error_px": 8.63167442730628e-05,
+      "hold_hint": "擦打火棒……按住 [F] 别松",
+      "hold_progress": 0.02,
+      "lang": "zh",
+      "night_input_fire_lit": true,
+      "night_input_fire_near": true,
+      "night_reach_m": 6,
+      "outside_roof": true,
+      "reason": "火生起来了。",
+      "requested_ground_xyz": [
+        -4.75279426574707,
+        1.68463289737701,
+        28.9530239105225
+      ],
+      "stance_xyz": [
+        -5.6879358291626,
+        1.68439888954163,
+        28.0499687194824
+      ],
+      "uv": [
+        0.419999986886978,
+        0.709999978542328
+      ],
+      "view": "furnished",
+      "viewport_px": [
+        1920,
+        1080
+      ],
+      "within_bed_range": true,
+      "wood_after": 0,
+      "wood_before": 2
+    }
+  ]
+}

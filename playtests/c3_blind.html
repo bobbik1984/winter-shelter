@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雪地营址观察</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#152421;color:#eef4e8;font:17px/1.55 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:1rem}h1{margin:0 0 .5rem}p{margin:.4rem 0 .75rem}
+button,input,textarea,select{font:inherit}button,select,input{padding:.42rem .7rem}button{cursor:pointer}
+label{display:block;margin:.5rem 0}textarea{width:100%;min-height:3.5rem}fieldset{margin:1rem 0;border:1px solid #70847c}
+#photo{display:block;width:100%;height:auto}#scene{position:relative;line-height:0;touch-action:manipulation}
+.pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;width:1.6rem;height:1.6rem;
+border:2px solid white;border-radius:50%;background:#264a86;color:white;font:bold .82rem system-ui;box-shadow:0 0 2px black}
+.fire{background:#a53623}#msg{min-height:1.6em;color:#ffe59d}button:focus-visible,:focus-visible{outline:3px solid #ffd06a}
+[hidden]{display:none!important}
+</style>
+<main>
+<h1>雪地营址观察</h1>
+<section id="start"><p>你将在同一地点看两段画面。请独立判断，可以回答“看不出”。</p>
+<label>现场编号（不填姓名） <input id="participant" maxlength="40" autocomplete="off"></label>
+<label>这次使用的设备 <select id="device"><option value="">请选择</option><option>电脑</option><option>Android 手机 / 平板</option><option>其他</option></select></label>
+<button id="begin" disabled>开始观察</button></section>
+<section id="study" hidden>
+<h2 id="heading"></h2><p id="instruction"></p>
+<div id="scene"><img id="photo" alt="营址实景"><div id="pins"></div></div>
+<button id="pause" type="button">暂停画面</button>
+<fieldset><legend>风从画面的哪一侧吹来？</legend>
+<select id="wind" aria-label="风的来向"><option value="">请选择</option><option value="0">上</option><option value="1">右上</option><option value="2">右</option><option value="3">右下</option><option value="4">下</option><option value="5">左下</option><option value="6">左</option><option value="7">左上</option><option value="?">看不出</option></select></fieldset>
+<fieldset><legend>你会睡在哪里？营址外哪里能生火并照顾到睡觉的位置？</legend>
+<p>先选下方的用途，再点击画面。睡位可修改，火位可提多个，按优先顺序记录。</p>
+<label><input type="radio" name="kind" value="bed" checked> 标睡位</label>
+<label><input type="radio" name="kind" value="fire"> 标火位</label>
+<button type="button" id="undo">撤回上一个标记</button>
+<label><input type="checkbox" id="unknownBed"> 睡位看不出</label>
+<label><input type="checkbox" id="unknownFire"> 火位看不出</label>
+</fieldset>
+<label>你依据哪些线索作出判断？ <textarea id="reason" maxlength="1200"></textarea></label>
+<button id="next" type="button"></button></section>
+<section id="finish" hidden><h2>观察已结束</h2><p>将回答保存为文件，交给主持人。</p>
+<button id="download" type="button">保存回答</button></section>
+<p id="msg" role="status">正在读取画面…</p>
+</main>
+<script src="c3_review/session.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const pictures=['natural.png',...Array.from({length:7},(_,i)=>'motion_'+(i+1)+'.jpg'),'furnished.png'];
+const images=pictures.map(name=>{const img=new Image();img.src='c3_review/'+name;return img});
+const answers={version:1,fixture:window.C3_FIXTURE,rounds:[]};
+let phase=0, markerHistory=[],events=[],started=0,frame=0,timer=null;
+const message=text=>el('msg').textContent=text;
+Promise.all(images.map(i=>i.decode())).then(()=>{
+ if(!answers.fixture)throw new Error();
+ el('begin').disabled=false;message('');
+}).catch(()=>message('实景未加载完整。请主持人检查同目录的 c3_review 文件夹与 session.js。'));
+function play(){
+ timer=setInterval(()=>{frame=(frame+1)%8;el('photo').src=images[frame].src},100);
+ el('pause').textContent='暂停画面';
+}
+function stop(){clearInterval(timer);timer=null;el('pause').textContent='播放画面'}
+function marks(){
+ const beds=markerHistory.filter(m=>m.kind==='bed'),fires=markerHistory.filter(m=>m.kind==='fire');
+ return {bed:beds.length?beds[beds.length-1].uv:null,fire:fires.map(m=>m.uv)};
+}
+function draw(){
+ const {bed,fire}=marks();
+ el('pins').replaceChildren();
+ function pin(uv,text,kind){
+  const p=document.createElement('span');p.className='pin '+kind;p.textContent=text;
+  p.style.left=uv[0]*100+'%';p.style.top=uv[1]*100+'%';el('pins').append(p);
+ }
+ if(bed&&!el('unknownBed').checked)pin(bed,'床','bed');
+ if(!el('unknownFire').checked)fire.forEach((uv,i)=>pin(uv,'火'+(i+1),'fire'));
+}
+function round(){
+ markerHistory=[];events=[];started=performance.now();frame=0;
+ el('heading').textContent=phase?'第二次观察':'第一次观察';
+ el('instruction').textContent=phase?'施工结束了。请再看一次，独立标出你的判断。':'请先看这处营址，再作出选择。';
+ el('next').textContent=phase?'锁定并完成回答':'锁定回答，查看下一幅';
+ el('photo').src=images[phase?8:0].src;
+ el('pause').hidden=!!phase;
+ if(!phase)play();
+ el('wind').value='';el('reason').value='';el('unknownBed').checked=false;el('unknownFire').checked=false;
+ document.querySelector('input[value=bed]').checked=true;draw();message('');window.scrollTo(0,0);
+}
+el('begin').onclick=()=>{
+ const participant=el('participant').value.trim(),device=el('device').value;
+ if(!participant||!device){message('请填写现场编号和设备。');return}
+ Object.assign(answers,{participant,device,started:new Date().toISOString()});
+ el('start').hidden=true;el('study').hidden=false;round();
+};
+el('pause').onclick=()=>timer?stop():play();
+el('photo').onclick=e=>{
+ const r=el('photo').getBoundingClientRect();
+ const uv=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
+ const kind=document.querySelector('input[name=kind]:checked').value;
+ el(kind==='bed'?'unknownBed':'unknownFire').checked=false;
+ const entry={kind,uv,ms:Math.round(performance.now()-started)};
+ markerHistory.push(entry);events.push({action:'mark',...entry});draw();
+};
+el('undo').onclick=()=>{if(markerHistory.length){
+ const removed=markerHistory.pop();events.push({action:'undo',kind:removed.kind,ms:Math.round(performance.now()-started)});draw();
+}};
+for(const id of ['unknownBed','unknownFire'])el(id).onchange=()=>{events.push({action:id,checked:el(id).checked,ms:Math.round(performance.now()-started)});draw()};
+el('next').onclick=()=>{
+ const m=marks(),wind=el('wind').value,reason=el('reason').value.trim();
+ if(!wind||(!m.bed&&!el('unknownBed').checked)||(!m.fire.length&&!el('unknownFire').checked)||!reason){
+  message('请填写风向、两个位置和判断理由。无法确定的位置可以勾选“看不出”。');return;
+ }
+ answers.rounds.push({view:phase?'furnished':'natural',wind,bed:el('unknownBed').checked?null:m.bed,
+  fire:el('unknownFire').checked?[]:m.fire,reason,events,elapsed_ms:Math.round(performance.now()-started)});
+ stop();if(!phase){phase=1;round();return}
+ answers.finished=new Date().toISOString();el('study').hidden=true;el('finish').hidden=false;message('');
+};
+el('download').onclick=()=>{
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)],{type:'application/json'}));
+ a.href=url;a.download='c3-response-'+answers.participant.replace(/[^\w-]/g,'_')+'-'+Date.now()+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);message('已请求下载回答文件。');
+};
+</script></html>

@@ -39,6 +39,13 @@ func run() -> Dictionary:
 	_check(not GameRules.fire_check(4, 2, 0.95, false, false, t)["ok"], "迎风被吹灭")
 	_check(GameRules.fire_check(4, 2, 0.2, false, false, t)["ok"], "背风、材料齐全应能点燃")
 	_check(not GameRules.fire_check(4, 2, t.fire_blowout_dot + 0.05, false, false, t)["ok"], "白天吹灭阈值须与 NightSimulator 一致")
+	var prior_lang := Loc.lang
+	for language in ["zh", "en"]:
+		Loc.lang = language
+		_check(GameRules.fire_check(4, 2, 0.95, false, false, t).get("extinguished_by", "") == "wind", "迎风烧掉引火物：" + language)
+		_check(GameRules.fire_check(4, 2, 0.1, true, false, t).get("extinguished_by", "") == "canopy", "枝上积雪灭火烧掉引火物：" + language)
+		_check(not GameRules.fire_check(0, 2, 0.95, false, false, t).has("extinguished_by"), "缺柴还未尝试点火：" + language)
+	Loc.lang = prior_lang
 	_check(GameRules.fire_exposure(0.2, 1.0) < GameRules.fire_exposure(0.2, 0.0), "挡风物降低暴露")
 	# 挡风统一规则：实心挡风物只挡下风一侧，风影约 3 倍高；矮的护得住火、护不住人
 	var blow := Vector2(1, 0)

@@ -1194,7 +1194,7 @@ func _tick_playing(delta: float) -> void:
 		if player.is_probing:
 			ui.set_prompt(Loc.t("Probing snow depth…"), player._probe_t / tuning.probe_seconds if player._probe_t > 0.0 else 0.0)
 		elif _fire_hold >= 0.0:
-			ui.set_prompt(Loc.t("Striking the ferro rod… keep holding [F]"), _fire_hold / tuning.fire_hold_seconds)
+			ui.set_prompt(_fire_hold_prompt(), _fire_hold / tuning.fire_hold_seconds)
 		elif p != "" and interaction.current.blocked_reason() != "":
 			ui.set_prompt(Loc.t("Pack full") + "  ·  " + p, 0.0)
 		elif p != "":
@@ -2282,6 +2282,15 @@ func fire_check_at(p: Vector3) -> Dictionary:
 		and Vector2(p.x - site.global_position.x, p.z - site.global_position.z).length() < tuning.shelter_inside_radius_m
 	return GameRules.fire_check(_fire_wood(), inventory.bark, exposure, _under_canopy(p), inside_snow, tuning)
 
+func _fire_hold_prompt() -> String:
+	var check := fire_check_at(_fire_place())
+	match check.get("extinguished_by", ""):
+		"wind":
+			return Loc.t("Sparks blow sideways at this spot.")
+		"canopy":
+			return Loc.t("Snow sifts down onto the tinder from the branches.")
+	return Loc.t("Striking the ferro rod… keep holding [F]")
+
 func _try_fire() -> void:
 	var near := _nearest_fire(tuning.fire_warm_radius_m)
 	if near:
@@ -2297,7 +2306,7 @@ func _try_fire() -> void:
 	if not bool(check["ok"]):
 		var reason := String(check["reason"])
 		# 被风吹灭 / 落雪压灭：引火物已经烧掉了（代价让教训可记住）
-		if reason.contains("wind") or reason.contains("branches"):
+		if check.has("extinguished_by"):
 			inventory.spend({"bark": tuning.fire_tinder_cost})
 			_skip(4.0)
 		SessionLog.log_event("fire_fail", weather.clock_string(), {"reason": reason})

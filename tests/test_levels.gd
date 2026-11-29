@@ -141,10 +141,30 @@ func run() -> Dictionary:
 	for profile: ChapterStage in defs[1].main_stages:
 		_check(not profile.lesson.is_empty() and Loc.catalog().has(profile.lesson), "教学课题具备双语译文")
 	var stage_one := LevelState.begin(1, 123, 1).duplicate()
+	LevelState.apply_world()
+	var first_layout := MapLayout.get_layout()
 	var stage_two := LevelState.begin(1, 123, 2).duplicate()
+	LevelState.apply_world()
+	var stage_layout := MapLayout.get_layout()
+	var pair: Dictionary = stage_layout.get("camp_pair", {})
+	_check(not first_layout.has("camp_pair") and pair.has("near") and pair.has("far"), "相同种子从第一关切到第二关，重新生成双营址")
+	if pair.has("near") and pair.has("far"):
+		var near_site: Vector2 = pair.near
+		var far_site: Vector2 = pair.far
+		var near_depth := SnowField.snow_at(near_site.x, near_site.y)
+		var far_depth := SnowField.snow_at(far_site.x, far_site.y)
+		var presets := ShelterPreset.create_all_presets()
+		_check(bool(presets.SnowTrench.validate_site(near_depth, SnowField.slope_at(near_site.x, near_site.y)).ok)
+			and near_depth < tuning.snow_depth_cave_min_m, "林边能造雪沟，雪深不足雪洞")
+		_check(bool(presets.RaisedCave.validate_site(far_depth, SnowField.slope_at(far_site.x, far_site.y)).ok), "坡脚的雪深与坡度允许高床洞")
 	_check(stage_one.start_minutes == 600 and stage_two.start_minutes == 600 and stage_one.wind_speed_offset_kmh == stage_two.wind_speed_offset_kmh and stage_one.night_temp_offset_c == stage_two.night_temp_offset_c, "第二关比较结构时保持温和天气和完整白天")
 	_check(LevelState.target_presets() == PackedStringArray(["RaisedCave"]), "第二关目标是高床雪洞")
+	LevelState.begin(1, 123, 1)
+	LevelState.apply_world()
+	_check(MapLayout.get_layout() == first_layout, "同种子退回首关，恢复原地图与出生点")
 	LevelState.begin(1, 123, 3)
+	LevelState.apply_world()
+	_check(not MapLayout.get_layout().has("camp_pair"), "第三关独立过夜，不继承双营址")
 	_check(LevelState.roll.start_minutes == 780 and LevelState.lesson().begins_with("3."), "第三关独立过夜，从下午开始")
 	LevelState.reset()
 	_check(is_equal_approx(LevelState.difficulty_of(1), 0.0) and is_equal_approx(LevelState.difficulty_of(10), 1.0), "难度：第 1 阶 0，第 10 阶 1")
@@ -330,6 +350,8 @@ func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	# 报告"本关要点"：章节主题 + 实测值 + 判断
 	var ctx := {"chapter": 4, "stage": 3, "wind_kmh": 32.0, "night_temp_c": -24.0, "start_minutes": 860, "sunset_minutes": 978.0, "probed_site": true, "entrance_deg": 160.0}
 	var facts := {"max_depth": 1.37, "frac_cave": 0.0}
+	var trench_recap := NightReportText.level_takeaway("deep_drift", PackedStringArray(["RaisedCave"]), "SnowTrench", "COLD", {"max_depth": 2.3}, {"chapter": 1, "stage": 2}, t)
+	_check(trench_recap.contains("reached dawn") and trench_recap.contains("same map"), "首章第二关雪沟过夜：区分过关结果与同图高床练习")
 	var ok4 := NightReportText.level_takeaway("open_flat", PackedStringArray(["SnowTrench"]), "SnowTrench", "COLD", facts, ctx, t)
 	_check(ok4.contains("1.4") and ok4.contains("read the land right") and ok4.contains("Chapter 4") and ok4.contains("stage 3"), "开阔平地雪沟 COLD：引用最深 1.4 m、章 / 阶并肯定（%s）" % ok4)
 	# R2：结果对 ≠ 过程对
