@@ -1,7 +1,7 @@
 # HANDOVER — Winter Shelter / Snow Shelter Challenge
 
 > 交接给同一台设备上的 Codex。  
-> 最后更新：2026-11-19 · 当前发布代码：`014d907`（0.4；master 可包含后续文档提交） · 默认/唯一开发分支：`master`
+> 交接基线更新于 2026-11-29。唯一持续开发分支为 `master`，版本与交付边界见 §5。
 
 ---
 
@@ -150,23 +150,14 @@ ln -sfn /home/bobbik/.local/share/godot/export_templates/4.3.stable \
 ## 5. Git / GitHub 状态
 
 ```text
-默认分支：master
-发布代码：9547f4ea8803dd1696636fd67ce7f05df060c24d
-正式发布代码已推送 origin/master；ENV-DETAIL 为本地源码增量，尚未推送或发布，以 git log 为准
-发布 Tag：v0.3（指向发布代码）
+开发基线：0.8，666ab67
+唯一持续开发分支：master（跟踪 origin/master）
+其他设备：git switch master，然后 git pull --ff-only origin master
 ```
 
-已发布：
+2026-11-29 核对时，远端 `claude/visual-pass-1` 与 `master` 同指上述提交。后续开发及设备同步统一以 `origin/master` 为准。交接方报告完整逻辑测试 18 套通过、4,400 项断言通过。
 
-```text
-GitHub Release v0.3
-https://github.com/bobbik1984/winter-shelter/releases/tag/v0.3
-APK: winter-shelter-9547f4e.apk
-SHA-256: e7c9b1c3efa05fe36098cf5f07bf5b584af818075756f28d03102bf00c8fc6b9
-```
-
-**Codex 请直接用 `master`，不要新开长期开发分支。**  
-需要实验时用临时分支，合并回 `master` 后删除。
+0.8 的 Android 导出配置在 `9ba2061` 更新。交接方报告 0.8 尚待重新打包和部署。GitHub 公开 Release 列表可见 v0.1 至 v0.6，v0.1 对应 `6a0c85a`。后续交付 0.8 时使用新 Release `v0.8`。线上 Web 与 APK 的实际版本应以各自交付证据核对。
 
 本地有未跟踪的 `snapshots/`、`playtests/` 文件；它们不是当前代码状态的一部分，不要误提交。
 

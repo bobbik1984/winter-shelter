@@ -1,6 +1,6 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-> **修订**：2026-11-21 · **当前阶段**：0.7 Android 测试版（U1 已通过 X1T 实机验证并打包正式签名 APK 供手机试玩）→ **U0/U1 真机试玩反馈** → U2 双营址构图 ‖ U3 雪地接触面着色融合 → U4 三时刻晨报 → U5 首章第 2 关 A/B 真人试玩闸门
+> **当前开发基线**：2026-11-29，0.8，唯一主线 `master`。已合入坡面雪洞与倒木根窝、环绕视角、七类庇护所外观及林缘地物更新。下文保留各阶段记录与未完成的试玩事项。
 > **上游**：任务定义与闸门见 [`PRODUCTION_PLAN.md`](PRODUCTION_PLAN.md) §4.U（D18）；规则归并见 [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) §14；视觉红线见 [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md) §3.1；提案原稿归档于 `references/historical-plans/2026-11-20_rethink_proposal.md`；协作与诚实验证规则见 [`AGENTS.md`](AGENTS.md) §5–§7；状态投影见 [`progress.yaml`](progress.yaml)。
 > 本文件只回答"**现在做什么、谁来做、按什么顺序、做到什么算完**"。
 

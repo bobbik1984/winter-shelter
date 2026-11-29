@@ -36,7 +36,7 @@
 
 路线：M0 对齐与能跑 → M1 Blockout → M2 Playable → M3 Systems + UI → M4 Target Look；视觉先行轨道 V 并行（2026-11）。
 
-**当前（2026-11-01）**：视觉三轮在分支 `claude/visual-pass-1`（待 F5 验证与合并）；下一步 V1–V4，然后回到 M1 剩余任务与 M2 交互循环。最新画面：[`snapshots/visual_pass3_1420.png`](snapshots/visual_pass3_1420.png)，日轨对比：[`snapshots/visual_pass3_sun_cycle.png`](snapshots/visual_pass3_sun_cycle.png)。
+**开发入口**：本项目只在 `master` 上持续开发。各设备切到 `master` 后运行 `git pull --ff-only origin master`。当前开发基线与发布记录见 [交接文档 §5](HANDOVER_CODEX.md#5-git--github-状态)。
 
 **Godot 版本**：4.3 stable（Forward+ / Vulkan）。
 
