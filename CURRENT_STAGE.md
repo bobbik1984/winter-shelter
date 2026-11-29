@@ -1,6 +1,6 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-> **当前开发基线**：2026-11-29，0.8，唯一主线 `master`。已合入坡面雪洞与倒木根窝、环绕视角、七类庇护所外观及林缘地物更新。下文保留各阶段记录与未完成的试玩事项。
+> **当前开发基线**：2026-11-29，0.9，唯一主线 `master`。本版包含首章双营址、施工工期与剩余天光提示、第三章根窝点火反馈。下文保留各阶段记录与未完成的试玩事项。
 > **上游**：任务定义与闸门见 [`PRODUCTION_PLAN.md`](PRODUCTION_PLAN.md) §4.U（D18）；规则归并见 [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) §14；视觉红线见 [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md) §3.1；提案原稿归档于 `references/historical-plans/2026-11-20_rethink_proposal.md`；协作与诚实验证规则见 [`AGENTS.md`](AGENTS.md) §5–§7；状态投影见 [`progress.yaml`](progress.yaml)。
 > 本文件只回答"**现在做什么、谁来做、按什么顺序、做到什么算完**"。
 
