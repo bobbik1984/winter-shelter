@@ -3,6 +3,7 @@ extends SceneTree
 ## 和 playtest_bot 不同：读地图上的地物找工地（任意地形 / 旋转），走路花真实的游戏时间，从真实资源点采集，
 ## 受背包上限约束，以黄昏为规划截止时间（游戏本身允许夜间继续行动）。输出一行 S7 ...（tools/s7_matrix.sh 汇总）。
 ## route：庇护所预设名 / none（不建）/ intowind:<预设>（入口迎风）。care：full（备足、烘干、暖身）/ basic（建完就睡）。
+## --pace：输出从出发到完工（或停工）的游戏分钟数；完工后备柴烘干单列。
 
 var d
 var p
@@ -10,6 +11,10 @@ var site_pos_known := Vector3.INF
 var trips := 0
 var walked := 0.0
 var short := ""
+var movement_minutes := 0.0
+var gathering_minutes := 0.0
+var construction_minutes := 0.0
+var settling_minutes := 0.0
 
 func _initialize() -> void:
 	LevelState.auto_begin = false
@@ -38,7 +43,15 @@ func _walk(to: Vector3) -> void:
 	var speed: float = GameRules.move_speed(d.tuning.move_speed_mps, 0.0, SnowField.snow_at(mid.x, mid.z), d.tuning)
 	p.global_position = Vector3(to.x, TerrainHeight.height_at(to.x, to.z) + 0.5, to.z)
 	walked += dist
+	var before: float = d.weather.current_time_minutes
 	d._skip(dist / maxf(speed, 0.1) * d._saved_time_scale / 60.0)
+	movement_minutes += d.weather.current_time_minutes - before
+
+func _harvest(it: Interactable) -> void:
+	var before: float = d.weather.current_time_minutes
+	var result := it.trigger()
+	d._on_interaction_completed(it, result)
+	gathering_minutes += d.weather.current_time_minutes - before
 
 func _nearest(kinds: Array) -> Interactable:
 	var best: Interactable = null
@@ -77,8 +90,7 @@ func _gather(item: String, total: int) -> bool:
 			short = item
 			return false
 		_walk(it.global_position + Vector3(0.6, 0, 0))
-		var r: Dictionary = it.trigger()
-		d._on_interaction_completed(it, r)
+		_harvest(it)
 		await process_frame
 	return _have(item) >= total
 
@@ -182,7 +194,9 @@ func _stages(preset: String, stage_bedding: int, stage_wood: int) -> void:
 				return
 			if d.site.ready_at > d.weather.current_time_minutes:
 				_back_to_site()
+				var before_wait: float = d.weather.current_time_minutes
 				d._skip(maxf(d.site.ready_at - d.weather.current_time_minutes, 0.0))
+				settling_minutes += d.weather.current_time_minutes - before_wait
 		var cost: Dictionary = d.site.next_stage_cost()
 		for k in cost:
 			if k != "bark" and _have(k) < int(cost[k]):
@@ -192,10 +206,12 @@ func _stages(preset: String, stage_bedding: int, stage_wood: int) -> void:
 			return
 		if d.inventory.wood > 0 or d.inventory.bedding > 0 or Vector2(p.global_position.x - d.site.global_position.x, p.global_position.z - d.site.global_position.z).length() > 4.0:
 			_back_to_site()
+		var before_build: float = d.weather.current_time_minutes
 		var r: Dictionary = d.site.interactable.trigger()
 		if not bool(r.get("ok", true)):
 			return
 		d._on_interaction_completed(d.site.interactable, r)
+		construction_minutes += d.weather.current_time_minutes - before_build
 		await process_frame
 
 func _bark(n: int) -> void:
@@ -207,8 +223,7 @@ func _bark(n: int) -> void:
 			short = "bark"
 			return
 		_walk(it.global_position + Vector3(0.6, 0, 0))
-		var r: Dictionary = it.trigger()
-		d._on_interaction_completed(it, r)
+		_harvest(it)
 		await process_frame
 
 ## 生火、喝热水 / 烘干。near_site = 火要在工地旁边（给棚子供热）。
@@ -272,6 +287,8 @@ func _run() -> void:
 	var into_wind := route.begins_with("intowind:")
 	var preset := route.substr(9) if into_wind else route
 	var start_clock: String = d.weather.clock_string()
+	var start_minute: float = d.weather.current_time_minutes
+	var pace := {}
 	var placed := false
 	var done_clock := "-"
 	if preset != "none":
@@ -282,6 +299,7 @@ func _run() -> void:
 				if costs.has(k):
 					costs[k] += int(c[k])
 		d._skip(3.0)   # 探雪、看地形
+		var survey_minutes: float = d.weather.current_time_minutes - start_minute
 		# 先装满一包再去工地
 		await _gather("wood", mini(costs["wood"], d.inventory.max_wood))
 		await _gather("bedding", mini(costs["bedding"], d.inventory.max_bedding))
@@ -290,28 +308,39 @@ func _run() -> void:
 			await _stages(preset, costs["bedding"], costs["wood"])
 			if d.site.is_complete():
 				done_clock = d.weather.clock_string()
-			if care == "full" and d.site.is_complete():
-				var snow: bool = preset in NightSimulator.SNOW_TYPES
-				if snow:
-					await _fire_and_dry(false)
+		if "--pace" in OS.get_cmdline_user_args():
+			var elapsed: float = d.weather.current_time_minutes - start_minute
+			pace = {"ch":ch, "st":st, "map":map, "route":route, "finished":done_clock != "-",
+				"end_of_build_phase":d.weather.clock_string(), "minutes_from_start":elapsed,
+				"construction_min":construction_minutes, "harvest_min":gathering_minutes,
+				"model_walk_min":movement_minutes, "survey_min":survey_minutes, "idle_settling_min":settling_minutes,
+				"other_clock_min":elapsed - construction_minutes - gathering_minutes - movement_minutes - survey_minutes - settling_minutes,
+				"minutes_to_sunset":d.weather.minutes_to_sunset(), "walk_m":walked, "returns":trips}
+		if placed and care == "full" and d.site.is_complete():
+			var snow: bool = preset in NightSimulator.SNOW_TYPES
+			if snow:
+				await _fire_and_dry(false)
+			else:
+				var logs: int = 8 if preset == "LeanTo" else 6
+				await _gather("wood", logs)
+				if preset != "LeanTo":
+					await _fire_and_dry(true)
 				else:
-					var logs: int = 8 if preset == "LeanTo" else 6
-					await _gather("wood", logs)
-					if preset != "LeanTo":
-						await _fire_and_dry(true)
-					else:
-						# 倒棚完工时火已经点着：喝热水暖身，和玩家一样
-						_back_to_site()
-						var fi := _nearest(["fire"])
-						if fi != null and not _late(5.0):
-							d._on_interaction_completed(fi, fi.trigger())
-							await process_frame
-				await _gather("bedding", 3)
-				if d.inventory.wood > 0 or d.inventory.bedding > 0:
+					# 倒棚完工时火已经点着：喝热水暖身，和玩家一样
 					_back_to_site()
+					var fi := _nearest(["fire"])
+					if fi != null and not _late(5.0):
+						d._on_interaction_completed(fi, fi.trigger())
+						await process_frame
+			await _gather("bedding", 3)
+			if d.inventory.wood > 0 or d.inventory.bedding > 0:
+				_back_to_site()
 	# 卸货点在门外；过夜评估前实际走到庇护所内，计入返程时间。
 	if d.site != null and d.site.is_complete():
 		_walk(d.site.global_position)
+	if not pace.is_empty():
+		pace["after_build_to_bed_min"] = d.weather.current_time_minutes - start_minute - float(pace.minutes_from_start)
+		print("PACE ", JSON.stringify(pace))
 	var forced: bool = _late()
 	var inp: Dictionary = d.night_input()
 	inp["night_snowfall"] = d.weather.atmosphere.snowfall

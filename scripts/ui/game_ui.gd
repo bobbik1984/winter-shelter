@@ -39,6 +39,7 @@ var _toast: Label
 var _toast_t := 0.0
 var _build_card: PanelContainer
 var _build_title: Label
+var _build_budget: Label
 var _build_reason: Label
 var _build_info: Label
 var _briefing: Control
@@ -202,17 +203,25 @@ func _ready() -> void:
 	# 建造面板
 	_build_card = _card(Color(0.45, 1.0, 0.55))
 	_build_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_build_card.position = Vector2(-300, -170) if TouchMode.enabled else Vector2(-330, -205)
+	_build_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_build_card.offset_left = -300.0 if TouchMode.enabled else -330.0
+	_build_card.offset_top = -16.0
+	_build_card.offset_bottom = -16.0
 	_build_card.custom_minimum_size = Vector2(520 if TouchMode.enabled else 660, 0)
 	root.add_child(_build_card)
 	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 2)
 	_build_card.add_child(bv)
 	_build_title = _label("", 16, CREAM)
+	_build_budget = _label("", 19, AMBER)
+	_build_budget.name = "BuildPreviewBudget"
+	_build_budget.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_reason = _label("", 13, CREAM)
 	_build_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_info = _label("", 12, MUTED)
 	_build_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bv.add_child(_build_title)
+	bv.add_child(_build_budget)
 	bv.add_child(_build_reason)
 	bv.add_child(_build_info)
 	_build_keys = _label(Loc.t("[Tab] shelter type   [R] rotate entrance   [T] roof   [2] vents   [E] place   [B] cancel"), 12, MUTED)
@@ -388,11 +397,13 @@ func toast(text: String, seconds: float = 4.0) -> void:
 		_toast_panel.modulate.a = _toast.modulate.a
 		_toast_panel.visible = _toast_t > 0.0
 
-func show_build(visible_: bool, title: String = "", reason: String = "", ok: bool = true, info: String = "") -> void:
+func show_build(visible_: bool, title: String = "", reason: String = "", ok: bool = true, info: String = "", budget: String = "") -> void:
 	_build_card.visible = visible_
 	if not visible_:
 		return
 	_build_title.text = title
+	_build_budget.text = budget
+	_build_budget.visible = budget != ""
 	_build_reason.text = reason
 	_build_reason.add_theme_color_override("font_color", Color(0.55, 1.0, 0.6) if ok else Color(1.0, 0.5, 0.42))
 	_build_info.text = info
@@ -898,7 +909,10 @@ func show_build_focus(title: String, needs: String, time_line: String, keys: Str
 		_focus_panel = _card(AMBER)
 		_focus_panel.name = "BuildFocusPanel"
 		_focus_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		_focus_panel.position = Vector2(-400, -150) if TouchMode.enabled else Vector2(-330, -210)
+		_focus_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_focus_panel.offset_left = -400.0 if TouchMode.enabled else -330.0
+		_focus_panel.offset_top = -16.0
+		_focus_panel.offset_bottom = -16.0
 		_focus_panel.custom_minimum_size = Vector2(560 if TouchMode.enabled else 660, 0)
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
@@ -907,7 +921,9 @@ func show_build_focus(title: String, needs: String, time_line: String, keys: Str
 		_focus_needs = _label("", 15, CREAM)
 		_focus_needs.name = "BuildFocusNeeds"
 		_focus_needs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_focus_time = _label("", 13, MUTED)
+		_focus_time = _label("", 19, AMBER)
+		_focus_time.name = "BuildFocusBudget"
+		_focus_time.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_focus_keys = _label("", 15, AMBER)
 		_focus_keys.name = "BuildFocusKeys"
 		_focus_keys.visible = not TouchMode.enabled
@@ -921,7 +937,7 @@ func show_build_focus(title: String, needs: String, time_line: String, keys: Str
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Color(1, 1, 1, 0.12)
 		_focus_progress.add_theme_stylebox_override("background", bg)
-		for c in [_focus_title, _focus_needs, _focus_time, _focus_progress, _focus_keys]:
+		for c in [_focus_title, _focus_time, _focus_needs, _focus_progress, _focus_keys]:
 			v.add_child(c)
 		get_child(0).add_child(_focus_panel)
 	_focus_panel.visible = title != ""
@@ -931,6 +947,7 @@ func show_build_focus(title: String, needs: String, time_line: String, keys: Str
 	_focus_needs.text = needs
 	_focus_needs.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if short else CREAM)
 	_focus_time.text = time_line
+	_focus_time.visible = time_line != ""
 	_focus_keys.text = keys
 	_focus_progress.value = progress
 

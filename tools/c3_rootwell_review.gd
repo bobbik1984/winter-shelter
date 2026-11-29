@@ -11,9 +11,33 @@ var entrance: Vector3
 var review_id := ""
 
 func _run() -> void:
+	var replay_pick := false
+	var key_path := "res://playtests/c3_review/key.json"
+	var clock_minutes := -1.0
+	var clock_source := "chapter"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--roof="): roof_index = arg.trim_prefix("--roof=").to_int()
 		if arg.begins_with("--angle="): angle_offset = arg.trim_prefix("--angle=").to_float()
+		if arg.begins_with("--replay-uv="): replay_pick = true
+		if arg.begins_with("--key="): key_path = arg.trim_prefix("--key=")
+		if arg.begins_with("--clock-minutes="):
+			var value := arg.trim_prefix("--clock-minutes=")
+			if not value.is_valid_float() or not _is_day_minute(value.to_float()):
+				_fail("--clock-minutes must be in [0,1440)")
+				return
+			clock_minutes = value.to_float()
+			clock_source = "argument"
+	if replay_pick:
+		var key = JSON.parse_string(FileAccess.get_file_as_string(key_path))
+		if not key is Dictionary or not _is_day_minute(key.get("clock_minutes")):
+			_fail("Missing or invalid clock_minutes in " + key_path)
+			return
+		var recorded: float = key["clock_minutes"]
+		if clock_minutes >= 0 and not is_equal_approx(clock_minutes, recorded):
+			_fail("Replay clock must match the selected key")
+			return
+		clock_minutes = recorded
+		clock_source = "key"
 	if out_dir.is_empty() or DisplayServer.get_name() == "headless":
 		_fail("Window and --out=<directory> required")
 		return
@@ -23,6 +47,11 @@ func _run() -> void:
 		return
 	Records.path = "user://c3_capture.cfg"
 	LevelState.begin(3, -1, 1, 0)
+	var chapter_minutes := float(LevelState.roll["start_minutes"])
+	if clock_minutes >= 0:
+		# Restore before scene creation so sunlight, weather and the director's initial
+		# clock all take the same path as a normal chapter start.
+		LevelState.roll["start_minutes"] = clock_minutes
 	main_n = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main_n)
 	current_scene = main_n
@@ -30,6 +59,12 @@ func _run() -> void:
 	await _frames(42)
 	d.start_game()
 	d.weather.time_scale = 0
+	var expected_minutes := chapter_minutes if clock_minutes < 0 else clock_minutes
+	if not is_equal_approx(float(d.weather.current_time_minutes), expected_minutes):
+		_fail("Live weather clock disagrees with the selected capture time")
+		return
+	print("C3_CLOCK source=", clock_source, " chapter_start_minutes=", chapter_minutes,
+		" clock_minutes=", d.weather.current_time_minutes)
 	d.player.set_physics_process(false)
 	d.player.controls_enabled = false
 	var roofs := get_nodes_in_group("windthrow_roofs")
@@ -125,6 +160,9 @@ func _run() -> void:
 
 func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, SnowField.height_at(p.x, p.z), p.z)
+
+func _is_day_minute(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value)) and float(value) >= 0 and float(value) < 1440
 
 func _uv(p: Vector3) -> Array:
 	var uv := cam.unproject_position(p) / root.get_visible_rect().size

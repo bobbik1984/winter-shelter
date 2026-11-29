@@ -23,8 +23,34 @@ func run() -> Dictionary:
 	_test_shallow_trench(builder)
 	_test_lean_to(builder, tuning)
 	_test_stage_titles(builder)
+	_test_time_budget(builder, tuning)
 	builder.free()
 	return {"passed": _passed, "failures": _failures}
+
+func _test_time_budget(builder: ShelterBuilder, tuning: Tuning) -> void:
+	var p: ShelterPreset = builder.presets["RaisedCave"]
+	var roof := tuning.quick_roof_time_factor
+	var warmth_eff := 0.8
+	var site := ShelterSite.new()
+	site.builder = builder
+	site.time_factor = roof
+	builder.select_preset(p.preset_id)
+	var expected := 0.0
+	for s in range(ShelterBuilder.STAGES_MAX):
+		builder.current_stage = s
+		var efficiency := GameRules.work_efficiency(warmth_eff, 5.0 - expected, tuning)
+		expected += site.stage_minutes("pot", tuning) / efficiency
+	var plan := ShelterSite.remaining_minutes(p, 0, roof, "pot", warmth_eff, 5.0, 0.0, tuning)
+	_check(is_equal_approx(plan.total, expected), "薄顶、锅铲、体温与跨过日落的完工估时逐步匹配施工")
+	p = builder.presets["Quinzhee"]
+	var start := ShelterSite.remaining_minutes(p, 0, 1.0, "shovel", 1.0, 1440.0, 0.0, tuning)
+	_check(is_equal_approx(start.total, p.build_minutes_total + tuning.quinzhee_set_minutes), "雪堆屋预估包含一次完整凝结")
+	var left := ShelterSite.remaining_minutes(p, 2, 1.0, "shovel", 1.0, 1440.0, 7.0, tuning)
+	var ready := ShelterSite.remaining_minutes(p, 2, 1.0, "shovel", 1.0, 1440.0, 0.0, tuning)
+	_check(is_equal_approx(left.total - ready.total, 7.0) and left.wait == 7.0 and ready.wait == 0.0, "等待中过去的分钟不再计入完工预估")
+	var done := ShelterSite.remaining_minutes(p, ShelterBuilder.STAGES_MAX, 1.0, "shovel", 1.0, 0.0, 0.0, tuning)
+	_check(done.total == 0.0 and done.wait == 0.0, "完工处预算为零")
+	site.free()
 
 
 func _test_raised_cave(builder, tuning: Tuning) -> void:

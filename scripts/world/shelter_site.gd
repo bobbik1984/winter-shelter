@@ -171,19 +171,37 @@ func next_stage_title() -> String:
 	var s := builder.current_stage
 	return Loc.t(p.stage_titles[s]) if s < p.stage_titles.size() else ""
 
-func stage_minutes() -> float:
-	var p := builder.active_preset()
-	var s := mini(builder.current_stage, ShelterBuilder.STAGES_MAX - 1)
+func stage_minutes(tool: String = "shovel", settings: Tuning = null) -> float:
+	return _stage_work(builder.active_preset(), mini(stage(), ShelterBuilder.STAGES_MAX - 1), time_factor,
+		tool, settings if settings != null else OldSpruces.tuning())
+
+static func _stage_work(p: ShelterPreset, s: int, roof_factor: float, tool: String, t: Tuning) -> float:
 	var share := float(p.stage_weights[s]) if s < p.stage_weights.size() else 1.0 / float(ShelterBuilder.STAGES_MAX)
-	return p.build_minutes_total * share * time_factor
+	var digs := p.preset_id in NightSimulator.SNOW_TYPES and p.preset_id != "TreeWell"
+	return GameRules.dig_minutes(p.build_minutes_total * share * roof_factor, digs, tool, t)
 
 ## 下一阶开工前要等多久（游戏分钟）。
 func wait_before_next_stage() -> float:
-	var p := builder.active_preset()
-	var s := builder.current_stage
+	return _wait_before(builder.active_preset(), stage(), OldSpruces.tuning())
+
+static func _wait_before(p: ShelterPreset, s: int, t: Tuning) -> float:
 	if s >= p.stage_wait_minutes.size() or float(p.stage_wait_minutes[s]) <= 0.0:
 		return 0.0
-	return OldSpruces.tuning().quinzhee_set_minutes if p.preset_id == "Quinzhee" else float(p.stage_wait_minutes[s])
+	return t.quinzhee_set_minutes if p.preset_id == "Quinzhee" else float(p.stage_wait_minutes[s])
+
+## Game minutes from now to completion if materials are on site. Hold the current
+## body's efficiency constant; each stage starts at its forecast time of day.
+static func remaining_minutes(p: ShelterPreset, first: int, roof_factor: float, tool: String,
+		warmth_eff: float, daylight: float, current_wait: float, t: Tuning) -> Dictionary:
+	var total := 0.0
+	var waiting := 0.0
+	for s in range(first, ShelterBuilder.STAGES_MAX):
+		var delay := maxf(current_wait, 0.0) if s == first else _wait_before(p, s, t)
+		total += delay
+		waiting += delay
+		var efficiency := GameRules.work_efficiency(warmth_eff, daylight - total, t)
+		total += _stage_work(p, s, roof_factor, tool, t) / efficiency
+	return {"total": total, "wait": waiting}
 
 ## 0 露天 / 1 锁温 / 2 回温（来自预设的各阶段保温等级）。
 func shelter_level() -> int:

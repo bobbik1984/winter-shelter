@@ -1,4 +1,8 @@
 "keys","en","zh"
+"Assumes steady warmth and materials on site.","Assumes steady warmth and materials on site.","假定体温维持现状、材料已备齐。"
+"To finish ~%d min","To finish ~%d min","距完工约 %d 分钟"
+" (incl. %d min settling)"," (incl. %d min settling)","（含凝结 %d 分钟）"
+"Next step ~%d min","Next step ~%d min","本步约 %d 分钟"
 "Loading the selected map…","Loading the selected map…","正在生成所选地图……"
 "Map loads when you press Start.","Map loads when you press Start.","按开始后才生成地图。"
 "You are out of bed. Move, gather wood or tend a fire; outside exposure continues. Return to your bed and press [N] to sleep.","You are out of bed. Move, gather wood or tend a fire; outside exposure continues. Return to your bed and press [N] to sleep.","已起床。现在可以移动、采柴或照料火堆；暴露在外仍会失温。回到铺位后按 [N] 再睡。"

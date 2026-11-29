@@ -62,7 +62,9 @@ func run() -> Dictionary:
 	_check(LevelState.start_minutes_for(defs[2], 0.5) == int(round(lerpf(float(defs[2].start_minutes), float(defs[2].start_minutes_hard), 0.5))), "没设第 2 阶开局的章节仍线性")
 	_check(not defs[2].has_shovel and defs[2].target_presets == PackedStringArray(["TreeWell"]) and "TreeWell" in defs[2].introduced_presets
 		and defs[2].tree_density > 1.0, "第 2 章：没有雪铲、更密的老林、引入并以树井为目标")
-	_check(defs[3].start_minutes > tuning.start_minutes and defs[3].rootball_bonus > 0 and defs[3].target_presets == PackedStringArray(["LeanTo"]), "第 3 章：开工晚、树根盘多、目标倒棚")
+	_check(defs[3].start_minutes == 14 * 60 + 20 and defs[3].start_minutes_hard == 15 * 60 + 30,
+		"第三章初阶 14:20 开工，末阶 15:30 开工")
+	_check(defs[3].rootball_bonus > 0 and defs[3].target_presets == PackedStringArray(["LeanTo"]), "第三章风倒区增加根盘，目标为倒棚")
 	_check(not ("ridge_valley" in defs[4].shape_choices) and defs[4].target_presets == PackedStringArray(["SnowTrench"]), "第 4 章：盆地 / 湖岸，目标雪沟")
 	_check(defs[5].weather_weight_storm > 0.0 and defs[5].weather_weight_clear == 0.0 and not defs[5].has_extra_layer and "cliff_band" in defs[5].shape_choices, "第 5 章：暴风雪、无保暖层、可能有悬崖")
 	for i in range(1, 6):

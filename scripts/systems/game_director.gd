@@ -1186,7 +1186,9 @@ func _tick_playing(delta: float) -> void:
 		var info := Loc.t("Snow %.1f m · slope %d° · %s\n%s") % [build.depth, int(build.slope), build.wind_text(), build.interior_text()]
 		if build.near_windbreak:
 			info += Loc.t(" · rootball windbreak nearby")
-		ui.show_build(true, Loc.t("BUILD — ") + build.display_name(), build.reason, build.valid, info)
+		info += "\n" + Loc.t("Assumes steady warmth and materials on site.")
+		ui.show_build(true, Loc.t("BUILD — ") + build.display_name(), build.reason, build.valid, info,
+			_build_budget_line(build.selected_preset(), 0, build.roof_time_factor(), 0.0))
 		if Input.is_action_just_pressed("interact"):
 			_place_site()
 	elif not session.focused():
@@ -1622,7 +1624,7 @@ func _place_site() -> void:
 	if build.is_snow_preset():
 		site.quick_roof = build.quick_roof
 		site.vent_count = build.vent_count
-		site.time_factor = tuning.quick_roof_time_factor if build.quick_roof else 1.0
+		site.time_factor = build.roof_time_factor()
 	site.position = build.site_pos
 	main.add_child(site)
 	# R2 / 第二次评审：必须在工地就位之后再判断"附近探过没有"（之前在就位前判断，量的是原点 → 几乎总说没探过）
@@ -1932,10 +1934,11 @@ func _update_focus_panel() -> void:
 		ui.show_build_focus("%s  ·  %d/%d  ✓" % [Loc.t(p.display_name).to_upper(), site.stage(), ShelterBuilder.STAGES_MAX], Loc.t("Shelter complete."), "", "", false, 1.0)
 		return
 	var wait_left := site.ready_at - weather.current_time_minutes
+	var time_line := _build_budget_line(p, site.stage(), site.time_factor, wait_left)
 	if wait_left > 0.0:
 		interaction.enabled = true
 		ui.show_build_focus("%s  ·  %d/%d  ·  %s" % [Loc.t(p.display_name).to_upper(), site.stage(), ShelterBuilder.STAGES_MAX, site.next_stage_title()],
-			Loc.t("The snow is setting: %d min left.") % int(ceil(wait_left)), Loc.t("Hollow it too soon and it collapses."),
+			Loc.t("The snow is setting: %d min left.") % int(ceil(wait_left)) + " " + Loc.t("Hollow it too soon and it collapses."), time_line,
 			Loc.t("[B] Step back & gather meanwhile   ·   Hold [E] to wait it out"), false, interaction.progress)
 		return
 	var cost := site.next_stage_cost()
@@ -1948,11 +1951,9 @@ func _update_focus_panel() -> void:
 	for k in cost:
 		parts.append(Loc.t("%d %s (you have %d)") % [int(cost[k]), names.get(k, k), site.pile.total(k, inventory)])
 	var needs := Loc.t("Needs: %s") % ", ".join(parts) if not parts.is_empty() else Loc.t("No materials needed for this stage.")
-	var left := weather.minutes_to_sunset()
-	var light := Loc.t("after sunset") if left <= 0.0 else Loc.t("%d min of daylight left") % int(left)
-	var time_line := Loc.t("~%d min of work  ·  %s") % [int(_stage_minutes() / _efficiency()), light]
+	needs += "  ·  " + Loc.t("Next step ~%d min") % ceili(_stage_minutes() / _efficiency())
 	if short and site.pile.total("bedding", inventory) < int(cost.get("bedding", 0)):
-		time_line = _bedding_hint()
+		needs += "\n" + _bedding_hint()
 	var keys := Loc.t("[B] Step back & gather — your site stays here") if short else Loc.t("Hold [E] to build   ·   [B] Step back")
 	if site.stage() == 0:
 		keys += "   ·   " + Loc.t("[R] Pick another spot")
@@ -2116,8 +2117,17 @@ func _site_prompt() -> String:
 
 ## 本阶段工时（含装备：没有雪铲挖雪庇护所更慢，S6）。
 func _stage_minutes() -> float:
-	# 树井的坑大多是现成的、浮雪用手就能掏：不靠雪铲（S5）
-	return GameRules.dig_minutes(site.stage_minutes(), site.is_snow_shelter() and site.preset_id != "TreeWell", GameRules.dig_tool(gear), tuning)
+	return site.stage_minutes(GameRules.dig_tool(gear), tuning)
+
+func _build_budget_line(p: ShelterPreset, first: int, roof_factor: float, wait_left: float) -> String:
+	var daylight := weather.minutes_to_sunset()
+	var forecast := ShelterSite.remaining_minutes(p, first, roof_factor, GameRules.dig_tool(gear),
+		warmth.get_action_efficiency(), daylight, wait_left, tuning)
+	var budget := Loc.t("To finish ~%d min") % ceili(forecast.total)
+	if forecast.wait > 0.0:
+		budget += Loc.t(" (incl. %d min settling)") % ceili(forecast.wait)
+	var light := Loc.t("after sunset") if daylight <= 0.0 else Loc.t("%d min of daylight left") % floori(daylight)
+	return budget + "  ·  " + light
 
 func _efficiency() -> float:
 	return GameRules.work_efficiency(warmth.get_action_efficiency(), weather.minutes_to_sunset(), tuning)

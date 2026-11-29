@@ -115,6 +115,9 @@ func toggle_vents() -> void:
 func is_snow_preset() -> bool:
 	return preset_id in NightSimulator.SNOW_TYPES
 
+func roof_time_factor() -> float:
+	return tuning.quick_roof_time_factor if quick_roof and is_snow_preset() else 1.0
+
 func interior_text() -> String:
 	if preset_id == "RockOverhang":
 		return Loc.t("The rock is your wall and reflects a fire's heat, but cold stone drinks warmth: pile the bed thick.")
@@ -129,8 +132,11 @@ func interior_text() -> String:
 func rotate_entrance() -> void:
 	entrance_dir = entrance_dir.rotated(Vector3.UP, deg_to_rad(-45.0)).normalized()
 
+func selected_preset() -> ShelterPreset:
+	return _builder.presets[preset_id] as ShelterPreset
+
 func display_name() -> String:
-	return Loc.t((_builder.presets[preset_id] as ShelterPreset).display_name)
+	return Loc.t(selected_preset().display_name)
 
 func _process(_delta: float) -> void:
 	if not active or player == null:

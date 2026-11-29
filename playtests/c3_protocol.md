@@ -7,10 +7,12 @@
 在项目根目录用 Godot 4.3 的可渲染窗口执行以下命令。首次打开工程需先完成正常导入。无桌面时使用有图形渲染能力的 Xvfb。固定步长用于复拍动作，日志里的 FPS 不作为设备性能成绩。
 
 ```sh
-godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=res://playtests/c3_review
+godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=user://c3_current/c3_review
 ```
 
 工具选择第三章第一阶、首张地图的真实根盘。从同一台游戏镜头记录天然状态的八帧吹雪，以及第五阶段的枝床、后挡枝屏和雪挡。保持时钟、相机投影与玩家位置，采样营址周边真实地面。选址通过生产版 FallenLog 建造校验，火位按材料充足时的生产版点火条件、与床的过夜距离判定。试题明确要求室外火，所以判分另排除根窝天然遮挡的地面范围。
+
+默认在当前关卡真实开场时刻采集。要重拍原 15:00 场次，在采集命令末尾添加 `--clock-minutes=900`，为该次拍摄指定独立输出目录。工具将实际采集时刻写入该次的 `key.json`。复点时用 `--key` 选择原答案文件，工具自动恢复其中的 `clock_minutes`。在日志 `C3_CLOCK` 行可核对当前关卡开场时间、采用的来源和实际时刻。
 
 主持人先查看原始画面，确认能看到根盘、床周边雪地及移动的吹雪。若树冠遮住主体或风雪运动无法辨认，整套作废，选用 `--roof=1` 或调整 `--angle=30` 重拍；天然与完工图必须来自同一次成功执行。只使用显示 `C3_CAPTURE_PASS` 的整套文件。若风向视觉仍模糊，应记录这个发现。
 
@@ -34,7 +36,7 @@ python3 tools/c3_score.py playtests/c3_review/key.json /path/to/c3-response-*.js
 临界火位可从原场次重放。用答卷中的归一化坐标替换 `0.42,0.71`，每次启动只测一个位置和一种状态。天然用 `natural`，完工用 `furnished`。工具将整张地面网格投回原镜头校准，再反算指点的地面位置，给角色标准材料并通过键盘 F 长按走完动作。回执 `C3_REPLAY_RESULT` 记录落点误差、实际长按时显示的中文提示、最终提示、材料和时间消耗、点火结果，以及躺回卧位时游戏读取到的火堆。校准或实际尝试位置偏差超过 1 个逻辑像素时，该次重放无效。
 
 ```sh
-godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=user://c3_replay --replay-uv=0.42,0.71 --state=natural
+godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=user://c3_replay --replay-uv=0.42,0.71 --state=natural --key=res://playtests/c3_review/key.json
 ```
 
 拟用观察门槛 [TUNE]：首轮 5 人中至少 4 人能独立解释来风且指中卧位，至少 3 人首选合格火位。注明分母和设备，分别列出天然、完工两轮与真人操作结果。缺理由的正确选择、背风原理误判、手指点偏分别记录。填写实际参与者数据后才能判断通过情况。

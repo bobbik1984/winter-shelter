@@ -19,7 +19,7 @@ extends Resource
 @export var max_snow_depth: float = 10.0      ## 适用雪深上限 (m)
 @export var requires_natural_windbreak: bool = false ## 是否可吸附于倒木树根 (Rootball) 旁
 @export var allows_open_fire: bool = false    ## [REAL] 雪洞内严禁明火，仅 LeanTo 允许开口反射火
-@export var build_minutes_total: float = 135.0 ## [TUNE] 完整 5 阶总工时 (游戏分钟)
+@export var build_minutes_total: float = 105.0 ## [TUNE] 完整 5 阶总工时 (游戏分钟)
 @export var wood_cost: int = 1                ## 消耗木材数
 @export var bedding_cost: int = 2             ## 消耗松针/干草垫层数
 
@@ -44,7 +44,7 @@ static func create_all_presets() -> Dictionary:
 	raised.display_name = "Snow Cave (Raised Platform)"
 	raised.min_snow_depth = 2.0
 	raised.allows_open_fire = false
-	raised.build_minutes_total = 135.0
+	raised.build_minutes_total = 105.0
 	raised.wood_cost = 1
 	raised.bedding_cost = 2
 	raised.stage_costs = [{}, {}, {"bedding": 3, "wood": 2}, {"wood": 1}, {"bedding": 1}]
@@ -61,7 +61,7 @@ static func create_all_presets() -> Dictionary:
 	basic.display_name = "Basic Snow Cave"
 	basic.min_snow_depth = 1.5
 	basic.allows_open_fire = false
-	basic.build_minutes_total = 95.0
+	basic.build_minutes_total = 80.0
 	basic.wood_cost = 0
 	basic.bedding_cost = 2
 	basic.stage_costs = [{}, {}, {"bedding": 3}, {"wood": 1}, {"bedding": 1}]
@@ -96,7 +96,7 @@ static func create_all_presets() -> Dictionary:
 	leanto.min_snow_depth = 0.0
 	leanto.requires_natural_windbreak = true
 	leanto.allows_open_fire = true
-	leanto.build_minutes_total = 50.0
+	leanto.build_minutes_total = 40.0
 	leanto.wood_cost = 4
 	leanto.bedding_cost = 2
 	leanto.stage_costs = [{"wood": 2}, {"bedding": 2}, {"bedding": 2}, {"wood": 3}, {"wood": 2, "bark": 1}]
@@ -198,7 +198,7 @@ static func create_all_presets() -> Dictionary:
 	fallen.display_name = "Fallen-Log Lean-To"
 	fallen.min_snow_depth = 0.0
 	fallen.allows_open_fire = true
-	fallen.build_minutes_total = 40.0   ## [TUNE] 现成脊梁，比树根倒棚（55 min）快
+	fallen.build_minutes_total = 30.0   ## [TUNE] 现成横干省下搭屋脊的工时
 	fallen.wood_cost = 3
 	fallen.bedding_cost = 5
 	fallen.stage_costs = [{"wood": 1}, {"wood": 2}, {"bedding": 3}, {"bedding": 2}, {}]
