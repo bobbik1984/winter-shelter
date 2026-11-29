@@ -38,24 +38,28 @@ border:2px solid white;border-radius:50%;background:#264a86;color:white;font:bol
 <button id="download" type="button">保存回答</button></section>
 <p id="msg" role="status">正在读取画面…</p>
 </main>
-<script src="c3_review/session.js"></script>
+<script src="c3_review/1420/session.js"></script>
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
 const pictures=['natural.png',...Array.from({length:7},(_,i)=>'motion_'+(i+1)+'.jpg'),'furnished.png'];
-const images=pictures.map(name=>{const img=new Image();img.src='c3_review/'+name;return img});
+const images=pictures.map(name=>{const img=new Image();img.src='c3_review/1420/'+name;return img});
 const answers={version:1,fixture:window.C3_FIXTURE,rounds:[]};
 let phase=0, markerHistory=[],events=[],started=0,frame=0,timer=null;
 const message=text=>el('msg').textContent=text;
 Promise.all(images.map(i=>i.decode())).then(()=>{
  if(!answers.fixture)throw new Error();
  el('begin').disabled=false;message('');
-}).catch(()=>message('实景未加载完整。请主持人检查同目录的 c3_review 文件夹与 session.js。'));
+}).catch(()=>message('实景未加载完整。请主持人检查 c3_review/1420 目录中的图片和 session.js。'));
 function play(){
- timer=setInterval(()=>{frame=(frame+1)%8;el('photo').src=images[frame].src},100);
+ if(frame===7){frame=0;el('photo').src=images[0].src}
+ timer=setInterval(()=>{
+  frame++;el('photo').src=images[frame].src;
+  if(frame===7)stop();
+ },100);
  el('pause').textContent='暂停画面';
 }
-function stop(){clearInterval(timer);timer=null;el('pause').textContent='播放画面'}
+function stop(){clearInterval(timer);timer=null;el('pause').textContent=frame===7?'重播吹雪':'继续播放'}
 function marks(){
  const beds=markerHistory.filter(m=>m.kind==='bed'),fires=markerHistory.filter(m=>m.kind==='fire');
  return {bed:beds.length?beds[beds.length-1].uv:null,fire:fires.map(m=>m.uv)};

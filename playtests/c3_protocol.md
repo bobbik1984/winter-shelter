@@ -16,7 +16,7 @@ godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_r
 
 主持人先查看原始画面，确认能看到根盘、床周边雪地及移动的吹雪。若树冠遮住主体或风雪运动无法辨认，整套作废，选用 `--roof=1` 或调整 `--angle=30` 重拍；天然与完工图必须来自同一次成功执行。只使用显示 `C3_CAPTURE_PASS` 的整套文件。若风向视觉仍模糊，应记录这个发现。
 
-将 `c3_blind.html` 和同级 `c3_review/` 发给参与者。后者只放 `natural.png`、`motion_1.jpg` 至 `motion_7.jpg`、`furnished.png` 和 `session.js`。主持人单独保留 `key.json`。参与者在设备上用普通浏览器打开 HTML 即可；也可从同源静态服务器加载。表单不向服务器发送回答。
+当前玩家页使用 14:20 场次。分发 `c3_blind.html` 时，在其同级的 `c3_review/1420/` 中只放 `natural.png`、`motion_1.jpg` 至 `motion_7.jpg`、`furnished.png` 和 `session.js`。主持人单独保留 `key.json`。参与者在设备上用普通浏览器打开 HTML 即可；也可从同源静态服务器加载。表单不向服务器发送回答。天然吹雪按采集顺序播放，到最后一帧停下；玩家可以暂停、继续或重播。
 
 ## 现场流程
 
@@ -28,7 +28,7 @@ godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_r
 ## 读回答
 
 ```sh
-python3 tools/c3_score.py playtests/c3_review/key.json /path/to/c3-response-*.json
+python3 tools/c3_score.py playtests/c3_review/1420/key.json /path/to/c3-response-*.json
 ```
 
 每条输出保留用户原话、平台、两轮、按优先顺序排列的所有火位。场次编号含天然截图指纹，跨场次作答拒绝判分。床位以贴地枝床的投影区域作指点容差。风向以游戏实际来向投影到该镜头的八方位判定。火位有多种可行解，逐点核查点火反馈和到床距离。程序返回 `review` 时，主持人结合原图复核被遮挡的地面、区域边缘及指向依据，并保留人工判定原因。统计玩家独立首选时只计第一火位，另记其余有效备选。
@@ -36,12 +36,22 @@ python3 tools/c3_score.py playtests/c3_review/key.json /path/to/c3-response-*.js
 临界火位可从原场次重放。用答卷中的归一化坐标替换 `0.42,0.71`，每次启动只测一个位置和一种状态。天然用 `natural`，完工用 `furnished`。工具将整张地面网格投回原镜头校准，再反算指点的地面位置，给角色标准材料并通过键盘 F 长按走完动作。回执 `C3_REPLAY_RESULT` 记录落点误差、实际长按时显示的中文提示、最终提示、材料和时间消耗、点火结果，以及躺回卧位时游戏读取到的火堆。校准或实际尝试位置偏差超过 1 个逻辑像素时，该次重放无效。
 
 ```sh
-godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=user://c3_replay --replay-uv=0.42,0.71 --state=natural --key=res://playtests/c3_review/key.json
+godot --path . --resolution 1280x720 --fixed-fps 30 -s res://tools/c3_rootwell_review.gd -- --out=user://c3_replay --replay-uv=0.42,0.71 --state=natural --key=res://playtests/c3_review/1420/key.json
 ```
 
 拟用观察门槛 [TUNE]：首轮 5 人中至少 4 人能独立解释来风且指中卧位，至少 3 人首选合格火位。注明分母和设备，分别列出天然、完工两轮与真人操作结果。缺理由的正确选择、背风原理误判、手指点偏分别记录。填写实际参与者数据后才能判断通过情况。
 
-## 正式素材的团队核验
+## 当前 14:20 场次
+
+本地开发版 `d74529c` 的场次为 `c3-980999-0-16-7f254659e099`。游戏按关卡开场初始化到 14:20，复拍时人物、机位与地形固定。与下文旧场次逐项核对，风向投影、卧位轮廓及两轮火位网格均一致；日照与画面指纹已变。X1T 的 Intel UHD 620 采集日志为 44 FPS、GPU 5.52 ms。
+
+把七张连续 JPG 缩到 390 像素宽，减去逐像素时间中值，取超过 8/255 的亮纹，在两个方向均可移动的范围内匹配相邻帧。在六次匹配中，四次给出了与游戏风去向一致的位移，偏差 0.96°–4.85°；另两次匹配在其他方向。此结果说明短动画里确有可读线索，单对画面可能有歧义。
+
+在新时刻分别对旧审图中较难的首选火位 (0.42, 0.71) 重新执行长按点火，实际落点误差 0.024 逻辑像素以内。两次落点离床都约 1.68 米。天然状态下风暴露 0.403，火苗熄灭；完工后风暴露 0.10，火成功点燃，回到卧位后夜间系统能读到它。正式玩家答卷数为 0。
+
+## 旧版 15:00 场次的团队核验
+
+旧场次的判分与复点均指定 `playtests/c3_review/key.json`，该目录下的旧截图仍与原答卷编号匹配。以下审图判断和运动测量均来自 15:00 场次。
 
 场次 `c3-980999-0-16-b5ca3cb59dac` 使用第三章第一阶、种子 980999、游戏内 15:00 的营址。天然与完工图保留同一个人物位置和机位。天然图中可以看到敞开的根窝，完工图里可以看到枝叶铺层。到床距离与点火条件均合格的室外采样点分别为 108 和 146 个，间距 0.35 米。
 
