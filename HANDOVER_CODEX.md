@@ -299,7 +299,7 @@ signing: release key
 
 Codex 接手后：
 
-1. `git pull origin master`，确认 `HEAD == origin/master`；
+1. `git pull origin master`，确认 `HEAD == origin/master`（当前 0.8）；
 2. 先跑 `tests/run_all.gd`、touch、input，先建立基线；
 3. 改规则前读 `CORE_GAMEPLAY.md` 对应章节；参数进 `Tuning` / `ShelterPreset` / `LevelDef`，不要硬编码；
 4. 新功能先写逻辑测试；UI / 构建改动附真实窗口截图；
