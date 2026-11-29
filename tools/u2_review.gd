@@ -206,19 +206,140 @@ func _overnight() -> void:
 	_back_to_site()
 	_walk(d.site.global_position)
 	_check(not _late(), "route must have time left after preparation")
-	var input: Dictionary = d.night_input()
-	input["night_snowfall"] = d.weather.atmosphere.snowfall
-	var night := NightCurve.run(input, d.tuning, "smart")
+	var bedtime: String = d.weather.clock_string()
+	var wood := _have("wood")
+	var bedding := _have("bedding")
+	d._sleep(false)
+	if not _check(d.state == GameDirector.State.NIGHT_FADE, "go to bed through the director"):
+		return
+	d._begin_night()
+	# Advance the same clock and take the same event actions as a live game.
+	# Each tick may stop at a wake; the director itself must enter the report.
+	for i in range(100):
+		d._tick_night(d.tuning.night_real_seconds + 1.0)
+		if d.state == GameDirector.State.REPORT:
+			break
+		if d.night.waiting():
+			for action in [NightCurve.ACT_CLEAR_VENT, NightCurve.ACT_KNOCK_SNOW, NightCurve.ACT_ADD_WOOD, NightCurve.ACT_DRY_SOCKS]:
+				if action in d.night.available_actions():
+					d._night_act(action)
+			while d.night.warmth <= d.tuning.night_wake_cold_w and d.night.exercise_gain() >= 3.0:
+				d._night_act(NightCurve.ACT_EXERCISE)
+			d._night_act(NightCurve.ACT_SLEEP)
+	if not _check(d.state == GameDirector.State.REPORT, "reach morning through the night clock"):
+		return
+	var night: Dictionary = d.night.result()
 	var events: Array = []
 	for entry in night.timeline:
 		if entry.kind == "event":
 			events.append([entry.minute, entry.id])
 	print("U2 NIGHT ", JSON.stringify({"route":review_case, "preset":preset, "trial_seed":LevelState.game_seed,
-		"done":done, "bedtime":d.weather.clock_string(), "budget_walk_m":walked,
-		"budget_walk_game_min":budget_walk_minutes, "site_returns":trips, "spare_wood":_have("wood"),
-		"spare_bedding":_have("bedding"), "bedding_quality":input.get("bedding_quality"),
+		"done":done, "bedtime":bedtime, "budget_walk_m":walked,
+		"budget_walk_game_min":budget_walk_minutes, "site_returns":trips, "spare_wood":wood,
+		"spare_bedding":bedding, "bedding_quality":d._night_input.get("bedding_quality"),
 		"min_warmth":night.min_warmth, "wakes":night.wakes, "events":events, "outcome":night.outcome}))
 	_check(LevelState.unlocks_next(night.outcome), "prepared " + review_case + " route must survive the night")
+	await _review_morning(night, preset, bedtime)
+
+func _click(button: Button) -> void:
+	var point := button.get_global_rect().get_center()
+	for pressed in [true, false]:
+		if TouchMode.enabled:
+			var tap := InputEventScreenTouch.new()
+			tap.index = 0
+			tap.pressed = pressed
+			tap.position = point
+			root.push_input(tap, true)
+		else:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			click.position = point
+			root.push_input(click, true)
+		await process_frame
+
+func _review_morning(night: Dictionary, preset: String, bedtime: String) -> void:
+	for i in range(3):
+		await process_frame
+	var moments := d.ui.find_child("CampMoments", true, false) as VBoxContainer
+	var reason := d.ui.find_child("CampReason", true, false) as Label
+	var advice := d.ui.find_child("CampNextTry", true, false) as Label
+	var retry := d.ui.find_child("CampRetry", true, false) as Button
+	var toggle := d.ui.find_child("CampDetailsToggle", true, false) as Button
+	var details := d.ui.find_child("CampDetails", true, false) as Control
+	if not _check(moments != null and reason != null and advice != null and retry != null and toggle != null and details != null, "morning report controls exist"):
+		return
+	var lines: Array[String] = []
+	for label in moments.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree():
+			lines.append(label.text)
+	_check(lines.size() == 3, "three visible moments")
+	_check(not reason.text.is_empty() and reason.is_visible_in_tree(), "visible cause")
+	_check(not advice.text.is_empty() and advice.is_visible_in_tree(), "visible next change")
+	_check(retry.is_visible_in_tree() and not retry.disabled, "same map button available")
+	_check(not details.is_visible_in_tree(), "six scores start folded")
+	_check(bedtime in "\n".join(lines), "actual bedtime appears in the morning")
+	var wake_clock := ""
+	var cold_wake: Dictionary = {}
+	for event in night.timeline:
+		if event.kind == "event" and event.id in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL]:
+			cold_wake = event
+			wake_clock = NightText.clock(d._bed_minutes, float(event.minute))
+			break
+	if not wake_clock.is_empty():
+		_check(wake_clock in "\n".join(lines), "show the actual time of the cold wake")
+	else:
+		_check(Loc.t("No cold wake · lowest warmth %d") % int(night.min_warmth) in lines, "quiet night shows the actual low without inventing a cold wake")
+	if lines.size() == 3:
+		_check(d.weather.clock_string() in lines[2], "show the ending time on the game clock")
+	if preset == "RaisedCave" and wake_clock.is_empty():
+		_check(reason.text == Loc.t("The raised bed kept you above the cold air collecting in the lower passage."), "completed raised cave explains its warm bed")
+	if preset == "SnowTrench" and not cold_wake.is_empty():
+		if cold_wake.get("wet", false):
+			_check(advice.text == Loc.t("Dry your layers by the fire before getting into bed."), "wet trench sleeper is advised to dry off")
+		elif cold_wake.has("fire_out_at"):
+			var fire_out := NightText.clock(d._bed_minutes, cold_wake.fire_out_at)
+			_check(fire_out in reason.text, "reason identifies when the heating fire went out")
+			var fuel_advice := Loc.t("When the fire burns low, use the wood already at your shelter to feed it.") if int(cold_wake.wood_left) > 0 else Loc.t("Stock more dry wood beside the shelter before bed, ready to add at the next fire watch.")
+			_check(advice.text == fuel_advice, "trench advice reflects fuel on hand at the wake")
+		else:
+			_check(advice.text == Loc.t("Try the deep drift beyond the ridge. Dig a raised cave and compare the lowest warmth."), "cold trench recommends trying the raised cave")
+	print("U2 MORNING ", JSON.stringify({"route":review_case, "moments":lines, "reason":reason.text, "next_try":advice.text}))
+	await _shot("morning_" + review_case)
+	await _click(toggle)
+	_check(details.is_visible_in_tree(), "open the six scores by clicking")
+	_check(details.find_children("*", "ProgressBar", true, false).size() == 6, "expanded report contains all six scores")
+	await _click(toggle)
+	_check(not details.is_visible_in_tree(), "fold the scores again")
+	var seed_before := LevelState.game_seed
+	var index_before := LevelState.map_index
+	var roll_before := LevelState.roll.duplicate()
+	var progress := Records.chapter_progress()
+	var earned := Records.stage_best(1, 2)
+	_check(Records.stage_unlocked(1, 3) and not earned.is_empty(), "survival recorded before retry")
+	var key := Records.key_for(preset, 1, d.full_day, 2)
+	var nights_before := int(Records._cfg().get_value(key, "nights", 0))
+	_check(nights_before >= 1, "record includes this night")
+	var old_scene := current_scene.get_instance_id()
+	await _click(retry)
+	for i in range(120):
+		await process_frame
+		if current_scene != null and current_scene.get_instance_id() != old_scene:
+			break
+	if not _check(current_scene != null and current_scene.get_instance_id() != old_scene, "retry loads a fresh world"):
+		return
+	d = current_scene.get_node("GameDirector")
+	for i in range(3):
+		await physics_frame
+	var new_pair: Dictionary = MapLayout.get_layout().get("camp_pair", {})
+	_check(LevelState.level.index == 1 and LevelState.stage == 2, "retry stays in chapter one, stage two")
+	_check(LevelState.game_seed == seed_before and LevelState.map_index == index_before, "retry keeps seed and map index")
+	_check(pair == new_pair and roll_before.valley_seed == LevelState.roll.valley_seed and roll_before.wind_rotation_deg == LevelState.roll.wind_rotation_deg, "same sites, terrain and wind")
+	_check(d.state == GameDirector.State.PLAYING and d.player.controls_enabled, "retry starts exploration")
+	_check(d.site == null and d.night == null and d._probe_count == 0, "previous camp and night cleared")
+	_check(Records.chapter_progress() == progress and Records.stage_best(1, 2) == earned, "record and unlock retained")
+	_check(int(Records._cfg().get_value(key, "nights", 0)) == nights_before, "retry records this night only once")
+	print("U2 RETRY ", JSON.stringify({"route":review_case, "seed":LevelState.game_seed, "map":LevelState.map_index, "chapter":LevelState.level.index, "stage":LevelState.stage, "camp_cleared":d.site == null, "third_stage_unlocked":Records.stage_unlocked(1, 3)}))
 
 func _list_maps() -> void:
 	var seen := {}

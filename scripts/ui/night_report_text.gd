@@ -66,6 +66,67 @@ static func build(report: Dictionary, input: Dictionary, t: Tuning) -> Dictionar
 		lesson = Loc.t("Without any shelter the wind takes your heat all night. Even a half-finished trench is better than nothing.")
 	return {"title": title, "outcome": outcome, "rows": rows, "conclusion": conclusion, "lesson": lesson}
 
+## First chapter, second stage. Rebuild text from the recorded night on every language switch.
+static func camp_story(res: Dictionary, input: Dictionary, origin: float, first_sleep: Dictionary, lesson: String) -> Dictionary:
+	var events: Array = res["timeline"]
+	var wake: Dictionary = {}
+	var response := ""
+	for i in events.size():
+		var event: Dictionary = events[i]
+		if event["kind"] != "event" or event["id"] not in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL]:
+			continue
+		wake = event
+		if i + 1 < events.size() and events[i + 1]["kind"] == "action":
+			var action := String(events[i + 1]["id"])
+			response = Loc.t("went back to sleep") if action == NightCurve.ACT_SLEEP else NightText.action_done(action)
+		break
+	var start := Loc.t("Stayed up without sleeping")
+	if not first_sleep.is_empty():
+		start = Loc.t("%s · Fell asleep at %d warmth") % [NightText.clock(first_sleep["clock"], 0), int(first_sleep["warmth"])]
+	var middle := Loc.t("No cold wake · lowest warmth %d") % int(res["min_warmth"])
+	if not wake.is_empty():
+		middle = Loc.t("%s · %s at %d warmth") % [NightText.clock(origin, wake["minute"]), NightText.event_short(wake["id"]), int(wake["warmth"])]
+		if not response.is_empty():
+			middle += " → " + response
+	var elapsed := float(res["elapsed_minutes"])
+	var dawn := elapsed >= float(res["duration_minutes"]) and not bool(res["suffocated"])
+	var end_fmt := Loc.t("%s · Dawn, warmth %d") if dawn else Loc.t("%s · Night ended, warmth %d")
+	var ending := end_fmt % [NightText.clock(origin, minf(elapsed, res["duration_minutes"])), int(res["end_warmth"])]
+	var story := _camp_advice(res, input, wake, first_sleep.is_empty(), lesson, origin)
+	story["moments"] = [start, middle, ending]
+	return story
+
+static func _camp_advice(res: Dictionary, input: Dictionary, wake: Dictionary, stayed_up: bool, lesson: String, origin: float) -> Dictionary:
+	var preset := String(wake.get("shelter", input.get("shelter_type", "None")))
+	var reason := Loc.t("No sleep was interrupted by the cold on this run.") if wake.is_empty() else Loc.t("Your warmth reached the cold-wake threshold while you slept.")
+	var next_try := lesson
+	if bool(res["suffocated"]):
+		reason = Loc.t("You woke short of air. The vent was still closed when the night ended.")
+		next_try = Loc.t("Open an air passage before you go back to sleep.")
+	elif stayed_up:
+		reason = Loc.t("You stayed awake, so there was no sleep for the cold to interrupt.")
+	elif bool(wake.get("wet", false)):
+		reason = Loc.t("Your clothes were wet when the cold woke you. They kept drawing heat from you.")
+		next_try = Loc.t("Dry your layers by the fire before getting into bed.")
+	elif preset == "None" and not wake.is_empty():
+		reason = Loc.t("You were sleeping in the open when the cold woke you.")
+		next_try = Loc.t("Probe the shallow snow at the forest edge and build a trench there.")
+	elif bool(wake.get("unfinished", false)):
+		reason = Loc.t("You went to sleep with the shelter unfinished. It offered less protection when you woke cold.")
+		next_try = Loc.t("Leave time to finish the shelter before you turn in.")
+	elif wake.has("fire_out_at"):
+		reason = Loc.t("The fire went out at %s. It was no longer warming your bed when you woke cold.") % NightText.clock(origin, wake["fire_out_at"])
+		next_try = Loc.t("Stock more dry wood beside the shelter before bed, ready to add at the next fire watch.")
+		if int(wake["wood_left"]) > 0:
+			next_try = Loc.t("When the fire burns low, use the wood already at your shelter to feed it.")
+	elif preset == "SnowTrench":
+		reason = Loc.t("One end of the trench was open, allowing heat to escape.")
+		next_try = Loc.t("Try the deep drift beyond the ridge. Dig a raised cave and compare the lowest warmth.")
+	elif preset == "RaisedCave" and wake.is_empty() and bool(input.get("has_raised_bed", false)) and bool(input.get("has_cold_pit", false)):
+		reason = Loc.t("The raised bed kept you above the cold air collecting in the lower passage.")
+		next_try = Loc.t("Try the forest-edge trench. Use the shorter build to collect bedding nearby.")
+	return {"reason": reason, "next_try": next_try}
+
 ## D12 / L5 / D13 报告"本关要点"：本章主题的固定条件（用本图实测值）+ 对玩家选择的判断。
 ## theme = LevelDef.theme；facts = SnowField.map_facts()；targets = LevelState.target_presets()；
 ## ctx = {chapter, stage, wind_kmh, night_temp_c, start_minutes, sunset_minutes}。

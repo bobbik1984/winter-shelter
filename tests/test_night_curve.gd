@@ -197,7 +197,41 @@ func run() -> Dictionary:
 	_check(tn._fire_factor() == t.tent_fire_bonus, "帐篷火炉热量不误用开放式反射火")
 	_get_up(c, t)
 	_wake_and_score(c, t)
+	_camp_morning(c, t)
 	return {"passed": _passed, "failures": _failures}
+
+func _camp_morning(c: Dictionary, t: Tuning) -> void:
+	const BED := 22.0 * 60.0
+	var first := {"clock": BED, "warmth": 90.0}
+	var stopped := NightCurve.run(c.cave_novent, t, "sleep")
+	var vent := NightReportText.camp_story(stopped, c.cave_novent, BED, first, "")
+	_check(stopped.suffocated and stopped.elapsed_minutes < stopped.duration_minutes, "unvented cave ends before dawn")
+	_check(vent.moments[2] == Loc.t("%s · Night ended, warmth %d") % [NightText.clock(BED, stopped.elapsed_minutes), int(stopped.end_warmth)], "report timestamps the early ending")
+	_check(vent.next_try == Loc.t("Open an air passage before you go back to sleep."), "vent failure gives a vent action")
+
+	var watch_input: Dictionary = c.leanto_fire.duplicate()
+	watch_input.merge({"night_hours": 1.0, "fire_minutes_left": 35.0, "auto_feed_initial": false}, true)
+	var watched := NightCurve.run(watch_input, t, "smart")
+	var watch := NightReportText.camp_story(watched, watch_input, BED, first, "")
+	_check(watched.planned_wakes > 0 and watched.wakes == 0, "test night includes a planned fire watch only")
+	_check(watch.moments[1] == Loc.t("No cold wake · lowest warmth %d") % int(watched.min_warmth), "a planned fire watch is not a cold wake")
+
+	var wet_input: Dictionary = c.leanto_fire.duplicate()
+	wet_input.merge({"starting_warmth": t.night_wake_cold_w - 3.0, "dampness": 1.0, "night_hours": 1.5}, true)
+	var wet := NightCurve.new(wet_input, t)
+	var first_event := wet.step()
+	_check(first_event == NightCurve.EV_COLD, "test night starts with a cold awakening in wet clothes")
+	var cold_time := wet.minute
+	while NightCurve.ACT_DRY_SOCKS in wet.available_actions():
+		wet.act(NightCurve.ACT_DRY_SOCKS)
+	wet.act(NightCurve.ACT_SLEEP)
+	while not wet.is_over() and wet.step() != "":
+		wet.act(NightCurve.ACT_SLEEP)
+	var dried := wet.result()
+	var report := NightReportText.camp_story(dried, wet_input, BED, {"clock": BED, "warmth": wet_input.starting_warmth}, "")
+	_check(NightSimulator.wet_fraction(dried.end_damp, t) <= 0.5, "clothes dry after the wake")
+	_check(report.reason == Loc.t("Your clothes were wet when the cold woke you. They kept drawing heat from you."), "morning remembers wet clothes at the wake")
+	_check(NightText.clock(BED, cold_time) in report.moments[1] and NightText.action_done(NightCurve.ACT_DRY_SOCKS) in report.moments[1], "morning links the first cold wake to the action actually taken")
 
 ## 2026-11-07：自己醒来、守火、睡眠和夜晚得分。
 func _wake_and_score(c: Dictionary, t: Tuning) -> void:

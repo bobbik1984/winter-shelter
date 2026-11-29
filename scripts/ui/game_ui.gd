@@ -9,6 +9,8 @@ const CREAM := Color(0.96, 0.91, 0.80)
 const MUTED := Color(0.75, 0.78, 0.84)
 const AMBER := Color(1.0, 0.62, 0.20)
 
+signal report_retry_requested
+
 func show_loading() -> void:
 	var shade := ColorRect.new()
 	shade.name = "MapLoading"
@@ -47,6 +49,7 @@ var _briefing_loadout: Label
 var _fade: ColorRect
 var _report: Control
 var _report_box: VBoxContainer
+var has_camp_report := false
 var _pause: Control
 ## [I] 情报面板（= [H] 野外手册）与庇护所 HUD 卡片（第三次评审）。
 var _intel: Control   # 全屏遮罩，内含情报卡片
@@ -54,9 +57,13 @@ var _intel_tabs: Array = []
 var _intel_idx := 0
 var _intel_tabs_row: HBoxContainer
 var _intel_body: Label
-## 卡片页（情报 · 庇护所）：正文下面一张张图文卡片；和正文一起在滚动区里。
+## 情报正文和庇护所图鉴共用翻页入口，图鉴单独给原图留出画面。
 var _intel_cards: VBoxContainer
 var _intel_scroll: ScrollContainer
+var _intel_pages: Control
+var _guide_panel: PanelContainer
+var _guide_cards: Array = []
+var _guide_index := 0
 var _shelter_card: PanelContainer
 var _shelter_title: Label
 var _shelter_line: Label
@@ -589,6 +596,28 @@ func _chip_row(v: VBoxContainer, head_text: String, chips: Array, prefix: String
 ## tabs：[{key, title, body}]，由 GameDirector 生成；语言切换 / 换关时重新设置。
 func set_intel(tabs: Array) -> void:
 	_intel_tabs = tabs
+	var selected := String(_guide_cards[_guide_index]["id"]) if not _guide_cards.is_empty() else ""
+	_guide_cards = []
+	var targets := LevelState.target_presets()
+	for tab in tabs:
+		if tab["key"] == "shelters":
+			var remaining: Array = tab.get("cards", []).duplicate()
+			for id in targets:
+				for cd in remaining:
+					if cd["id"] == id:
+						_guide_cards.append(cd)
+						remaining.erase(cd)
+						break
+			for state in ["known", "new", "locked"]:
+				for cd in remaining:
+					if cd["state"] == state:
+						_guide_cards.append(cd)
+			break
+	_guide_index = 0
+	for i in _guide_cards.size():
+		if _guide_cards[i]["id"] == selected:
+			_guide_index = i
+			break
 	if _intel and _intel.visible:
 		_render_intel()
 
@@ -618,6 +647,7 @@ func toggle_intel(tab_key: String = "") -> void:
 		center.set_anchors_preset(Control.PRESET_FULL_RECT)
 		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		shade.add_child(center)
+		_intel_pages = center
 		var card := _card(Color(0.62, 0.78, 0.95))
 		card.custom_minimum_size = Vector2(960, 410) if TouchMode.enabled else Vector2(1060, 620)
 		var cs := card.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
@@ -647,7 +677,7 @@ func toggle_intel(tab_key: String = "") -> void:
 		_intel_body.name = "IntelBody"
 		_intel_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_intel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		# 正文 + 卡片放在滚动区里：手机上用手指拖，桌面上用滚轮（庇护所卡片一页放不下）
+		# 情报正文支持手指拖动或滚轮；图鉴在独立面板显示。
 		var sc := ScrollContainer.new()
 		sc.name = "IntelScroll"
 		sc.custom_minimum_size = Vector2(920, 330) if TouchMode.enabled else Vector2(1010, 505)
@@ -662,16 +692,28 @@ func toggle_intel(tab_key: String = "") -> void:
 		_intel_body.mouse_filter = Control.MOUSE_FILTER_PASS
 		_intel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_child(_intel_body)
-		_intel_cards = VBoxContainer.new()
-		_intel_cards.name = "IntelCards"
-		_intel_cards.add_theme_constant_override("separation", 12)
-		_intel_cards.mouse_filter = Control.MOUSE_FILTER_PASS
-		content.add_child(_intel_cards)
 		sc.add_child(content)
 		v.add_child(sc)
 		if not TouchMode.enabled:
 			v.add_child(HSeparator.new())
 			v.add_child(_label(Loc.t("[←] [→] or [Tab]  switch page      [I] / [H]  close") + "      " + Loc.t("[Wheel] scroll"), 13, AMBER))
+		_guide_panel = _card(Color(0.62, 0.78, 0.95))
+		_guide_panel.name = "ShelterGuide"
+		_guide_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if TouchMode.enabled:
+			_guide_panel.offset_left = 10
+			_guide_panel.offset_right = -10
+			_guide_panel.offset_top = 10
+			_guide_panel.offset_bottom = -10
+		else:
+			_guide_panel.anchor_left = 0.075
+			_guide_panel.anchor_right = 0.925
+			_guide_panel.anchor_top = 0.1
+			_guide_panel.anchor_bottom = 0.9
+		_intel_cards = VBoxContainer.new()
+		_intel_cards.name = "IntelCards"
+		_guide_panel.add_child(_intel_cards)
+		shade.add_child(_guide_panel)
 		get_child(0).add_child(_intel)
 	_intel.visible = true
 	_render_intel()
@@ -683,6 +725,12 @@ func intel_step(dir: int) -> void:
 	_render_intel()
 
 func _render_intel() -> void:
+	var gallery := intel_tab_key() == "shelters" and not _guide_cards.is_empty()
+	_intel_pages.visible = not gallery
+	_guide_panel.visible = gallery
+	if gallery:
+		_render_shelter()
+		return
 	for c in _intel_tabs_row.get_children():
 		_intel_tabs_row.remove_child(c)
 		c.queue_free()
@@ -698,152 +746,127 @@ func _render_intel() -> void:
 			12, 5
 		)
 		_intel_tabs_row.add_child(tab_pill)
+		var hit := _panel_button(tab_pill, "IntelTab_" + String(_intel_tabs[i]["key"]), "", 0.0)
+		hit.custom_minimum_size = Vector2.ZERO
+		hit.flat = true
+		hit.focus_mode = Control.FOCUS_NONE
+		hit.tooltip_text = t
+		tab_pill.move_child(hit, 0)
+		hit.pressed.connect(_select_intel_tab.bind(i))
 	_intel_body.text = String(_intel_tabs[_intel_idx]["body"]) if _intel_idx < _intel_tabs.size() else ""
-	for c in _intel_cards.get_children():
-		_intel_cards.remove_child(c)
-		c.queue_free()
-	if _intel_idx < _intel_tabs.size():
-		for cd in _intel_tabs[_intel_idx].get("cards", []):
-			_intel_cards.add_child(_shelter_card_ui(cd))
 	_intel_scroll.scroll_vertical = 0
 
-## 一张庇护所卡片：左边并排展示「内部剖面」+「地图外观」高清画框（带角标），右边展示名称、状态徽章、结构说明与四项关键规格表。
-## 还没学会的整张卡略压暗。cd = GameDirector.shelter_cards() 的一项。
-func _shelter_card_ui(cd: Dictionary) -> Control:
-	var panel := PanelContainer.new()
-	panel.name = "ShelterCard_%s" % String(cd["id"])
-	var st := StyleBoxFlat.new()
-	var state := String(cd["state"])
-	var accent: Color = Color(0.52, 0.92, 0.62) if state == "known" else (AMBER if state == "new" else MUTED)
-	st.bg_color = Color(0.052, 0.075, 0.118, 0.90) if state != "locked" else Color(0.038, 0.052, 0.082, 0.72)
-	st.border_color = Color(accent.r, accent.g, accent.b, 0.75 if state != "locked" else 0.35)
-	st.border_width_left = 4
-	st.border_width_top = 1
-	st.border_width_right = 1
-	st.border_width_bottom = 1
-	st.set_corner_radius_all(7)
-	st.content_margin_left = 14
-	st.content_margin_right = 16
-	st.content_margin_top = 12
-	st.content_margin_bottom = 12
-	st.shadow_color = Color(0, 0, 0, 0.28)
-	st.shadow_size = 6
-	st.shadow_offset = Vector2(0, 2)
-	panel.add_theme_stylebox_override("panel", st)
-	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+func _select_intel_tab(index: int) -> void:
+	_intel_idx = index
+	_render_intel()
+
+## The shelter page shares the intel navigation. Keep one photograph and one set of specs in memory.
+func _render_shelter() -> void:
+	for child in _intel_cards.get_children():
+		_intel_cards.remove_child(child)
+		child.queue_free()
+	var cd: Dictionary = _guide_cards[_guide_index]
+	var id := String(cd["id"])
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel.add_child(row)
-	# 左栏：并排高清视图框（树井只画剖面图，则单张放大）
-	var pics := HBoxContainer.new()
-	pics.add_theme_constant_override("separation", 8)
-	pics.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pics.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(pics)
-	var has_out := ResourceLoader.exists("res://assets/ui/shelters/%s_out.webp" % String(cd["id"]))
-	var pic_size := Vector2(216, 122) if has_out else Vector2(440, 188)
-	if TouchMode.enabled:
-		pic_size = Vector2(188, 106) if has_out else Vector2(384, 164)
-	for pair in [["cut", Loc.t("CUTAWAY")], ["out", Loc.t("OUTSIDE")]]:
-		var key: String = pair[0]
-		var tag_txt: String = pair[1]
-		var path := "res://assets/ui/shelters/%s_%s.webp" % [String(cd["id"]), key]
-		if not ResourceLoader.exists(path):
-			continue
-		var frame := PanelContainer.new()
-		var fs := StyleBoxFlat.new()
-		fs.bg_color = Color(0.02, 0.03, 0.05, 1.0)
-		fs.border_color = Color(0.70, 0.82, 0.96, 0.28)
-		fs.set_border_width_all(1)
-		fs.set_corner_radius_all(4)
-		fs.set_content_margin_all(2)
-		frame.add_theme_stylebox_override("panel", fs)
-		frame.mouse_filter = Control.MOUSE_FILTER_PASS
-		var holder := Control.new()
-		holder.custom_minimum_size = pic_size
-		holder.mouse_filter = Control.MOUSE_FILTER_PASS
-		frame.add_child(holder)
-		var tr := TextureRect.new()
-		tr.texture = load(path)
-		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.mouse_filter = Control.MOUSE_FILTER_PASS
-		holder.add_child(tr)
-		var badge := _pill(tag_txt, 10, CREAM, Color(0.02, 0.035, 0.06, 0.82), Color(1, 1, 1, 0.18), 6, 2)
-		badge.position = Vector2(6, 6)
-		holder.add_child(badge)
-		pics.add_child(frame)
-	# 右栏：标题 + 状态徽章 + 说明 + 规格小表
-	var txt := VBoxContainer.new()
-	txt.add_theme_constant_override("separation", 6)
-	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	txt.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(txt)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	var title_lb := _label(String(cd["name"]), 19, CREAM)
-	head.add_child(title_lb)
-	var status_pill := _pill(
-		String(cd["status"]).to_upper(),
-		11,
-		accent,
-		Color(accent.r, accent.g, accent.b, 0.16),
-		Color(accent.r, accent.g, accent.b, 0.55),
-		8, 2
+	row.name = "ShelterCard_" + id
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 18)
+	_intel_cards.add_child(row)
+	var frame := ColorRect.new()
+	frame.color = Color(0.018, 0.027, 0.043)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(frame)
+	var photo := TextureRect.new()
+	photo.name = "GuideImage"
+	photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(photo)
+	var has_outside := ResourceLoader.exists("res://assets/ui/shelters/%s_out.webp" % id)
+	photo.texture = load("res://assets/ui/shelters/%s_cut.webp" % id)
+	var tag := _pill(Loc.t("CUTAWAY"), 16, CREAM, INK, Color(1, 1, 1, 0.20))
+	tag.position = Vector2(10, 10)
+	var tag_text := tag.get_child(0) as Label
+	tag_text.name = "GuideImageTag"
+	frame.add_child(tag)
+
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size.x = clampf(get_viewport().get_visible_rect().size.x * 0.25, 230, 360)
+	rail.add_theme_constant_override("separation", 8)
+	row.add_child(rail)
+	var navigation := HBoxContainer.new()
+	navigation.add_theme_constant_override("separation", 8)
+	rail.add_child(navigation)
+	var prev := _guide_button(navigation, "GuidePrev", "◀", KEY_COMMA, 52)
+	prev.tooltip_text = Loc.t("Previous shelter") + "  [,]"
+	prev.pressed.connect(_step_shelter.bind(-1))
+	var count := _label("%d / %d" % [_guide_index + 1, _guide_cards.size()], 17, MUTED)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	navigation.add_child(count)
+	var next := _guide_button(navigation, "GuideNext", "▶", KEY_PERIOD, 52)
+	next.tooltip_text = Loc.t("Next shelter") + "  [.]"
+	next.pressed.connect(_step_shelter.bind(1))
+	var title := _wrapped_line(rail, String(cd["name"]), 28, CREAM)
+	title.name = "GuideTitle"
+	var accent := AMBER if cd["state"] == "new" else MUTED
+	var status := _wrapped_line(rail, String(cd["status"]), 18, accent)
+	status.name = "GuideStatus"
+	var swap := _guide_button(rail, "GuideView", "", KEY_V)
+	swap.visible = has_outside
+	var view_hint := "" if TouchMode.enabled else "  [V]"
+	swap.text = Loc.t("OUTSIDE") + view_hint
+	swap.pressed.connect(func():
+		var cut := photo.texture.resource_path.ends_with("_out.webp")
+		var view := "cut" if cut else "out"
+		photo.texture = load("res://assets/ui/shelters/%s_%s.webp" % [id, view])
+		tag_text.text = Loc.t("CUTAWAY") if cut else Loc.t("OUTSIDE")
+		swap.text = (Loc.t("OUTSIDE") if cut else Loc.t("CUTAWAY")) + view_hint
 	)
-	status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(status_pill)
-	txt.add_child(head)
-	var about_lb := _label(String(cd["about"]), 14, CREAM)
-	about_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about_lb.custom_minimum_size = Vector2(460 if TouchMode.enabled else 510, 0)
-	about_lb.mouse_filter = Control.MOUSE_FILTER_PASS
-	txt.add_child(about_lb)
-	# 规格栏：选址 / 工时 / 材料 / 篝火
-	var specs := PanelContainer.new()
-	var sps := StyleBoxFlat.new()
-	sps.bg_color = Color(0.025, 0.038, 0.062, 0.65)
-	sps.border_color = Color(1, 1, 1, 0.08)
-	sps.set_border_width_all(1)
-	sps.set_corner_radius_all(4)
-	sps.content_margin_left = 10
-	sps.content_margin_right = 10
-	sps.content_margin_top = 6
-	sps.content_margin_bottom = 6
-	specs.add_theme_stylebox_override("panel", sps)
-	specs.mouse_filter = Control.MOUSE_FILTER_PASS
-	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 3)
-	sv.mouse_filter = Control.MOUSE_FILTER_PASS
-	specs.add_child(sv)
-	var site_str := String(cd.get("site", ""))
-	var time_str := String(cd.get("time", ""))
-	var mats_str := String(cd.get("mats", ""))
-	if site_str != "":
-		var r1 := _label("%s: %s   ·   %s: %s   ·   %s: %s" % [
-			Loc.t("SITE"), site_str, Loc.t("WORK TIME"), time_str, Loc.t("MATERIALS"), mats_str], 12, Color(0.82, 0.88, 0.96))
-		r1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		r1.custom_minimum_size = Vector2(440 if TouchMode.enabled else 490, 0)
-		r1.mouse_filter = Control.MOUSE_FILTER_PASS
-		sv.add_child(r1)
-	else:
-		var l_needs := _label(String(cd["needs"]), 12, Color(0.82, 0.88, 0.96))
-		l_needs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l_needs.custom_minimum_size = Vector2(440 if TouchMode.enabled else 490, 0)
-		l_needs.mouse_filter = Control.MOUSE_FILTER_PASS
-		sv.add_child(l_needs)
-	var l_fire := _label("%s: %s" % [Loc.t("FIRE"), String(cd["fire"])], 12, Color(0.96, 0.78, 0.52))
-	l_fire.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l_fire.custom_minimum_size = Vector2(440 if TouchMode.enabled else 490, 0)
-	l_fire.mouse_filter = Control.MOUSE_FILTER_PASS
-	sv.add_child(l_fire)
-	txt.add_child(specs)
-	if state == "locked":
-		panel.modulate = Color(0.82, 0.85, 0.90, 0.72)
-	return panel
+	var info := _guide_button(rail, "GuideDetailsToggle", Loc.t("Build details") + ("" if TouchMode.enabled else "  [G]"), KEY_G)
+	info.toggle_mode = true
+	var scroll := ScrollContainer.new()
+	scroll.name = "GuideDetails"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.hide()
+	rail.add_child(scroll)
+	var space := Control.new()
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.add_child(space)
+	info.pressed.connect(func():
+		scroll.visible = not scroll.visible
+		space.visible = not scroll.visible
+		info.set_pressed_no_signal(scroll.visible)
+	)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation", 8)
+	scroll.add_child(details)
+	_wrapped_line(details, String(cd["about"]), 18, CREAM).name = "GuideAbout"
+	for field in [["SITE", "site"], ["WORK TIME", "time"], ["MATERIALS", "mats"], ["FIRE", "fire"]]:
+		_wrapped_line(details, Loc.t(field[0]) + "  ·  " + String(cd[field[1]]), 17, MUTED)
+	var close := _guide_button(rail, "GuideClose", Loc.t("Close") + ("" if TouchMode.enabled else "  [Esc]"), KEY_ESCAPE)
+	close.pressed.connect(toggle_intel)
+
+func _step_shelter(step: int) -> void:
+	_guide_index = posmod(_guide_index + step, _guide_cards.size())
+	_render_shelter()
+
+func _guide_button(parent: Container, id: String, caption: String, keycode: Key, width: float = 0.0) -> Button:
+	var button := _panel_button(parent, id, caption, width)
+	# Keep Tab and the arrows available for page navigation after a mouse click.
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 52 if TouchMode.enabled else 46
+	var key := InputEventKey.new()
+	key.keycode = keycode
+	var shortcuts: Array[InputEvent] = [key]
+	button.shortcut = Shortcut.new()
+	button.shortcut.events = shortcuts
+	return button
 
 ## 野外手册内容（[H] 打开情报面板的这一页）。
 static func field_guide_text() -> String:
@@ -1110,17 +1133,104 @@ func add_report_line(text: String) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(l)
 
+func _wrapped_line(parent: Container, text: String, size_pt: int, color: Color) -> Label:
+	var line := _label(text, size_pt, color)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(line)
+	return line
+
+func _panel_button(parent: Container, id: String, caption: String, width: float = 210.0) -> Button:
+	var button := Button.new()
+	button.name = id
+	button.text = caption
+	button.custom_minimum_size = Vector2(width, 62 if TouchMode.enabled else 48)
+	button.add_theme_font_size_override("font_size", 19)
+	if TouchMode.enabled:
+		# Handle a real finger only once, including when the OS also sends an emulated click.
+		button.button_mask = 0
+		button.gui_input.connect(_panel_button_input.bind(button))
+	parent.add_child(button)
+	return button
+
+func _panel_button_input(event: InputEvent, button: Button) -> void:
+	if event is InputEventScreenTouch:
+		var tap := event as InputEventScreenTouch
+		if tap.pressed:
+			button.set_meta("pressed_finger", tap.index)
+			button.set_meta("tap_start", tap.position)
+		elif int(button.get_meta("pressed_finger", -1)) == tap.index:
+			button.remove_meta("pressed_finger")
+			if not tap.canceled and Rect2(Vector2.ZERO, button.size).has_point(tap.position):
+				button.pressed.emit()
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if int(button.get_meta("pressed_finger", -1)) == drag.index:
+			var origin: Vector2 = button.get_meta("tap_start")
+			# Allow small finger jitter, cancel a tap when a scroll starts.
+			if origin.distance_to(drag.position) > float(ProjectSettings.get_setting("gui/common/default_scroll_deadzone")):
+				button.remove_meta("pressed_finger")
+	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
+		var click := event as InputEventMouseButton
+		if click.button_index == MOUSE_BUTTON_LEFT:
+			if click.pressed:
+				button.set_meta("mouse_down", true)
+			elif button.has_meta("mouse_down"):
+				button.remove_meta("mouse_down")
+				if Rect2(Vector2.ZERO, button.size).has_point(click.position):
+					button.pressed.emit()
+
+func _camp_summary(v: VBoxContainer, story: Dictionary) -> VBoxContainer:
+	var moments := VBoxContainer.new()
+	moments.name = "CampMoments"
+	moments.add_theme_constant_override("separation", 1)
+	v.add_child(moments)
+	for moment in story["moments"]:
+		_wrapped_line(moments, String(moment), 18, CREAM)
+	_wrapped_line(v, Loc.t("Why this happened"), 16, MUTED)
+	_wrapped_line(v, String(story["reason"]), 20, CREAM).name = "CampReason"
+	_wrapped_line(v, Loc.t("Next time"), 16, AMBER)
+	_wrapped_line(v, String(story["next_try"]), 20, CREAM).name = "CampNextTry"
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 16)
+	v.add_child(actions)
+	var retry := _panel_button(actions, "CampRetry", Loc.t("Retry this map") + ("" if TouchMode.enabled else "  [R]"))
+	retry.add_theme_color_override("font_color", AMBER)
+	retry.pressed.connect(report_retry_requested.emit)
+	var detail_key := "" if TouchMode.enabled else "  [D]"
+	var toggle := _panel_button(actions, "CampDetailsToggle", Loc.t("Show six scores") + detail_key)
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_X
+	pad.device = -1
+	var shortcuts: Array[InputEvent] = [key, pad]
+	toggle.shortcut = Shortcut.new()
+	toggle.shortcut.events = shortcuts
+	var detail := VBoxContainer.new()
+	detail.name = "CampDetails"
+	detail.add_theme_constant_override("separation", 8)
+	detail.hide()
+	v.add_child(detail)
+	toggle.pressed.connect(func():
+		detail.visible = not detail.visible
+		toggle.text = (Loc.t("Hide six scores") if detail.visible else Loc.t("Show six scores")) + detail_key
+	)
+	return detail
+
 func show_report(data: Dictionary, shelter_name: String) -> void:
 	if _vignette:
 		_vignette.visible = false
 	if _report:
 		_report.queue_free()
+	has_camp_report = data.has("camp_story")
 	var shade := ColorRect.new()
 	shade.color = Color(0.015, 0.025, 0.045, 0.90)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(880, 0)
-	v.add_theme_constant_override("separation", 8)
+	# Leave room for panel padding and the scrollbar at larger accessibility scales.
+	var report_width := minf(880.0, get_viewport().get_visible_rect().size.x - 110.0) if has_camp_report else 880.0
+	v.custom_minimum_size = Vector2(report_width, 0)
+	v.add_theme_constant_override("separation", 4 if has_camp_report else 8)
 	var outcome := String(data["outcome"])
 	var oc := {"SAFE": Color(0.55, 0.95, 0.6), "COLD": Color(1.0, 0.78, 0.4)}.get(outcome, Color(1.0, 0.45, 0.38)) as Color
 	var board := _card(oc)
@@ -1134,16 +1244,22 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 	bs.content_margin_bottom = 20 if TouchMode.enabled else 24
 	board.add_theme_stylebox_override("panel", bs)
 	board.add_child(v)
-	if TouchMode.enabled:
-		_scroll_wrap(board, shade)
+	if TouchMode.enabled or has_camp_report:
+		_scroll_wrap(board, shade, 84.0 if TouchMode.enabled else 10.0)
 	else:
 		var center := CenterContainer.new()
 		center.set_anchors_preset(Control.PRESET_FULL_RECT)
 		shade.add_child(center)
 		center.add_child(board)
-	v.add_child(_label(Loc.t("NIGHT REPORT  ·  JAN 14 → 15"), 13, MUTED))
-	v.add_child(_label(String(data["title"]), 36, oc))
-	v.add_child(_label(Loc.t("Shelter: %s") % shelter_name, 14, MUTED))
+	_report_box = v
+	if has_camp_report:
+		v.add_child(_label(Loc.t("Morning report") + "   ·   " + Loc.t("Shelter: %s") % shelter_name, 17, MUTED))
+		v.add_child(_label(String(data["title"]), 28, oc))
+		v = _camp_summary(v, data["camp_story"])
+	else:
+		v.add_child(_label(Loc.t("NIGHT REPORT  ·  JAN 14 → 15"), 13, MUTED))
+		v.add_child(_label(String(data["title"]), 36, oc))
+		v.add_child(_label(Loc.t("Shelter: %s") % shelter_name, 14, MUTED))
 	if String(data.get("score_line", "")) != "":
 		var sl0 := _label(String(data["score_line"]), 16, CREAM)
 		sl0.name = "ReportScore"
@@ -1156,7 +1272,7 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 	if data.has("night_curve"):
 		var g := NightGraph.new()
 		g.name = "ReportNightGraph"
-		g.custom_minimum_size = Vector2(880, 64)
+		g.custom_minimum_size = Vector2(report_width, 64)
 		g.set_data(data["night_curve"], float(data.get("night_duration", 828.0)), data.get("night_events", []))
 		v.add_child(g)
 		var nt := _label(String(data.get("night_timeline", "")), 12, CREAM)
@@ -1189,24 +1305,28 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 		row.add_child(sl)
 		var note := _label(String(r["note"]), 13, MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.custom_minimum_size = Vector2(470, 0)
+		if has_camp_report:
+			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			note.custom_minimum_size = Vector2(470, 0)
 		row.add_child(note)
 		v.add_child(row)
 	v.add_child(HSeparator.new())
-	var c := _label(String(data["conclusion"]), 16, CREAM)
-	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(c)
+	if not has_camp_report:
+		var c := _label(String(data["conclusion"]), 16, CREAM)
+		c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(c)
 	if String(data.get("level_takeaway", "")) != "":
 		var tk := _label(String(data["level_takeaway"]), 15, CREAM)
 		tk.name = "LevelTakeaway"
 		tk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(tk)
-	var lesson := _label(Loc.t("What to remember: ") + String(data["lesson"]), 14, AMBER)
-	lesson.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(lesson)
-	var foot := _label(Loc.t("Survival starts with understanding.          [R] try again") if not TouchMode.enabled else "", 13, MUTED)
-	v.add_child(foot)
-	_report_box = v
+	if not has_camp_report:
+		var lesson := _label(Loc.t("What to remember: ") + String(data["lesson"]), 14, AMBER)
+		lesson.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(lesson)
+		var foot := _label(Loc.t("Survival starts with understanding.          [R] try again") if not TouchMode.enabled else "", 13, MUTED)
+		v.add_child(foot)
 	_report = shade
 	get_child(0).add_child(shade)
 

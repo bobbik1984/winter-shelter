@@ -160,16 +160,11 @@ func _run() -> void:
 	check(not d.ui.intel_open() and d.state == d.State.PLAYING, "Esc closes the intel panel without pausing")
 	await key(KEY_I)
 	check(d.ui.intel_open() and d.ui.intel_tab_key() == "brief", "I opens the intel panel on the brief")
-	# 2026-11-07：庇护所页是图文卡片——八种都在，每张都有剖面图（除树井外还有外观图）
 	for i in 3:
 		await key(KEY_TAB)
 	check(d.ui.intel_tab_key() == "shelters", "Tab reaches the Shelters page")
-	var cards: Array = m.find_child("IntelCards", true, false).get_children() if m.find_child("IntelCards", true, false) else []
-	var pics_ok := cards.size() == 8
-	for c in cards:
-		var n := (c as Node).find_children("*", "TextureRect", true, false).filter(func(t): return (t as TextureRect).texture != null).size()
-		pics_ok = pics_ok and n >= (1 if String(c.name).ends_with("TreeWell") else 2)
-	check(pics_ok, "the Shelters page shows 8 shelter cards with pictures (%d cards)" % cards.size())
+	var image := m.find_child("GuideImage", true, false) as TextureRect
+	check(image != null and image.texture != null and image.is_visible_in_tree(), "the Shelters page opens on an illustrated shelter")
 	await key(KEY_I)
 	check(d.ui.intel_open() and d.ui.intel_tab_key() == "brief", "I on another page goes back to the brief")
 	await key(KEY_I)
@@ -383,7 +378,8 @@ func _levels_part() -> void:
 	check(d.ui.intel_open() and d.ui.intel_tab_key() == "brief", "[I] on the briefing opens the intel panel")
 	for i in 3: await key(KEY_RIGHT)
 	var body: Label = m.find_child("IntelBody", true, false)
-	check(d.ui.intel_tab_key() == "shelters" and body.text.contains("Trench") and body.text.contains("New here"), "intel → Shelters lists known shelters and what is new here")
+	var status := m.find_child("GuideStatus", true, false) as Label
+	check(d.ui.intel_tab_key() == "shelters" and status != null and not status.text.is_empty(), "shelter guide shows the current shelter's learning status")
 	check(LevelState.level.index == 1, "→ turns intel pages instead of switching chapter while the panel is open")
 	await key(KEY_LEFT)
 	check(body.text.contains("snow shovel"), "intel → Kit lists the gear")

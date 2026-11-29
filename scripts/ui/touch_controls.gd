@@ -152,9 +152,11 @@ func _context() -> Dictionary:
 	var after_dark := d.weather != null and d.weather.minutes_to_sunset() <= 0.0
 	return {"state": st, "inside": d._in_shelter, "near_fire": near_fire, "can_fire": can_fire,
 		"has_target": has_target, "use_label": use_label, "site_done": site_done, "at_bed": at_bed, "after_dark": after_dark,
-		"intel": d.ui.intel_open(), "building": d.build.active, "focused": d.session.focused(),
+		"intel": d.ui.intel_open(), "shelter_guide": d.ui.intel_open() and d.ui.intel_tab_key() == "shelters",
+		"building": d.build.active, "focused": d.session.focused(),
 		"waiting": d.night != null and d.night.waiting(),
 		"fire_place": d.night != null and d.night.has_fire_place, "fire_watch": d.night != null and d.night.fire_watch, "has_next": d.state == GameDirector.State.REPORT and d._next_stage().x >= 0,
+		"camp_report": d.ui.has_camp_report,
 		"optional_challenge": LevelState.is_optional(), "free_play": not LevelState.active() or LevelState.level.is_free(), "credits": d.ui.credits_open(), "web": OS.has_feature("web")}
 
 func _process(delta: float) -> void:

@@ -85,6 +85,8 @@ static func buttons_for(ctx: Dictionary) -> Array:
 		b.append(_key("close", Loc.t("Close"), KEY_C, "bar", true))
 		return b
 	if bool(ctx.get("intel", false)):
+		if bool(ctx.get("shelter_guide", false)):
+			return b
 		# 白天的情报面板只有 Tab 往后翻（循环），所以只在简报页有"上一页"
 		if ctx.get("state") == "briefing":
 			b.append(_key("prev", "◀", KEY_LEFT, "bar"))
@@ -168,7 +170,8 @@ static func buttons_for(ctx: Dictionary) -> Array:
 		"report":
 			if bool(ctx.get("has_next", false)):
 				b.append(_key("next_stage", Loc.t("Next stage"), KEY_ENTER, "bar", true))
-			b.append(_key("retry", Loc.t("Try again"), KEY_R, "bar", not bool(ctx.get("has_next", false))))
+			if not bool(ctx.get("camp_report", false)):
+				b.append(_key("retry", Loc.t("Try again"), KEY_R, "bar", not bool(ctx.get("has_next", false))))
 			if bool(ctx.get("web", false)):
 				b.append({"id": "log", "label": Loc.t("Save log"), "call": "save_log", "slot": "bar"})
 	return b

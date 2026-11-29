@@ -73,6 +73,7 @@ var _awake_min := 100.0
 var _night_fire: Campfire
 var _darkness_announced := false
 var _bed_minutes := 0.0
+var _first_sleep: Dictionary = {}
 ## 测试工具用：夜晚播放倍速（smoke test 设大，避免等 75 秒）。
 static var night_speed_scale := 1.0
 ## 手机网页版的触屏层（TouchMode.enabled 时才有）。
@@ -203,6 +204,7 @@ func _ready() -> void:
 
 	ui = GameUI.new()
 	add_child(ui)
+	ui.report_retry_requested.connect(_restart)
 	_on_inventory_changed()
 
 	callouts = get_tree().get_first_node_in_group("world_callouts") as WorldCallouts
@@ -375,6 +377,8 @@ func _begin_night() -> void:
 		night = NightCurve.resume(_night_input, tuning, _night_history, weather.current_time_minutes - _awake_since, _awake_min)
 	_night_history = null
 	_awake_since = -1.0
+	if _first_sleep.is_empty():
+		_first_sleep = {"clock": weather.current_time_minutes, "warmth": night.warmth}
 	SessionLog.log_event("bed", weather.clock_string(), {"warmth": int(night.warmth), "fire": night.has_fire_place, "dampness": snappedf(float(_night_input.get("dampness", 0.0)), 0.01)})
 	state = State.NIGHT
 	ui.show_vignette(null, "", 0.0)
@@ -571,6 +575,8 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 	if site and String(input.get("shelter_type", "None")) == site.preset_id:
 		name_ = Loc.t("%s (%d/5 stages)") % [Loc.t(site.builder.active_preset().display_name), site.stage()]
 	data["timeline"] = _timeline_text()
+	if _camp_report_stage():
+		data["camp_story"] = NightReportText.camp_story(night_res, input, _bed_minutes, _first_sleep, data["lesson"])
 	ui.show_report(data, name_)
 	if not record_result:
 		return
@@ -784,9 +790,17 @@ func _learn_after_report(preset: String, outcome: String) -> void:
 
 # ------------------------------------------------------------------ 章节 × 阶（D13 / S3）
 
-## 重开：章节模式 = 同一阶、同一张图再来一次（换图用简报页 [N]）；否则换到下一个山谷。再重载场景。
+func _camp_report_stage() -> bool:
+	return LevelState.active() and LevelState.level.index == 1 and LevelState.stage == 2
+
 func _restart() -> void:
+	if state == State.LOADING:
+		return
 	if LevelState.active():
+		if state == State.REPORT and _camp_report_stage():
+			state = State.LOADING
+			LevelState.start_on_load = true
+			LevelState.full_day_on_load = full_day
 		LevelState.begin(LevelState.level.index, LevelState.game_seed, LevelState.stage, LevelState.map_index)
 		get_tree().reload_current_scene()
 		return
@@ -903,6 +917,10 @@ func _unlock_after_report(ch: int, outcome: String) -> void:
 		msgs.append(Loc.t("Free play unlocked!"))
 	if not msgs.is_empty():
 		ui.toast("  ".join(msgs), 6.0)
+	if _camp_report_stage():
+		if _next_stage().x >= 0 and LevelState.unlocks_next(outcome) and not TouchMode.enabled:
+			ui.add_report_line(Loc.t("[Enter] next stage"))
+		return
 	if _next_stage().x >= 0 and LevelState.unlocks_next(outcome):
 		ui.add_report_line(Loc.t("[Enter] next stage   ·   [R] same place again"))
 	elif not LevelState.unlocks_next(outcome):

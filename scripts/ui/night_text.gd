@@ -4,7 +4,7 @@ extends RefCounted
 ## D14 夜晚的文案：醒来原因、可选行动、整夜时间线、报告结局（CORE_GAMEPLAY §10）。只陈述 NightCurve 算出来的事实。
 
 static func clock(bed_minutes: float, minute: float) -> String:
-	var m := int(round(bed_minutes + minute)) % 1440
+	var m := int(bed_minutes + minute) % 1440
 	return "%02d:%02d" % [m / 60, m % 60]
 
 static func event_title(ev: String) -> String:

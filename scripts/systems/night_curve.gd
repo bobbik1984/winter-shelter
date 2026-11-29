@@ -276,7 +276,16 @@ func advance_to(target: float) -> String:
 		var ev := _advance_one()
 		if ev != "":
 			_pending_event = ev
-			timeline.append({"minute": minute, "kind": "event", "id": ev, "warmth": warmth})
+			var entry := {"minute": minute, "kind": "event", "id": ev, "warmth": warmth}
+			if ev in [EV_COLD, EV_CRITICAL]:
+				# Keep conditions at the wake even if the player dries off or moves later.
+				entry["shelter"] = _shelter
+				entry["wet"] = NightSimulator.wet_fraction(dampness, t) > 0.5
+				entry["unfinished"] = float(input.get("completion_ratio", 1.0)) < 1.0
+				if _fire_factor() > 0.0 and fire_minutes <= 0.0 and fire_out_at >= 0.0:
+					entry["fire_out_at"] = fire_out_at
+					entry["wood_left"] = stock_logs
+			timeline.append(entry)
 			return ev
 	return ""
 
@@ -501,6 +510,7 @@ func _result() -> Dictionary:
 		outcome = "SAFE"
 	return {"outcome": outcome, "cause": cause, "min_warmth": min_warmth, "end_warmth": warmth, "wakes": wakes + critical_wakes,
 		"sleep_quality": sleep_quality, "protection": protection, "base_loss": base_loss, "curve": curve, "timeline": timeline,
+		"elapsed_minutes": minute, "duration_minutes": duration,
 		"boots_frozen": NightSimulator.wet_fraction(dampness, t) > 0.5 and not has_fire_place,
 		"had_fire": has_fire_place, "fire_out_at": fire_out_at, "logs_left": stock_logs, "end_damp": dampness,
 		"sleep_h": asleep_minutes / 60.0, "sleep_frac": asleep_minutes / maxf(minute, 1.0), "planned_wakes": planned_wakes, "critical_wakes": critical_wakes,

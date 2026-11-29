@@ -16,7 +16,7 @@
 | 1 | **U1** HUD 减法 + 三意图触屏 + 防误睡 + 铺位硬事实 + 单焦点世界标签 | `done`（技术验收通过，待真机体验） | Agent | X1T Godot 4.3.stable 验证通过：18 suites / **4362 assertions PASS**（含 `loc` 2955 项、`build_session` 93 项、`game_rules` 72 项）、`touch_smoke_test.gd`（`--touch --touch-css=390`）PASS、`camp_detail_review.gd` PASS（近景绘制 506 / 三角形 207,725，xvfb 软光栅，非真机帧率）；对比截图 `snapshots/u1_hud_camp_close.png`、`snapshots/u1_hud_camp_play.png` 已审阅并微调右上菜单与天气卡间距 |
 | 2 | **U2** 首章“两根探针”双候选营址构图 | `written-unverified`（已接入，待首次玩家读图） | Agent + 测试者 | 第二关从林边浅雪与隔脊深雪中选址。技术和真人验收分别记录在下方 |
 | 2 | **U3** 踩实雪与岩脚接触面合入雪面 Shader + 近景岩体单变量对照 | `todo` | Agent | 等待原设备反馈 |
-| 3 | **U4** 夜间冷醒停表代价透明 + 三时刻故事化晨报 | `todo` | Agent | 复用 `NightCurve` 真实重算反事实建议，首屏只展开 1 项主因 |
+| 3 | **U4** 夜间冷醒停表代价透明 + 三时刻故事化晨报 | 首章第二关晨报与同图重试 `done`，冷醒停表代价 `todo` | Agent | 两处营址均通过过夜、晨报与同图重试检查。[验证记录](playtests/ui_morning_guide/README.md) |
 | 4 | **U5** 首章第 2 关 A/B 真人试玩闸门 | `todo` | 用户 + 测试者 | 同存档对照旧版与 0.7 精简界面，回答三问（为什么睡这 / 哪次往返最值 / 明天改什么） |
 
 ### 施工节奏与日落前的准备（本地开发版）
