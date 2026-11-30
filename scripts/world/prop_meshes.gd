@@ -309,7 +309,7 @@ static func wet_log(seed_idx: int) -> ArrayMesh:
 
 
 ## Folded blades and bowed seed stems. All patches at a gather spot share one mesh.
-static func grass_tuft(seed_idx: int, centres := PackedVector3Array([Vector3.ZERO])) -> ArrayMesh:
+static func grass_tuft(seed_idx: int, centres := PackedVector3Array([Vector3.ZERO]), seed_heads := true) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for patch in centres.size():
@@ -321,18 +321,62 @@ static func grass_tuft(seed_idx: int, centres := PackedVector3Array([Vector3.ZER
 			var side := Vector3.UP.cross(out)
 			var base := origin + out * (0.04 + TerrainHeight.hash2(seed_, k, 99) * 0.17) + Vector3.DOWN * 0.045
 			var h := 0.36 + TerrainHeight.hash2(seed_, k, 101) * 0.50
+			if seed_heads:
+				h += 0.30 if k % 3 == 0 else 0.10
 			var bend := base + Vector3.UP * h * 0.77 + out * 0.11
 			var tip := base + Vector3.UP * h + out * (0.23 + 0.10 * h)
-			if k % 4 == 0:
-				_frustum(st, base, 0.016, bend, 0.012, 3)
-				_frustum(st, bend, 0.012, tip, 0.026, 4)
-				_frustum(st, tip, 0.026, tip + out * 0.10 + Vector3.UP * 0.06, 0.002, 4)
+			if seed_heads and k % 3 == 0:
+				# Taller amber panicles survive the downsample to the phone viewport.
+				st.set_color(EnvPalette.DRY_GRASS)
+				_frustum(st, base, 0.026, bend, 0.020, 3)
+				st.set_color(EnvPalette.DRY_GRASS.darkened(0.23))
+				_frustum(st, bend, 0.024, tip, 0.060, 3)
+				_frustum(st, tip, 0.060, tip + out * 0.13 + Vector3.UP * 0.10, 0.004, 3)
 			else:
-				var width := side * 0.028
+				st.set_color(EnvPalette.DRY_GRASS.lightened(0.18) if k % 2 == 0 else EnvPalette.DRY_GRASS)
+				var width := side * (0.052 if seed_heads else 0.028)
 				var ridge := bend - out * 0.022
 				for v in [base, bend - width, ridge, ridge, bend - width, tip,
 						base, ridge, bend + width, ridge, tip, bend + width]:
 					st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+## Harvestable low limbs splay from a single woody fork. A row of overlapping,
+## drooping needle sprays reads differently from a conical young spruce.
+static func low_spruce_boughs(seed_idx: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var base := Vector3(-0.60, 0.01, 0)
+	var fork := Vector3(-0.38, 0.68, 0)
+	st.set_color(EnvPalette.DEAD_WOOD)
+	_frustum(st, base, 0.085, fork, 0.06, 6)
+	for limb in 5:
+		var angle := (limb - 2) * 0.49 + TerrainHeight.hash2(seed_idx, limb, 113) * 0.13
+		var outward := Vector3(cos(angle), 0, sin(angle))
+		var side := Vector3(-outward.z, 0, outward.x)
+		var length := 1.46 + TerrainHeight.hash2(seed_idx, limb, 111) * 0.30
+		var start := fork + Vector3.DOWN * (0.05 * absf(limb - 2))
+		var end := start + outward * length + Vector3.DOWN * (start.y - 0.12)
+		st.set_color(EnvPalette.DEAD_WOOD)
+		_frustum(st, start, 0.045, end, 0.012, 4)
+		for ring in 4:
+			var t := 0.18 + ring * 0.19
+			var spine := start.lerp(end, t)
+			var width := lerpf(0.34, 0.15, t)
+			for sign_ in [-1.0, 1.0]:
+				var flank: Vector3 = side * sign_ * width
+				var needle := spine + outward * 0.32 + flank + Vector3.DOWN * 0.12
+				st.set_color(EnvPalette.SPRUCE.lightened(0.12 + 0.04 * t))
+				st.add_vertex(spine)
+				st.add_vertex(needle)
+				st.add_vertex(spine + outward * 0.23)
+				st.set_color(EnvPalette.SPRUCE)
+				st.add_vertex(spine)
+				st.add_vertex(spine + flank * 0.65 + Vector3.DOWN * 0.09)
+				st.add_vertex(needle)
 	st.generate_normals()
 	return st.commit()
 

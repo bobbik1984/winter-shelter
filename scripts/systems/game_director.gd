@@ -74,6 +74,11 @@ var _night_fire: Campfire
 var _darkness_announced := false
 var _bed_minutes := 0.0
 var _first_sleep: Dictionary = {}
+var _last_bed: Dictionary = {}
+var _preview_minute := -1
+var _preview_site: ShelterSite
+var _preview_text := ""
+var _preview_language := ""
 ## 测试工具用：夜晚播放倍速（smoke test 设大，避免等 75 秒）。
 static var night_speed_scale := 1.0
 ## 手机网页版的触屏层（TouchMode.enabled 时才有）。
@@ -369,8 +374,7 @@ func _timeline_text() -> String:
 
 ## 黑屏渐变之后进入夜晚：用入睡那一刻的事实建 NightCurve，世界变暗，时钟继续走过午夜。
 func _begin_night() -> void:
-	_night_input = night_input()
-	_night_input["night_snowfall"] = weather.atmosphere.snowfall
+	_night_input = _sleep_input(true)
 	if _night_history == null:
 		_bed_minutes = weather.current_time_minutes
 		night = NightCurve.new(_night_input, tuning)
@@ -485,10 +489,14 @@ func _night_act(a: String) -> void:
 	weather.current_time_minutes = _bed_minutes + night.minute
 	weather.advance_minutes(0.0)
 	_sync_night_fire()
+	if night.minute >= night.duration:
+		_end_night()
+		return
 	_show_night_event(night.pending_event())
 
 ## 离开铺位回到自由行动；保留同一夜的起点、统计和隐患，结清本段消耗的备柴。
 func _get_up() -> void:
+	_last_bed = {"minute": night.minute, "bed_heat": night.bed_heat_facts()}
 	var up_at := _bed_minutes + night.minute
 	weather.current_time_minutes = up_at
 	weather.advance_minutes(0.0)
@@ -529,6 +537,8 @@ func _get_up() -> void:
 	ui.toast(msg, 6.0)
 
 func _end_night() -> void:
+	if state == State.NIGHT:
+		_last_bed = {"minute": night.minute, "bed_heat": night.bed_heat_facts()}
 	ui.hide_night_event()
 	ui.show_night_hud(false)
 	ui.set_fade(1.0)
@@ -548,10 +558,15 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 	var report := NightSimulator.evaluate(input, tuning)
 	var data := NightReportText.build(report, input, tuning)
 	# D14：结局由整夜体温曲线决定；6 维留作"热量从哪里漏掉"
-	var wet := NightSimulator.wet_fraction(float(input.get("dampness", 0.0)), tuning) > 0.5
+	var wet := NightSimulator.wet_fraction(float(night_res.get("end_damp", 0.0)), tuning) > 0.5
 	data["outcome"] = String(night_res["outcome"])
 	data["title"] = NightText.title(night_res, wet)
-	data["conclusion"] = NightText.conclusion(night_res, NightText.heat_leak(input, night_res, String(report["details"].get("min_axis", "heat")), tuning))
+	data["conclusion"] = NightText.conclusion(night_res)
+	var conditions := NightReportText.sleeping_conditions(night_res, _last_bed, _bed_minutes)
+	if not conditions.is_empty():
+		data["bed_heat"] = conditions.text
+		if not bool(night_res["suffocated"]) and not String(conditions.advice).is_empty():
+			data["lesson"] = conditions.advice
 	data["night_curve"] = night_res["curve"]
 	data["score_line"] = NightText.score_line(night_res)
 	data["night_duration"] = night.duration if night != null else tuning.night_duration_hours * 60.0
@@ -561,11 +576,8 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 		if line != "":
 			extra.append(line)
 	data["night_timeline"] = "\n".join(extra)
-	# Heat 一行按整夜实际发生的写（旧模型假设"有柴就烧到天亮"；现在火要醒来添才烧得下去）
-	if bool(night_res.get("had_fire", false)) and not String(input.get("shelter_type", "None")) in ["BasicCave", "RaisedCave", "Quinzhee"] and data["rows"].size() >= 6:
-		var out_at := float(night_res["fire_out_at"])
-		data["rows"][5]["note"] = Loc.t("You kept the fire going until dawn.") if out_at < 0.0 \
-			else Loc.t("The fire last went out at %s. Its heating effect ended then.") % NightText.clock(_bed_minutes, out_at)
+	if not conditions.is_empty():
+		data["rows"][5]["note"] = conditions.fire
 	if LevelState.active() and not LevelState.level.is_free():
 		data["level_takeaway"] = NightReportText.level_takeaway(LevelState.level.theme, LevelState.target_presets(),
 			String(input.get("shelter_type", "None")), String(data["outcome"]), SnowField.map_facts(tuning),
@@ -578,6 +590,7 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 	data["timeline"] = _timeline_text()
 	if _camp_report_stage():
 		data["camp_story"] = NightReportText.camp_story(night_res, input, _bed_minutes, _first_sleep, data["lesson"])
+		data["camp_story"]["bed_heat"] = data.get("bed_heat", "")
 	ui.show_report(data, name_)
 	if not record_result:
 		return
@@ -978,7 +991,7 @@ func _intel_tabs() -> Array:
 	var kit := _gear_text()
 	match GameRules.dig_tool(gear):
 		"shovel": kit += "\n\n" + Loc.t("A shovel digs at full speed. Digging still makes you sweat — dry off by a fire before bed.")
-		_: kit += "\n\n" + Loc.t("Without a shovel every snow shelter takes much longer — a trench or a tree well may be all the day allows.")
+		_: kit += "\n\n" + Loc.t("Without a shovel, only the snow-digging steps take longer. Laying bedding and fitting a vent take their usual time.")
 	var shelters := String(info.get("shelters_only", Loc.t("All shelters are open in free play.")))
 	var map := Loc.t("Map %d  ·  Seed %d") % [int(info.get("map", 1)), int(info.get("seed", LevelState.game_seed))] + "\n" + \
 		Loc.t("Terrain: %s") % TerrainHeight.RECIPE.describe() + "\n\n" + Loc.t("[N] on this screen gives the same stage a new map.")
@@ -1048,7 +1061,8 @@ func shelter_cards() -> Array:
 		for c in pr.stage_costs:
 			wood += int((c as Dictionary).get("wood", 0))
 			bedding += int((c as Dictionary).get("bedding", 0))
-		var mins := int(round(pr.build_minutes_total))
+		var plan := ShelterSite.remaining_minutes(pr, 0, 1.0, GameRules.dig_tool(gear), 1.0, INF, 0.0, tuning)
+		var mins := roundi(float(plan.total) - float(plan.wait))
 		var time := (Loc.t("%d h %02d min") % [mins / 60, mins % 60]) if mins >= 60 else (Loc.t("%d min") % mins)
 		var site := ""
 		match p:
@@ -1134,6 +1148,8 @@ func _request_sleep() -> void:
 		return
 	var secs := 4.0 if wet.is_empty() else 7.0
 	_sleep_confirm_t = secs
+	if not done:
+		lines.append(sleep_heat_preview().replace("\n", " "))
 	lines.append(Loc.t("Press [N] again to sleep anyway."))
 	ui.toast(" ".join(lines), secs)
 	SessionLog.log_event("sleep_warn", weather.clock_string(), {"done": done, "wet": wet})
@@ -1144,8 +1160,7 @@ func _request_sleep() -> void:
 func wet_sleep_forecast() -> Dictionary:
 	if GameRules.clothing_state(dampness, tuning) == "dry":
 		return {}
-	var inp := night_input()
-	inp["night_snowfall"] = weather.atmosphere.snowfall
+	var inp := _sleep_input()
 	var dry := inp.duplicate()
 	dry["dampness"] = 0.0
 	var r := {}
@@ -1228,6 +1243,14 @@ func _tick_playing(delta: float) -> void:
 		if build.near_windbreak:
 			info += Loc.t(" · rootball windbreak nearby")
 		info += "\n" + Loc.t("Assumes steady warmth and materials on site.")
+		if ui.details_open():
+			info += "\n" + _bedding_hint()
+			var tool := GameRules.dig_tool(gear)
+			if not build.selected_preset().digging_stages.is_empty():
+				if tool == "pot":
+					info += "\n" + Loc.t("Digging with a pot: ×%d time on excavation only.") % int(tuning.no_shovel_dig_factor)
+				elif tool == "hands":
+					info += "\n" + Loc.t("Digging by hand: ×%d time on excavation only.") % int(tuning.bare_hands_dig_factor)
 		ui.show_build(true, Loc.t("BUILD — ") + build.display_name(), build.reason, build.valid, info,
 			_build_budget_line(build.selected_preset(), 0, build.roof_time_factor(), 0.0))
 		if Input.is_action_just_pressed("interact"):
@@ -1313,6 +1336,9 @@ func _dawn_minutes() -> float:
 	return 1440.0 + SunModel.sunrise_minutes(tuning.sun_latitude_deg, tuning.sun_declination_deg, tuning.solar_noon_minutes)
 
 func _finish_awake_night() -> void:
+	if weather.current_time_minutes > _dawn_minutes():
+		weather.current_time_minutes = _dawn_minutes()
+		weather.advance_minutes(0.0)
 	var awake_input := night_input()
 	# 六维解释保留最后一次实际铺位；自由行动的低温和耗时仍进入整夜曲线。
 	if _night_input.is_empty():
@@ -1320,7 +1346,6 @@ func _finish_awake_night() -> void:
 	if _night_history == null:
 		_bed_minutes = weather.current_time_minutes
 		night = NightCurve.new(awake_input, tuning)
-		night.minute = tuning.night_step_min
 		night.min_warmth = warmth.body_warmth
 	else:
 		night = NightCurve.resume(awake_input, tuning, _night_history, weather.current_time_minutes - _awake_since, minf(_awake_min, warmth.body_warmth))
@@ -1890,13 +1915,15 @@ func _spend_fire_wood(n: int) -> bool:
 	return true
 
 ## 走近可采集物时先告诉玩家这是什么、怎么采（走进圈里后由操作提示接手）。
-func _update_near_item_callout(building: bool) -> void:
+func _update_near_item_callout(suppressed: bool, needs_bedding: bool) -> void:
 	var best: Interactable = null
 	var best_d := tuning.near_item_label_m
-	if not building:
+	if not suppressed:
 		for n in get_tree().get_nodes_in_group("interactables"):
 			var it := n as Interactable
-			if not (it.kind in ["grass", "bough", "birch"]) or it.uses_left == 0 or it == interaction.current or it.is_queued_for_deletion():
+			if not (it.kind in ["grass", "bough"] or (it.kind == "birch" and ui.details_open())):
+				continue
+			if it.current_prompt().is_empty() or it.is_queued_for_deletion():
 				continue
 			var d := it.global_position.distance_to(player.global_position)
 			if d < best_d:
@@ -1907,7 +1934,16 @@ func _update_near_item_callout(building: bool) -> void:
 		return
 	var titles := {"grass": Loc.t("Dry grass"), "bough": Loc.t("Spruce boughs"), "birch": Loc.t("Birch bark")}
 	var sub_line := Loc.t("Tinder · walk up, hold [E]") if best.kind == "birch" else Loc.t("Bedding · walk up, hold [E]")
-	callouts.set_callout("near_item", best.global_position + Vector3(0, 0.7, 0), titles[best.kind], sub_line, Color(0.95, 0.82, 0.45), Vector2(28.0, -58.0), 2)
+	var anchor := best.global_position + Vector3(0, 0.7, 0)
+	var camera := get_viewport().get_camera_3d()
+	# Put the label on the outside of the silhouette, including when the subject is almost behind the player.
+	var guard_width := WorldCallouts.MARKER_GUARD.x if site else WorldCallouts.PLAYER_GUARD.x
+	var gap := guard_width * 0.5 + WorldCallouts.EDGE
+	var left := camera and camera.unproject_position(anchor).x < camera.unproject_position(player.global_position).x
+	var offset := Vector2(-WorldCallouts.CARD_MAX_WIDTH - gap if left else gap, -58.0)
+	# An unfinished bed takes priority over an old snow probe in the single touch label slot.
+	var priority := 4 if needs_bedding and best.kind != "birch" else 2
+	callouts.set_callout("near_item", anchor, titles[best.kind], sub_line, Color(0.95, 0.82, 0.45), offset, priority)
 
 ## 火的状态卡：还能烧多久、怎么添柴。
 func _update_fire_callout() -> void:
@@ -2022,11 +2058,10 @@ func _enter_shelter() -> void:
 		var fig: Node3D = player.visual_node
 		if fig.has_method("set_resting"):
 			fig.set_resting(true)
-		# 模型原点在脚底、身体绕中轴：躺平后要抬高半个身体厚度，不然半截埋进床里
-		fig.global_position = site.to_global(view.figure_spot + Vector3.UP * tuning.interior_figure_lift_m)
+		# The collision body continues to settle on the terrain under the cutaway.
+		fig.top_level = true
+		fig.global_transform = view.rest_transform()
 		_set_figure_particles(false)   # 呼出的白气跟着站姿算位置，躺着时会飘在半空
-		# 躺着：模型的"上"指向 -Z（头朝里），脸朝上
-		fig.global_basis = site.global_basis * Basis(Vector3.RIGHT, -PI * 0.5)
 		if rig:
 			rig.lens_suspended = true
 			# shader 只淡掉比焦点近 1.2 m 以上的东西：把焦点往后推 1.2 m，切面前面的树（树井的那棵）才全部消失
@@ -2038,7 +2073,7 @@ func _enter_shelter() -> void:
 		callouts.card_limit = 4
 		var i := 0
 		for l: Array in view.labels():
-			callouts.set_callout("section_%d" % i, site.to_global(l[0]), l[1], l[2], Color(0.72, 0.86, 1.0), Vector2(30.0, -50.0), 5)
+			callouts.set_callout("section_%d" % i, view.to_global(l[0]), l[1], l[2], Color(0.72, 0.86, 1.0), Vector2(30.0, -50.0), 5)
 			i += 1
 		if _compass:
 			_compass.visible = false)
@@ -2050,7 +2085,8 @@ func _update_section(focus_on: bool = true) -> void:
 	var back := 0.0
 	if site != null and _in_shelter:
 		normal = site.entrance_dir if is_instance_valid(site.windthrow_roof) else site.global_basis.x
-		back = tuning.section_cut_behind_m
+		# The root pocket uses the world trunk as its roof. Cut only in front of the bed.
+		back = 0.0 if is_instance_valid(site.windthrow_roof) else tuning.section_cut_behind_m
 	elif focus_on and site != null and rig and site.preset_id == "TreeWell" and session.focused():
 		normal = rig.global_transform.basis.z
 	normal.y = 0.0
@@ -2074,6 +2110,7 @@ func _leave_shelter() -> void:
 		return
 	_shelter_transition(func() -> void:
 		_in_shelter = false
+		player.visual_node.top_level = false
 		if player.visual_node.has_method("set_resting"):
 			player.visual_node.set_resting(false)
 		if site != null:
@@ -2168,10 +2205,15 @@ func _build_budget_line(p: ShelterPreset, first: int, roof_factor: float, wait_l
 	var daylight := weather.minutes_to_sunset()
 	var forecast := ShelterSite.remaining_minutes(p, first, roof_factor, GameRules.dig_tool(gear),
 		warmth.get_action_efficiency(), daylight, wait_left, tuning)
-	var budget := Loc.t("To finish ~%d min") % ceili(forecast.total)
+	# Five fractional stages can add up to a few microseconds over a whole minute.
+	var minutes := ceili(snappedf(forecast.total, 0.001))
+	var budget := Loc.t("To finish ~%d min") % minutes
 	if forecast.wait > 0.0:
 		budget += Loc.t(" (incl. %d min settling)") % ceili(forecast.wait)
-	var light := Loc.t("after sunset") if daylight <= 0.0 else Loc.t("%d min of daylight left") % floori(daylight)
+	var light := Loc.t("%d min of daylight left") % floori(daylight)
+	if forecast.total > daylight:
+		light = Loc.t("%s finish · %d min after sunset") % [
+			NightText.clock(weather.current_time_minutes, minutes), ceili(snappedf(forecast.total - daylight, 0.001))]
 	return budget + "  ·  " + light
 
 func _efficiency() -> float:
@@ -2209,7 +2251,9 @@ func _on_build_stage() -> Dictionary:
 	# 在雪下挖掘时人已在风外：按庇护等级 1 结算体温（倒棚施工仍暴露）
 	_skip(minutes, 1 if site.is_snow_shelter() else 0)
 	if site.is_snow_shelter():
-		dampness = minf(1.0, dampness + GameRules.dig_dampness(GameRules.dig_tool(gear), tuning))
+		var digging := site.stage() in site.builder.active_preset().digging_stages
+		var sweat := GameRules.dig_dampness(GameRules.dig_tool(gear), tuning) if digging else tuning.damp_per_dig_stage
+		dampness = minf(1.0, dampness + sweat)
 		_update_cloth_label()
 	var r := site.advance()
 	site.ready_at = weather.current_time_minutes + site.wait_before_next_stage()
@@ -2437,14 +2481,16 @@ func _update_world_callouts() -> void:
 			Color(1.0, 0.55, 0.12), Vector2(28.0, 18.0), 1)
 	elif callouts.has_callout("deadwood"):
 		callouts.remove_callout("deadwood")
-	_update_near_item_callout(building or not (ui.details_open() or _bedding_short() > 0))
+	var moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+	var needs_bedding := not building and _bedding_short() > 0
+	_update_near_item_callout(building or session.focused() or _in_shelter or moving or interaction.current != null, needs_bedding)
 	_update_fire_callout()
 	# 工地还缺垫层时标出最近的一处（不限距离：垫层点围绕出生点散布，工地可能离得很远）
-	var bedding := _nearest_bedding() if _bedding_short() > 0 and not building else null
-	if bedding:
+	var bedding := _nearest_bedding() if needs_bedding and not callouts.has_callout("near_item") else null
+	if bedding != null and bedding != interaction.current:
 		callouts.set_callout("bedding", bedding.global_position + Vector3(0, 0.7, 0), Loc.t("Bedding"),
 			Loc.t("Dry grass") if bedding.kind == "grass" else Loc.t("Spruce boughs"),
-			Color(0.55, 0.85, 0.45), Vector2(28.0, -58.0), 2)
+			Color(0.55, 0.85, 0.45), Vector2(28.0, -58.0), 4)
 	elif callouts.has_callout("bedding"):
 		callouts.remove_callout("bedding")
 	# 第二次评审：第 1 章（教程）里衣服湿了又没有火 → 标出最近的、按同一套火规则真的点得着的地方，教会"烘干"这一步
@@ -2525,7 +2571,28 @@ func _bedside_facts_line() -> String:
 	var sim_in := site.builder.build_night_sim_input(warmth)
 	var has_bed := float(sim_in.get("bedding_quality", 0.0)) > 0.5 or (site.preset_id == "Tent" and site.stage() >= 1) or bool(gear.get("pad", false))
 	var wood_n := site.pile.total("wood", inventory)
-	return GameRules.bedside_facts(has_bed, dampness, wood_n, tuning)
+	var minute := floori(weather.current_time_minutes)
+	var language := "zh" if Loc.is_zh() else "en"
+	if minute != _preview_minute or site != _preview_site or language != _preview_language:
+		_preview_text = sleep_heat_preview()
+		_preview_minute = minute
+		_preview_site = site
+		_preview_language = language
+	return GameRules.bedside_facts(has_bed, dampness, wood_n, tuning) + "\n" + _preview_text
+
+func sleep_heat_preview() -> String:
+	var input := _sleep_input()
+	var sample: NightCurve
+	if _night_history:
+		sample = NightCurve.resume(input, tuning, _night_history, weather.current_time_minutes - _awake_since, _awake_min)
+	else:
+		sample = NightCurve.new(input, tuning)
+	return NightText.bed_heat(sample.bed_heat_facts())
+
+func _sleep_input(bind_fire: bool = false) -> Dictionary:
+	var input := night_input(bind_fire)
+	input["night_snowfall"] = weather.atmosphere.snowfall
+	return input
 
 ## 水平方向向量 → "north" / "south-east" 等（世界约定：-Z = 北，+X = 东）。
 func _dir_word(v: Vector3) -> String:
@@ -2548,34 +2615,36 @@ func _hud_rects() -> Array[Rect2]:
 
 ## 火（用户定调：所有庇护所同一条规则）：睡的地方附近有火堆，它就留到夜里，烧的是你的柴堆。
 ## 完工倒棚的反射火已经在 input 里；这里处理其它情况。雪洞里仍不能生火（D3），火在外面。
-func _add_campfire_to_night(input: Dictionary) -> void:
+func _add_campfire_to_night(input: Dictionary, bind_fire: bool) -> void:
 	input["fire_lit"] = false
 	input["fire_held"] = false
 	input["auto_feed_initial"] = false
 	var at_bed := _inside_site() and site.stage() > 0
 	input["use_site_stock"] = at_bed
 	input["firewood_logs"] = float(inventory.wood + (site.pile.amount("wood") if at_bed else 0))
-	_night_fire = null
 	var bed := site.global_position if at_bed else player.global_position
 	var best: Campfire = null
 	var best_d := tuning.night_fire_reach_m
-	for f in get_tree().get_nodes_in_group("campfires"):
+	for f: Campfire in get_tree().get_nodes_in_group("campfires"):
 		if site != null and f == site.fire and site.preset_id == "Tent" and not at_bed:
 			continue
-		var d := Vector2((f as Node3D).global_position.x - bed.x, (f as Node3D).global_position.z - bed.z).length()
-		if d <= best_d and ((f as Campfire).lit or inventory.wood > 0 or (site != null and site.pile.amount("wood") > 0)):
+		var d := Vector2(f.global_position.x - bed.x, f.global_position.z - bed.z).length()
+		if d > tuning.night_fire_reach_m or (not f.lit and float(input.firewood_logs) <= 0.0):
+			continue
+		if best == null or (f.lit and not best.lit) or (f.lit == best.lit and d < best_d):
 			best_d = d
-			best = f as Campfire
+			best = f
+	if bind_fire:
+		_night_fire = best
 	if best == null:
 		return
-	_night_fire = best
 	var p := best.global_position
 	input["campfire_near"] = true
 	input["fire_lit"] = best.lit
 	input["fire_minutes_left"] = best.fuel_minutes if best.lit else 0.0
 	input["fire_exposure"] = 0.0 if at_bed and site.preset_id == "Tent" and best == site.fire else fire_exposure_at(p)
 
-func night_input() -> Dictionary:
+func night_input(bind_fire: bool = false) -> Dictionary:
 	var input: Dictionary
 	if site == null or site.stage() == 0 or not _inside_site():
 		var p := player.global_position
@@ -2632,7 +2701,7 @@ func night_input() -> Dictionary:
 			input["fuel_hours"] = float(logs_t) * tuning.tent_fire_hours_per_log
 			input["fire_exposure"] = 0.0
 			input["has_reflector_wall"] = false
-	_add_campfire_to_night(input)
+	_add_campfire_to_night(input, bind_fire)
 	input["starting_warmth"] = warmth.body_warmth
 	input["prewarmed"] = prewarmed
 	input["dampness"] = dampness   # R1：入睡时受潮进入过夜结算
@@ -2648,6 +2717,6 @@ func night_input() -> Dictionary:
 	input["night_temp_c"] = weather.night_temp_c()
 	# 夜晚到明天日出为止（早睡要熬更久）；日落前那段还没到夜间气温
 	var sunrise := _dawn_minutes()
-	input["night_hours"] = maxf(sunrise - weather.current_time_minutes, 60.0) / 60.0
+	input["night_hours"] = maxf(sunrise - weather.current_time_minutes, 0.0) / 60.0
 	input["daylight_minutes"] = maxf(weather.minutes_to_sunset(), 0.0)
 	return input

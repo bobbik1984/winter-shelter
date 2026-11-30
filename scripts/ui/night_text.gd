@@ -52,7 +52,10 @@ static func action_label(a: String, n: NightCurve, t: Tuning) -> String:
 		NightCurve.ACT_ADD_WOOD:
 			var logs := mini(n.stock_logs, t.night_add_wood_logs)
 			return (Loc.t("Stoke the tent stove: %d logs, +%d min (%d left)") if n._shelter == "Tent" else Loc.t("Tend the fire at the opening: %d logs, +%d min (%d left)")) % [logs, int(round(logs * n.log_minutes)), n.stock_logs - logs]
-		NightCurve.ACT_EXERCISE: return Loc.t("Move in your bedding (+%d warmth net, 10 min; costs sleep)") % int(round(minf(t.warmth_max, n.warmth - n.loss_per_hour() / 6.0 + n.exercise_gain()) - n.warmth))
+		NightCurve.ACT_EXERCISE:
+			var minutes := n.exercise_minutes()
+			var gain := minf(t.warmth_max, n.warmth - n.loss_per_hour() * minutes / 60.0 + n.exercise_gain()) - n.warmth
+			return Loc.t("Move in your bedding (%+d warmth net, %d min; costs sleep)") % [roundi(gain), ceili(minutes)]
 		NightCurve.ACT_CLEAR_VENT: return Loc.t("Poke the vent clear")
 		NightCurve.ACT_KNOCK_SNOW: return Loc.t("Knock the snow off the roof")
 		NightCurve.ACT_DRY_SOCKS: return Loc.t("Dry your socks and boots by the fire")
@@ -104,46 +107,55 @@ static func timeline(res: Dictionary, bed_minutes: float) -> String:
 
 static func title(res: Dictionary, wet: bool) -> String:
 	match String(res["outcome"]):
-		"SAFE": return Loc.t("SURVIVED COZY")
+		"SAFE":
+			for event: Dictionary in res.get("timeline", []):
+				if event.kind == "event" and event.id in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL]:
+					return Loc.t("SAFE AT DAWN AFTER A COLD WAKE")
+			return Loc.t("SURVIVED COZY")
 		"COLD": return Loc.t("SURVIVED, COLD")
 	if String(res["cause"]) == "suffocated":
 		return Loc.t("SUFFOCATED")
 	return Loc.t("SOAKED THROUGH") if wet else Loc.t("SEVERE HYPOTHERMIA")
 
-## 这一夜热量主要从哪里漏掉：说具体原因，不说"Heat"这种分数名（第三次评审）。
-static func heat_leak(input: Dictionary, res: Dictionary, weakest_axis: String, t: Tuning) -> String:
-	if NightSimulator.wet_fraction(float(res.get("end_damp", input.get("dampness", 0.0))), t) > 0.5:
-		return Loc.t("wet clothes")
-	if String(input.get("shelter_type", "None")) == "None":
-		return Loc.t("no shelter at all")
-	if float(input.get("completion_ratio", 1.0)) < 1.0:
-		return Loc.t("an unfinished shelter")
-	if bool(res.get("had_fire", false)) and float(res.get("fire_out_at", -1.0)) >= 0.0 and int(res.get("logs_left", 0)) <= 0:
-		return Loc.t("a fire that ran out of wood")
-	match weakest_axis:
-		"site": return Loc.t("wind getting into the entrance")
-		"structure": return Loc.t("a thin roof")
-		"insulation": return Loc.t("thin bedding under you")
-		"isolation": return Loc.t("cold air pooling around your bed")
-		"air": return Loc.t("the vent you had to keep open")
-		"heat":
-			if not bool(input.get("prewarmed", false)) and not bool(res.get("had_fire", false)):
-				return Loc.t("no fire or hot drink before bed")
-			return Loc.t("thin snow walls")
-	return Loc.t("the cold")
+## The two losses and the heat offset are warmth points per game hour at this moment.
+static func bed_heat(facts: Dictionary) -> String:
+	var loss := Loc.t("Air and ground −%.1f warmth/h") % float(facts.loss)
+	if float(facts.wet) > 0.0:
+		loss += Loc.t(" · wet clothing −%.1f/h") % float(facts.wet)
+	return loss + "\n" + fire_at_bed(facts)
 
-static func conclusion(res: Dictionary, weakest: String) -> String:
+static func fire_at_bed(facts: Dictionary) -> String:
+	if facts.reach == "outside":
+		if facts.state == "burning":
+			return Loc.t("The fire is burning outside. Its heat cannot reach this bed.")
+		return Loc.t("Even a lit doorway fire cannot warm this enclosed bed.")
+	var reach := Loc.t("Fire can warm the bed.")
+	if facts.reach == "opening":
+		reach = Loc.t("Fire warms only the open side.")
+	elif facts.reach == "reflector":
+		reach = Loc.t("The reflector directs fire heat toward the bed.")
+	var status: String
+	match facts.state:
+		"burning":
+			status = Loc.t("+%.1f warmth/h · about %d min of fuel alight.") % [float(facts.fire), ceili(float(facts.fuel_minutes))]
+		"wind":
+			status = Loc.t("Too exposed to wind to keep a fire lit here.")
+		"out", "unlit":
+			status = Loc.t("Fire out · spare wood available.") if int(facts.wood_left) > 0 else Loc.t("Fire out · no spare wood.")
+		_:
+			status = Loc.t("No burning fire within reach.")
+	return reach + " " + status
+
+static func conclusion(res: Dictionary) -> String:
 	var lo := int(res["min_warmth"])
 	var w := int(res["wakes"])
 	match String(res["outcome"]):
 		"SAFE": return Loc.t("You made it to dawn in good condition. Lowest body warmth %d.") % lo
 		"COLD":
-			if w == 1:
-				return Loc.t("You made it to dawn, but it was a hard night: lowest body warmth %d, woke once. Biggest heat leak: %s.") % [lo, weakest]
-			return Loc.t("You made it to dawn, but it was a hard night: lowest body warmth %d, woke %d times. Biggest heat leak: %s.") % [lo, w, weakest]
+			return Loc.t("Lowest warmth %d · unplanned wakes %d.") % [lo, w]
 	if String(res["cause"]) == "suffocated":
 		return Loc.t("The air ran out in a shelter with no vent. You woke with the warning and went back to sleep.")
-	return Loc.t("Your body warmth fell to %d — severe hypothermia. Biggest heat leak: %s.") % [lo, weakest]
+	return Loc.t("Your warmth fell to %d. You suffered severe hypothermia.") % lo
 
 ## "三样只受一样"（[OB]）：同时承受了冷 / 睡地面 / 湿中的两样以上。
 static func three_comforts(input: Dictionary, res: Dictionary, t: Tuning) -> String:

@@ -20,23 +20,26 @@ const PIT := Color(0.27, 0.38, 0.60)
 ## Blender 生成的剖面模型（tools/blender/build_shelters.py）：切开的一半 + 烘好的光照（顶点色），不受光直接画。
 ## 没有模型文件时用下面的程序化几何（旧版）。
 const SECTION_DIR := "res://assets/models/shelters/"
-## 每种模型里：人躺的位置（脚，局部坐标）、相机瞄准点、相机距离、有没有蜡烛、相机俯角（度）。和 build_shelters.py 的尺寸对应。
+## 每种模型里：相机瞄准点、相机距离、有没有蜡烛、相机俯角（度）。和 build_shelters.py 的尺寸对应。
 ## 斜顶棚（岩檐、倒木）俯角低一点，才看得到顶下面。
 const MODEL_VIEW := {
-	"RaisedCave": [Vector3(-0.55, 0.52, 0.25), Vector3(0.0, 0.75, 0.3), 6.4, true, 24.0],
-	"BasicCave": [Vector3(-0.55, 0.08, 0.5), Vector3(0.0, 0.75, 0.3), 6.4, true, 24.0],
-	"Quinzhee": [Vector3(-0.6, 0.08, 0.6), Vector3(0.0, 0.6, 0.4), 5.9, true, 24.0],
-	"SnowTrench": [Vector3(-0.3, 0.15, 0.3), Vector3(0.0, 0.5, -0.5), 5.3, true, 24.0],
-	"TreeWell": [Vector3(-0.85, 0.14, 0.5), Vector3(0.0, 1.3, 0.2), 7.8, true, 20.0],
-	"LeanTo": [Vector3(-0.6, 0.08, 0.55), Vector3(0.0, 0.7, 0.6), 6.8, false, 18.0],
-	"RockOverhang": [Vector3(-0.55, 0.1, 0.6), Vector3(0.0, 0.85, -0.3), 6.4, false, 12.0],
-	"FallenLog": [Vector3(-0.4, 0.08, 0.6), Vector3(0.0, 0.7, 0.1), 6.4, false, 12.0],
+	"RaisedCave": [Vector3(-0.25, 0.72, 0.20), 5.4, true, 10.0],
+	"BasicCave": [Vector3(0.0, 0.75, 0.3), 6.4, true, 24.0],
+	"Quinzhee": [Vector3(0.0, 0.6, 0.4), 5.9, true, 24.0],
+	"SnowTrench": [Vector3(0.0, 0.5, -0.5), 5.3, true, 24.0],
+	"TreeWell": [Vector3(-0.25, 0.95, 0.05), 6.8, true, 8.0],
+	"LeanTo": [Vector3(0.0, 0.7, 0.6), 6.8, false, 18.0],
+	"RockOverhang": [Vector3(0.0, 0.85, -0.3), 6.4, false, 12.0],
+	"FallenLog": [Vector3(0.0, 0.7, 0.1), 6.4, false, 12.0],
 }
 
 var camera: Camera3D
 var _model := false
-## 人躺在哪（局部坐标，脚的位置）；头朝 -Z。
-var figure_spot := Vector3(-0.42, 0.25, 0.75)
+## Occupied bed support in section-local space. The hiker faces local +Z when standing.
+const HIKER_HEAD_CENTER := 1.60
+const HIKER_BACK_DEPTH := 0.16
+var foot_support := Vector3.ZERO
+var head_support := Vector3.FORWARD * HIKER_HEAD_CENTER
 var _preset := ""
 var _vents := 0
 var _mat: StandardMaterial3D
@@ -46,9 +49,11 @@ var _candle_pos := Vector3.ZERO
 
 ## The root plate already exists in the world. Frame its open side and the
 ## actual bedding instead of substituting the freestanding A-frame cutaway.
-func build_windthrow_view(bed_y: float) -> void:
+func build_windthrow_view(foot: Vector3, head: Vector3) -> void:
 	_preset = "Windthrow"
-	figure_spot = Vector3(0.0, bed_y + 0.14, 0.55)
+	foot_support = foot
+	head_support = head
+	var bed_y := (foot.y + head.y) * 0.5
 	camera = Camera3D.new()
 	camera.fov = 38.0
 	camera.position = Vector3(0.9, bed_y + 1.6, 4.6)
@@ -76,49 +81,49 @@ func build(preset: String, finished: bool, vents: int) -> void:
 			# 高床占后半，前半低下去是冷气坑（雪面以上画不出真的坑，用深色台阶表示）
 			_box(Vector3(-0.8, 0.2, -0.65), Vector3(0.8, 0.2, 1.0), SNOW_IN * 1.25)
 			_box(Vector3(-0.72, 0.012, 1.0), Vector3(0.72, 0.012, 0.6), PIT)
-			figure_spot = Vector3(-0.55, 0.5, 0.2)
+
 			_bed(-0.55, 0.42, -0.65)
 			_vent_pipe(0.1, 1.45, 2.1)
 		"BasicCave":
 			_candle = finished
 			_candle_pos = Vector3(-1.15, 0.16, -1.1)
 			_snow_dome(1.75, 1.6, 1.3, 0.6, 0.6)
-			figure_spot = Vector3(-0.55, 0.14, 0.45)
+
 			_bed(-0.55, 0.05, -0.4)
 			_vent_pipe(0.1, 1.3, 1.95)
 		"Quinzhee":
 			_snow_dome(1.95, 1.8, 1.4, 0.55, 0.5)
-			figure_spot = Vector3(-0.6, 0.14, 0.55)
+
 			_bed(-0.6, 0.05, -0.3)
 			_vent_pipe(0.0, 1.4, 2.0)
 		"SnowTrench":
 			_trench()
-			figure_spot = Vector3(-0.3, 0.14, 0.6)
+
 			_bed(-0.3, 0.05, -0.3, 0.24)
 		"TreeWell":
 			_snow_dome(1.7, 1.6, 1.0, 0.6, 0.5, THATCH)
 			_half_cone(1.75, 0.95, 2.3, THATCH)
 			_cyl(Vector3(0, 0, 0), Vector3(0, 2.6, 0), 0.17, WOOD)
-			figure_spot = Vector3(-0.8, 0.14, 0.55)
+
 			_bed(-0.8, 0.05, -0.3)
 		"LeanTo":
 			_slant_section(1.8, -1.5, 0.25, 1.5, 1.75, THATCH, 0.18)
 			_half_floor(2.0, 1.8, BOUGH)
-			figure_spot = Vector3(-0.6, 0.14, 0.45)
+
 			_bed(-0.6, 0.05, -0.35)
 			aim = Vector3(0.0, 0.6, 0.2)
 		"RockOverhang":
 			_rock_back()
 			_slant_section(1.9, -1.4, 1.0, 1.5, 1.5, THATCH, 0.16)
 			_half_floor(2.0, 1.9, BOUGH)
-			figure_spot = Vector3(-0.6, 0.14, 0.45)
+
 			_bed(-0.6, 0.05, -0.35)
 			aim = Vector3(0.0, 0.6, 0.1)
 		"FallenLog":
 			_a_frame_section(1.25, 1.05, -1.7, 1.7)
 			_cyl(Vector3(0, 1.05, -2.1), Vector3(0, 1.12, 2.5), 0.2, WOOD)
 			_half_floor(1.9, 1.25, BOUGH)
-			figure_spot = Vector3(-0.55, 0.14, 0.5)
+
 			_bed(-0.55, 0.05, -0.3)
 		_:
 			_snow_dome(1.75, 1.6, 1.3, 0.6, 0.6)
@@ -138,11 +143,11 @@ func build(preset: String, finished: bool, vents: int) -> void:
 			m.material_override = _mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var v: Array = MODEL_VIEW[preset]
-		figure_spot = v[0]
-		aim = v[1]
-		dist = v[2]
-		_candle = bool(v[3]) and finished
-		elev_deg = v[4]
+		_fit_occupied_bed(inst)
+		aim = v[0]
+		dist = v[1]
+		_candle = bool(v[2]) and finished
+		elev_deg = v[3]
 	else:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _st.commit()
@@ -155,15 +160,62 @@ func build(preset: String, finished: bool, vents: int) -> void:
 	camera.far = 1400.0
 	var elev := deg_to_rad(elev_deg)
 	camera.position = aim + Vector3(cos(elev) * dist, sin(elev) * dist, -0.9)
+	if preset in ["RaisedCave", "TreeWell"]:
+		# Look straight through the cut below the snow roof and the lowest branches.
+		camera.position.z = aim.z
 	add_child(camera)
 	camera.look_at(to_global(aim), Vector3.UP)
+
+## Flatten the empty sack and pillow under the occupied body. Their GLB mesh
+## bounds, including the high bench, are in the model's own bed frame.
+func _fit_occupied_bed(inst: Node3D) -> void:
+	var bed := inst.find_child("sec_bed", true, false) as MeshInstance3D
+	var bag := inst.find_child("sec_bag", true, false) as MeshInstance3D
+	var pillow := inst.find_child("sec_pillow", true, false) as MeshInstance3D
+	if bed == null or bag == null or pillow == null:
+		return  # Procedural fallback anchors were set by _bed.
+	if _preset in ["RaisedCave", "Quinzhee"]:
+		# The original half-dome narrows through the pillow. Enlarge the rear
+		# chamber while keeping the entrance lip in place and the bench over its pit.
+		for name_: String in ["sec_mound", "sec_vent", "sec_sticks"]:
+			var part := inst.find_child(name_, true, false) as MeshInstance3D
+			if part != null:
+				part.scale.z *= 1.25
+				part.position.z -= 0.45
+	var surface: AABB = bed.transform * bed.get_aabb()
+	if _preset == "LeanTo":
+		# The roof drops to the snow at the rear. Slide bedding toward the open
+		# ridge and put the pillow at its high end so both boots and hood clear it.
+		for mesh: MeshInstance3D in [bag, pillow]:
+			mesh.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * mesh.transform
+			mesh.position += 2.0 * Vector3(surface.get_center().x, 0.0, surface.get_center().z)
+		for mesh: MeshInstance3D in [bed, bag, pillow]:
+			mesh.position.z += 0.55
+		surface = bed.transform * bed.get_aabb()
+	for mesh: MeshInstance3D in [bag, pillow]:
+		var bounds := mesh.get_aabb()
+		mesh.scale.y *= 0.20
+		mesh.position.y += surface.end.y - (mesh.transform * bounds).position.y
+	var pad: AABB = bag.transform * bag.get_aabb()
+	var cushion: AABB = pillow.transform * pillow.get_aabb()
+	head_support = Vector3(cushion.get_center().x, pad.end.y, cushion.get_center().z)
+	var toward_foot := surface.get_center() - head_support
+	toward_foot.y = 0.0
+	foot_support = head_support + toward_foot.normalized() * HIKER_HEAD_CENTER
+
+func rest_transform() -> Transform3D:
+	var length_axis := foot_support.direction_to(head_support)
+	var cross_axis := length_axis.cross(Vector3.UP).normalized()
+	var up := cross_axis.cross(length_axis).normalized()
+	var bed_basis := Basis(cross_axis, length_axis, up)
+	return global_transform * Transform3D(bed_basis, foot_support + up * HIKER_BACK_DEPTH)
 
 ## 剖面标注：[局部位置, 标题, 副标题]，每种庇护所写它真正有的东西。
 func labels() -> Array:
 	match _preset:
 		"Windthrow":
 			return [[Vector3(0,1.6,-0.5), Loc.t("Fallen log ridge"), Loc.t("Open at the front")],
-				[figure_spot, Loc.t("Bough bed"), Loc.t("Keeps you off the snow")]]
+				[(head_support + foot_support) * 0.5, Loc.t("Bough bed"), Loc.t("Keeps you off the snow")]]
 		"RaisedCave":
 			var out := [[Vector3(-0.3, 0.45, -0.7), Loc.t("Raised sleeping platform"), Loc.t("Stay above cold air")],
 				[Vector3(0, 0.02, 0.9), Loc.t("Cold-air pit"), Loc.t("Traps cold air (lower)")],
@@ -375,10 +427,12 @@ func _half_floor(rz: float, rx: float, base: Color) -> void:
 		var p1 := Vector3(-sin(a1) * rx, 0.01, cos(a1) * rz)
 		_v(c, _inner_col(c, base)); _v(p0, _inner_col(p0, base)); _v(p1, _inner_col(p1, base))
 
-## 枝条垫 + 睡袋。人躺在 figure_spot，头朝 -Z。
+## Procedural fallback uses the same surface as its visible bed.
 func _bed(x: float, y: float, z: float, half_w: float = 0.36) -> void:
 	_box(Vector3(x, y + 0.02, z), Vector3(half_w, 0.03, 1.0), BOUGH)
-	_box(Vector3(x, y + 0.07, z - 0.05), Vector3(half_w * 0.62, 0.035, 0.85), BAG)
+	_box(Vector3(x, y + 0.06, z - 0.05), Vector3(half_w * 0.62, 0.01, 0.85), BAG)
+	head_support = Vector3(x, y + 0.07, z - 0.8)
+	foot_support = head_support + Vector3.BACK * HIKER_HEAD_CENTER
 
 func _vent_pipe(z: float, y0: float, y1: float) -> void:
 	if _vents <= 0:

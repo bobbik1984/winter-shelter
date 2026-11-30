@@ -175,7 +175,9 @@ func _survey() -> void:
 	await _shot("probed")
 
 ## Limit the chapter bot's normal placement preview to the prescribed spot.
-func _candidates(_preset: String) -> Array:
+func _candidates(preset: String) -> Array:
+	if review_case == "treewell":
+		return super._candidates(preset)
 	return [_surface(pair[review_case])]
 
 func _walk(to: Vector3) -> void:
@@ -184,7 +186,7 @@ func _walk(to: Vector3) -> void:
 	budget_walk_minutes += d.weather.current_time_minutes - before
 
 func _overnight() -> void:
-	var preset := "SnowTrench" if review_case == "near" else "RaisedCave"
+	var preset: String = {"near":"SnowTrench", "far":"RaisedCave", "treewell":"TreeWell"}[review_case]
 	if not _check(preset in LevelState.available_presets(Records.learned_shelters()), "fresh builder must offer " + preset):
 		return
 	var recipe: ShelterPreset = ShelterPreset.create_all_presets()[preset]
@@ -196,7 +198,8 @@ func _overnight() -> void:
 		await _gather(key, mini(costs[key], _cap(key)))
 	if not _check(await _place(preset, false), "production preview must place " + preset + " at " + review_case):
 		return
-	_check(_xz(d.site.global_position).distance_to(pair[review_case]) < 0.3, "built at wrong site")
+	if review_case != "treewell":
+		_check(_xz(d.site.global_position).distance_to(pair[review_case]) < 0.3, "built at wrong site")
 	await _stages(preset, costs.bedding, costs.wood)
 	if not _check(d.site.is_complete(), "finish all construction stages"):
 		return
@@ -206,10 +209,26 @@ func _overnight() -> void:
 	_back_to_site()
 	_walk(d.site.global_position)
 	_check(not _late(), "route must have time left after preparation")
-	var bedtime: String = d.weather.clock_string()
 	var wood := _have("wood")
 	var bedding := _have("bedding")
-	d._sleep(false)
+	# Return to the normal exploration HUD so the same pre-sleep text is on screen.
+	if d.session.focused():
+		d._step_back()
+	for i in 6: await physics_frame
+	var bedside := d.ui.find_child("ShelterLine", true, false) as Label
+	var reach := Loc.t("Fire warms only the open side.") if preset != "RaisedCave" else Loc.t("Even a lit doorway fire cannot warm this enclosed bed.")
+	var closed_fire := Loc.t("The fire is burning outside. Its heat cannot reach this bed.")
+	if _check(bedside != null and bedside.is_visible_in_tree(), "bedside facts visible before sleep"):
+		_check(bedside.text.contains(reach) or (preset == "RaisedCave" and bedside.text.contains(closed_fire)), "bedside explains fire reach")
+		print("BEDSIDE ", review_case, " ", bedside.text)
+		if not _arg("out", "").is_empty():
+			await RenderingServer.frame_post_draw
+			var bedside_path := _arg("out", "").path_join("bedside_" + review_case + ".png")
+			_check(root.get_texture().get_image().save_png(bedside_path) == OK, "capture visible pre-sleep HUD")
+	var bedtime: String = d.weather.clock_string()
+	d._request_sleep()
+	if d.state == GameDirector.State.PLAYING and d._sleep_confirm_t > 0.0:
+		d._request_sleep()
 	if not _check(d.state == GameDirector.State.NIGHT_FADE, "go to bed through the director"):
 		return
 	d._begin_night()
@@ -234,12 +253,20 @@ func _overnight() -> void:
 		if entry.kind == "event":
 			events.append([entry.minute, entry.id])
 	print("U2 NIGHT ", JSON.stringify({"route":review_case, "preset":preset, "trial_seed":LevelState.game_seed,
-		"done":done, "bedtime":bedtime, "budget_walk_m":walked,
+		"done":done, "bedtime":bedtime, "construction_min":construction_minutes,
+		"dig_tool":GameRules.dig_tool(d.gear), "budget_walk_m":walked,
 		"budget_walk_game_min":budget_walk_minutes, "site_returns":trips, "spare_wood":wood,
 		"spare_bedding":bedding, "bedding_quality":d._night_input.get("bedding_quality"),
 		"min_warmth":night.min_warmth, "wakes":night.wakes, "events":events, "outcome":night.outcome}))
 	_check(LevelState.unlocks_next(night.outcome), "prepared " + review_case + " route must survive the night")
-	await _review_morning(night, preset, bedtime)
+	if review_case == "treewell":
+		for i in 3: await process_frame
+		var heat := d.ui.find_child("ReportBedHeat", true, false) as Label
+		if _check(heat != null and heat.is_visible_in_tree() and not heat.text.is_empty(), "chapter two report explains heat at the bed"):
+			print("TREEWELL MORNING ", heat.text)
+		await _shot("morning_treewell")
+	else:
+		await _review_morning(night, preset, bedtime)
 
 func _click(button: Button) -> void:
 	var point := button.get_global_rect().get_center()
@@ -276,6 +303,9 @@ func _review_morning(night: Dictionary, preset: String, bedtime: String) -> void
 	_check(lines.size() == 3, "three visible moments")
 	_check(not reason.text.is_empty() and reason.is_visible_in_tree(), "visible cause")
 	_check(not advice.text.is_empty() and advice.is_visible_in_tree(), "visible next change")
+	var heat := d.ui.find_child("CampBedHeat", true, false) as Label
+	if _check(heat != null and heat.is_visible_in_tree() and not heat.text.is_empty(), "bed heat in compact morning report"):
+		print("CAMP HEAT ", review_case, " ", heat.text)
 	_check(retry.is_visible_in_tree() and not retry.disabled, "same map button available")
 	_check(not details.is_visible_in_tree(), "six scores start folded")
 	_check(bedtime in "\n".join(lines), "actual bedtime appears in the morning")
@@ -362,7 +392,8 @@ func _run() -> void:
 	if review_case == "maps":
 		_list_maps()
 		return
-	LevelState.begin(1, int(_arg("seed", "-1")), 2, int(_arg("map", "0")))
+	var forest := review_case == "treewell"
+	LevelState.begin(2 if forest else 1, int(_arg("seed", "-1")), 1 if forest else 2, int(_arg("map", "0")))
 	var scene := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MainLevel
 	root.add_child(scene)
 	current_scene = scene
@@ -376,7 +407,10 @@ func _run() -> void:
 	pair = MapLayout.get_layout().get("camp_pair", {})
 	print("U2 MAP index=", LevelState.map_index, " seed=", LevelState.game_seed,
 		" valley=", TerrainHeight.SEED, " wind_rotation=", TerrainHeight.ROTATION_DEG, " case=", review_case)
-	if _check(pair.get("near") is Vector2 and pair.get("far") is Vector2, "stage two needs two world-space sites"):
+	if forest:
+		if _check(GameRules.dig_tool(d.gear) == "pot", "forest run starts with pot and no shovel"):
+			await _overnight()
+	elif _check(pair.get("near") is Vector2 and pair.get("far") is Vector2, "stage two needs two world-space sites"):
 		_inspect()
 		match review_case:
 			"frame":

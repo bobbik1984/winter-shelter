@@ -13,6 +13,8 @@ extends Resource
 @export var stage_costs: Array = [{}, {}, {}, {}, {}]
 ## 每阶占总工时的比例（空 = 平均）。雪堆屋堆雪最费力，通风孔只要几分钟。
 @export var stage_weights: Array = []
+## [GAME] 从 0 开始编号。只有实际开挖、铲运积雪的工序受挖雪工具影响。
+@export var digging_stages := PackedInt32Array()
 ## 这一阶开工前要等多久（游戏分钟，空 = 不等）。雪堆屋：堆好的雪要凝结才能掏空。
 @export var stage_wait_minutes: Array = []
 @export var min_snow_depth: float = 2.0       ## [REAL]->[TUNE] 最低雪深门槛 (m)
@@ -45,6 +47,7 @@ static func create_all_presets() -> Dictionary:
 	raised.min_snow_depth = 2.0
 	raised.allows_open_fire = false
 	raised.build_minutes_total = 105.0
+	raised.digging_stages = PackedInt32Array([0, 1])
 	raised.wood_cost = 1
 	raised.bedding_cost = 2
 	raised.stage_costs = [{}, {}, {"bedding": 3, "wood": 2}, {"wood": 1}, {"bedding": 1}]
@@ -62,6 +65,7 @@ static func create_all_presets() -> Dictionary:
 	basic.min_snow_depth = 1.5
 	basic.allows_open_fire = false
 	basic.build_minutes_total = 80.0
+	basic.digging_stages = PackedInt32Array([0, 1])
 	basic.wood_cost = 0
 	basic.bedding_cost = 2
 	basic.stage_costs = [{}, {}, {"bedding": 3}, {"wood": 1}, {"bedding": 1}]
@@ -79,6 +83,7 @@ static func create_all_presets() -> Dictionary:
 	trench.min_snow_depth = 0.3
 	trench.allows_open_fire = false
 	trench.build_minutes_total = 55.0
+	trench.digging_stages = PackedInt32Array([0])
 	trench.wood_cost = 2
 	trench.bedding_cost = 1
 	trench.stage_costs = [{}, {}, {"bedding": 2}, {"wood": 3}, {"bedding": 1}]
@@ -139,6 +144,7 @@ static func create_all_presets() -> Dictionary:
 	quinzhee.bedding_cost = 4
 	quinzhee.stage_costs = [{}, {"wood": 2}, {}, {"wood": 1}, {"bedding": 4}]
 	quinzhee.stage_weights = [0.45, 0.1, 0.35, 0.05, 0.05]
+	quinzhee.digging_stages = PackedInt32Array([0, 2])
 	quinzhee.stage_wait_minutes = [0.0, 0.0, 60.0, 0.0, 0.0]   ## 被 Tuning.quinzhee_set_minutes 覆盖
 	quinzhee.stage_titles = PackedStringArray([
 		"1. Heap a snow mound about 1.4 m high",

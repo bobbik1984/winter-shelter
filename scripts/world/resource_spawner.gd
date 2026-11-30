@@ -13,11 +13,10 @@ var tuning: Tuning
 var _placed: Array[Vector2] = []
 var _mat_snag: ShaderMaterial
 var _mat_birch: StandardMaterial3D
-var _mat_grass: StandardMaterial3D
+var _mat_bedding: StandardMaterial3D
 var _mat_log: ShaderMaterial
 var _mat_earth := StandardMaterial3D.new()
 var _mat_root: ShaderMaterial
-var _mat_bough: ShaderMaterial
 
 ## 由 GameDirector 注入：交互完成后的处理函数（按 kind 分发）。
 var on_harvest: Callable
@@ -82,15 +81,15 @@ func _make_materials() -> void:
 	_mat_root.set_shader_parameter("detail_strength", 0.12)
 	_mat_root.set_shader_parameter("rim_amount", 0.22)
 	_mat_root.set_shader_parameter("occlusion_fade", true)   # 翻倒的树根盘有 3 m 高，会挡住走到它后面的玩家
-	_mat_bough = _snow_mat(EnvPalette.SPRUCE, 0.3)
 	_mat_birch = StandardMaterial3D.new()
 	_mat_birch.vertex_color_use_as_albedo = true
 	_mat_birch.vertex_color_is_srgb = true
 	_mat_birch.roughness = 0.9
-	_mat_grass = StandardMaterial3D.new()
-	_mat_grass.albedo_color = EnvPalette.DRY_GRASS
-	_mat_grass.roughness = 0.95
-	_mat_grass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_bedding = StandardMaterial3D.new()
+	_mat_bedding.vertex_color_use_as_albedo = true
+	_mat_bedding.vertex_color_is_srgb = true
+	_mat_bedding.roughness = 0.95
+	_mat_bedding.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 func _snow_mat(base: Color, amount: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -214,12 +213,15 @@ func _spawn_grass(p: Vector2, i: int) -> void:
 		var q := p + Vector2(cos(k * 2.1), sin(k * 2.1)) * 0.4
 		var h := terrain.surface_height_at(q.x, q.y) if terrain else TerrainHeight.height_at(q.x, q.y)
 		centres.append(Vector3(q.x - p.x, h - root.position.y, q.y - p.y))
-	_mesh(root, PropMeshes.grass_tuft(90 + i * 3, centres), _mat_grass)
+	_mesh(root, PropMeshes.grass_tuft(90 + i * 3, centres), _mat_bedding)
 	_interactable(root, "grass", Loc.t("Gather dry grass (bedding)"), 1, 0.8)
 
 func _spawn_bough(p: Vector2, i: int) -> void:
 	var root := _root("SpruceBoughs", p)
-	_mesh(root, PropMeshes.bough_clump(100 + i), _mat_bough, TerrainHeight.hash2(i, 5, 11) * TAU)
+	var terrain := get_tree().get_first_node_in_group("terrain") as TerrainBuilder
+	if terrain:
+		root.position.y = terrain.surface_height_at(p.x, p.y)
+	_mesh(root, PropMeshes.low_spruce_boughs(100 + i), _mat_bedding, TerrainHeight.hash2(i, 5, 11) * TAU)
 	_interactable(root, "bough", Loc.t("Cut low spruce boughs (bedding)"), 2, 1.0)
 
 func _spawn_wet_log(p: Vector2, i: int) -> void:

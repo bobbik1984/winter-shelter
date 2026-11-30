@@ -1,0 +1,32 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Intel - Mesa Intel(R) UHD Graphics 620 (KBL GT2)
+
+WARNING: Screen-space ambient occlusion (SSAO) can only be enabled when using the Forward+ rendering backend.
+     at: environment_set_ssao (servers/rendering/storage/environment_storage.cpp:574)
+[FarTerrain] far trees: 1727
+WARNING: DoF blur is only available when using the Forward+ or Mobile rendering backends.
+     at: camera_attributes_set_dof_blur (servers/rendering/storage/camera_attributes_storage.cpp:70)
+POSE Quinzhee_flat slope=2 fps=24 gpu_ms=4.38399982452393
+POSE Quinzhee_slope slope=15 fps=37 gpu_ms=4.75899982452393
+POSE RockOverhang_flat slope=2 fps=52 gpu_ms=4.53499984741211
+POSE RockOverhang_slope slope=15 fps=55 gpu_ms=4.39699983596802
+POSE FallenLog_flat slope=2 fps=53 gpu_ms=4.73699998855591
+POSE FallenLog_slope slope=15 fps=52 gpu_ms=4.93900012969971
+POSE RaisedCave_flat slope=2 fps=29 gpu_ms=4.49700021743774
+POSE RaisedCave_slope slope=15 fps=55 gpu_ms=4.43900012969971
+POSE TreeWell_flat slope=2 fps=56 gpu_ms=4.57299995422363
+POSE TreeWell_slope slope=15 fps=40 gpu_ms=4.76800012588501
+POSE BasicCave_flat slope=2 fps=53 gpu_ms=4.48400020599365
+POSE BasicCave_slope slope=15 fps=50 gpu_ms=4.96799993515015
+POSE SnowTrench_flat slope=2 fps=50 gpu_ms=4.42000007629395
+POSE SnowTrench_slope slope=15 fps=54 gpu_ms=5.16800022125244
+POSE LeanTo_flat slope=2 fps=50 gpu_ms=4.8769998550415
+POSE LeanTo_slope slope=15 fps=52 gpu_ms=5.3439998626709
+POSE FallenLog_root slope=16.3 fps=47 gpu_ms=5.57399988174438
+POSE RESULT PASS checks=189
+ERROR: Texture with GL ID of 104: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:79)
+ERROR: Texture with GL ID of 105: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:79)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)

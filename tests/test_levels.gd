@@ -375,7 +375,8 @@ func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	var blow := NightReportText.level_takeaway("blowdown", PackedStringArray(["LeanTo"]), "None", "DANGEROUS", {"max_depth": 2.0}, ctx, t)
 	_check(blow.contains("15:05") and blow.contains("73 min") and blow.contains("no shelter"), "风倒区：引用开工时刻与剩余天光（%s）" % blow)
 	var l2 := NightReportText.level_takeaway("hidden_pockets", PackedStringArray(["RaisedCave"]), "RaisedCave", "DANGEROUS", {"max_depth": 2.6, "frac_cave": 0.14}, ctx, t)
-	_check(l2.contains("14%") and l2.contains("Right choice"), "隐藏深雪：引用深雪面积 14%%（%s）" % l2)
+	_check(l2.contains("14%") and l2.contains("The shelter type suited this site.") and not l2.contains("read the land right"),
+		"隐藏深雪：引用实测深雪面积 14%%，危险结局只肯定选型（%s）" % l2)
 	ctx["wind_kmh"] = 52.0
 	ctx["night_temp_c"] = -29.0
 	var l5 := NightReportText.level_takeaway("storm_mix", PackedStringArray(["LeanTo"]), "LeanTo", "SAFE", {"max_depth": 0.3}, ctx, t)

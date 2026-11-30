@@ -198,10 +198,37 @@ func run() -> Dictionary:
 	_get_up(c, t)
 	_wake_and_score(c, t)
 	_camp_morning(c, t)
+	_partial_dawn(c, t)
 	return {"passed": _passed, "failures": _failures}
+
+func _partial_dawn(c: Dictionary, t: Tuning) -> void:
+	var input: Dictionary = c.raised_dry.duplicate()
+	var span := t.night_step_min + 1.5
+	input.merge({"night_hours": span / 60.0, "fire_lit": true, "fire_minutes_left": 20.0, "fire_exposure": 0.0}, true)
+	var model := NightCurve.new(input, t)
+	var rate := model.loss_per_hour()
+	model.play(t.night_step_min)
+	model.play(10.0 * t.night_step_min)
+	_check(model.is_over() and model.timeline.is_empty() and is_equal_approx(model.minute, span) and model.playhead == model.minute, "no cold wake: fast-forward ends at the exact fractional dawn")
+	_check(is_equal_approx(model.fire_minutes, 20.0 - span) and is_equal_approx(model.warmth, float(input.starting_warmth) - rate * span / 60.0), "final partial step spends only the remaining fuel and warmth")
+	var report := NightReportText.sleeping_conditions(model.result(), {"minute": model.minute, "bed_heat": model.bed_heat_facts()}, 480.0)
+	_check(NightText.clock(480.0, span) in report.text, "the no-wake bed report uses the dawn timestamp")
+	var before := NightCurve.new(input, t)
+	before.advance_to(t.night_step_min)
+	before.wake_now()
+	before.act(NightCurve.ACT_GET_UP)
+	var resumed := NightCurve.resume(input, t, before, 0.5, before.min_warmth)
+	resumed.wake_now()
+	var gain := resumed.exercise_gain()
+	_check(resumed.act(NightCurve.ACT_EXERCISE) and is_equal_approx(resumed.minute, span) and gain < t.night_exercise_warmth, "after getting up and returning, dawn truncates a warming action and its benefit")
+	_check(not resumed.act(NightCurve.ACT_GET_UP) and resumed.exercise_gain() == 0.0, "no action can add time or warmth beyond dawn")
 
 func _camp_morning(c: Dictionary, t: Tuning) -> void:
 	const BED := 22.0 * 60.0
+	for wake_kind in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL, NightCurve.EV_FIRE_WATCH, NightCurve.EV_SELF]:
+		var safe := {"outcome": "SAFE", "timeline": [{"kind": "event", "id": wake_kind}]}
+		var expected := Loc.t("SAFE AT DAWN AFTER A COLD WAKE") if wake_kind in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL] else Loc.t("SURVIVED COZY")
+		_check(NightText.title(safe, false) == expected, "safe ending distinguishes a cold wake from a planned wake: " + wake_kind)
 	var first := {"clock": BED, "warmth": 90.0}
 	var stopped := NightCurve.run(c.cave_novent, t, "sleep")
 	var vent := NightReportText.camp_story(stopped, c.cave_novent, BED, first, "")
@@ -231,6 +258,10 @@ func _camp_morning(c: Dictionary, t: Tuning) -> void:
 	var report := NightReportText.camp_story(dried, wet_input, BED, {"clock": BED, "warmth": wet_input.starting_warmth}, "")
 	_check(NightSimulator.wet_fraction(dried.end_damp, t) <= 0.5, "clothes dry after the wake")
 	_check(report.reason == Loc.t("Your clothes were wet when the cold woke you. They kept drawing heat from you."), "morning remembers wet clothes at the wake")
+	var final_sample := {"minute": wet.minute, "bed_heat": wet.bed_heat_facts()}
+	var described := NightReportText.sleeping_conditions(dried, final_sample, BED)
+	_check(NightText.clock(BED, cold_time) in described.text and described.advice == Loc.t("Dry your layers by the fire before getting into bed."), "the thermal explanation remembers first-wake conditions after drying")
+	_check(NightReportText.sleeping_conditions({"timeline": []}, {}, BED).is_empty(), "staying awake supplies no fictional bed conditions")
 	_check(NightText.clock(BED, cold_time) in report.moments[1] and NightText.action_done(NightCurve.ACT_DRY_SOCKS) in report.moments[1], "morning links the first cold wake to the action actually taken")
 
 ## 2026-11-07：自己醒来、守火、睡眠和夜晚得分。
@@ -415,14 +446,27 @@ func _n5(c: Dictionary, t: Tuning) -> void:
 	var cave_fire: Dictionary = (c["raised_dry"] as Dictionary).duplicate()
 	cave_fire.merge({"campfire_near": true, "firewood_logs": 6.0, "fire_exposure": 0.15}, true)
 	_check(is_equal_approx(NightCurve.new(cave_fire, t).loss_per_hour(), NightCurve.new(c["raised_dry"], t).loss_per_hour()), "雪洞：火在外面，睡着时没有作用（D3）")
-	# 第三次评审后：报告说具体原因，不说分数名
-	var leak_in := {"shelter_type": "SnowTrench", "completion_ratio": 1.0, "prewarmed": true}
-	var leak_res := {"had_fire": false, "fire_out_at": -1.0, "logs_left": 0, "end_damp": 0.0}
-	_check(NightText.heat_leak(leak_in, {"end_damp": 1.0}, "heat", t) == "wet clothes", "湿透：热量漏在湿衣服")
-	_check(NightText.heat_leak({"shelter_type": "None"}, leak_res, "heat", t) == "no shelter at all", "没有庇护所")
-	_check(NightText.heat_leak({"shelter_type": "SnowTrench", "completion_ratio": 0.4}, leak_res, "heat", t) == "an unfinished shelter", "没建完")
-	_check(NightText.heat_leak(leak_in, {"had_fire": true, "fire_out_at": 300.0, "logs_left": 0, "end_damp": 0.0}, "heat", t) == "a fire that ran out of wood", "柴烧完了")
-	_check(NightText.heat_leak(leak_in, leak_res, "isolation", t).contains("cold air"), "隔冷最弱：说冷空气")
+	# Forecast and wake reports account for the same terms as an actual sleep step.
+	for preset in ["BasicCave", "RaisedCave", "Quinzhee", "SnowTrench", "TreeWell", "LeanTo", "FallenLog", "RockOverhang", "Tent", "None"]:
+		var sample := _case({"shelter_type": preset, "dampness": 0.8, "fire_lit": true,
+			"fire_minutes_left": 50.0, "fire_exposure": 0.0, "daylight_minutes": 90.0, "prewarmed": true})
+		var model := NightCurve.new(sample, t)
+		var heat := model.bed_heat_facts()
+		_check(heat.state == "burning" and heat.wet > 0.0 and is_equal_approx(heat.loss + heat.wet - heat.fire, model.loss_per_hour()), "%s thermal terms match the actual warmth rate" % preset)
+		if preset in ["BasicCave", "RaisedCave", "Quinzhee"]:
+			_check(heat.reach == "outside" and heat.fire == 0.0 and NightText.fire_at_bed(heat) == Loc.t("The fire is burning outside. Its heat cannot reach this bed."), "%s has a real exterior fire and zero bed heat" % preset)
+		else:
+			_check(heat.fire > 0.0 and (heat.reach == "opening") == (preset in ["SnowTrench", "TreeWell"]), "%s explains its actual heat reach" % preset)
+	var embers := _case({"shelter_type": "LeanTo", "campfire_near": true, "fire_minutes_left": t.night_step_min, "firewood_logs": 2, "auto_feed_initial": false, "fire_exposure": 0.0})
+	var fire := NightCurve.new(embers, t)
+	fire.advance_to(t.night_step_min)
+	var burned := fire.bed_heat_facts()
+	_check(burned.state == "out" and burned.wood_left == 2 and burned.fire == 0.0, "spent fuel no longer warms the bed, even with wood in reserve")
+	embers.fire_minutes_left = 0.0
+	_check(NightCurve.new(embers, t).bed_heat_facts().state == "unlit", "an unlit pit with stock is not a burning fire")
+	embers.fire_exposure = 1.0
+	embers.wind_speed_kmh = t.night_fire_wind_ref_kmh * 3.0
+	_check(NightCurve.new(embers, t).bed_heat_facts().state == "wind", "the forecast identifies wind blowout")
 	# S5：其余三种庇护所的夜晚
 	var qz := _case({"shelter_type": "Quinzhee", "snow_depth_meters": 1.4, "bedding_quality": 0.95, "vent_count": 1, "has_vent": true, "roof_thickness_meters": 0.35})
 	var rk := _case({"shelter_type": "RockOverhang", "snow_depth_meters": 0.4, "bedding_quality": 0.95, "terrain_shelter": 0.9, "wind_angle_diff": 180.0, "has_reflector_wall": true, "campfire_near": true, "firewood_logs": 6.0, "fire_exposure": 0.1})

@@ -922,7 +922,9 @@ func set_shelter_card(title: String, line: String, done: bool) -> void:
 		_shelter_card = _card(Color(1.0, 0.7, 0.35))
 		_shelter_card.name = "ShelterCard"
 		_shelter_card.position = Vector2(10, 156) if TouchMode.enabled else Vector2(32, 178)
-		_shelter_card.custom_minimum_size = Vector2(258, 0) if TouchMode.enabled else Vector2(398, 0)
+		var width := clampf(get_viewport().get_visible_rect().size.x * 0.32, 320.0, 410.0) if TouchMode.enabled else 398.0
+		_shelter_card.custom_minimum_size = Vector2(width, 0)
+		_shelter_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if TouchMode.enabled:
 			var scs := _shelter_card.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 			scs.content_margin_left = 9
@@ -931,15 +933,16 @@ func set_shelter_card(title: String, line: String, done: bool) -> void:
 			scs.content_margin_bottom = 6
 			_shelter_card.add_theme_stylebox_override("panel", scs)
 		var v := VBoxContainer.new()
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_theme_constant_override("separation", 2)
 		_shelter_card.add_child(v)
-		_shelter_title = _label("", 13 if TouchMode.enabled else 16, CREAM)
+		_shelter_title = _label("", 17 if TouchMode.enabled else 16, CREAM)
 		_shelter_title.name = "ShelterTitle"
 		v.add_child(_shelter_title)
-		_shelter_line = _label("", 11 if TouchMode.enabled else 13, MUTED)
+		_shelter_line = _label("", 15 if TouchMode.enabled else 13, CREAM)
 		_shelter_line.name = "ShelterLine"
 		_shelter_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_shelter_line.custom_minimum_size = Vector2(240, 0) if TouchMode.enabled else Vector2(370, 0)
+		_shelter_line.custom_minimum_size = Vector2(width - 18.0 if TouchMode.enabled else 370.0, 0)
 		v.add_child(_shelter_line)
 		get_child(0).add_child(_shelter_card)
 	_shelter_card.visible = title != "" and _day_hud_on
@@ -1216,6 +1219,8 @@ func _camp_summary(v: VBoxContainer, story: Dictionary) -> VBoxContainer:
 		_wrapped_line(moments, String(moment), 18, CREAM)
 	_wrapped_line(v, Loc.t("Why this happened"), 16, MUTED)
 	_wrapped_line(v, String(story["reason"]), 20, CREAM).name = "CampReason"
+	if not String(story.get("bed_heat", "")).is_empty():
+		_wrapped_line(v, String(story.bed_heat), 16, CREAM).name = "CampBedHeat"
 	_wrapped_line(v, Loc.t("Next time"), 16, AMBER)
 	_wrapped_line(v, String(story["next_try"]), 20, CREAM).name = "CampNextTry"
 	var actions := HBoxContainer.new()
@@ -1256,7 +1261,7 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var v := VBoxContainer.new()
 	# Leave room for panel padding and the scrollbar at larger accessibility scales.
-	var report_width := minf(880.0, get_viewport().get_visible_rect().size.x - 110.0) if has_camp_report else 880.0
+	var report_width := minf(880.0, get_viewport().get_visible_rect().size.x - 110.0)
 	v.custom_minimum_size = Vector2(report_width, 0)
 	v.add_theme_constant_override("separation", 4 if has_camp_report else 8)
 	var outcome := String(data["outcome"])
@@ -1272,13 +1277,7 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 	bs.content_margin_bottom = 20 if TouchMode.enabled else 24
 	board.add_theme_stylebox_override("panel", bs)
 	board.add_child(v)
-	if TouchMode.enabled or has_camp_report:
-		_scroll_wrap(board, shade, 84.0 if TouchMode.enabled else 10.0)
-	else:
-		var center := CenterContainer.new()
-		center.set_anchors_preset(Control.PRESET_FULL_RECT)
-		shade.add_child(center)
-		center.add_child(board)
+	_scroll_wrap(board, shade, 84.0 if TouchMode.enabled else 10.0)
 	_report_box = v
 	if has_camp_report:
 		v.add_child(_label(Loc.t("Morning report") + "   ·   " + Loc.t("Shelter: %s") % shelter_name, 17, MUTED))
@@ -1288,6 +1287,8 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 		v.add_child(_label(Loc.t("NIGHT REPORT  ·  JAN 14 → 15"), 13, MUTED))
 		v.add_child(_label(String(data["title"]), 36, oc))
 		v.add_child(_label(Loc.t("Shelter: %s") % shelter_name, 14, MUTED))
+		if data.has("bed_heat"):
+			_wrapped_line(v, String(data.bed_heat), 16, CREAM).name = "ReportBedHeat"
 	if String(data.get("score_line", "")) != "":
 		var sl0 := _label(String(data["score_line"]), 16, CREAM)
 		sl0.name = "ReportScore"
@@ -1333,10 +1334,7 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 		row.add_child(sl)
 		var note := _label(String(r["note"]), 13, MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if has_camp_report:
-			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		else:
-			note.custom_minimum_size = Vector2(470, 0)
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(note)
 		v.add_child(row)
 	v.add_child(HSeparator.new())

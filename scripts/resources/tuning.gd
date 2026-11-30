@@ -126,6 +126,9 @@ extends Resource
 ## 日落前就躺下：还没到夜间气温，这段时间失温 × 这个系数 [TUNE]。
 @export var night_daylight_loss_factor: float = 0.5
 @export var night_exercise_warmth: float = 10.0
+## [TUNE] 完整一轮活动或烘袜的分钟数；日出打断时收益按实际用时折算。
+@export_range(1.0, 60.0, 1.0) var night_exercise_minutes: float = 10.0
+@export_range(1.0, 60.0, 1.0) var night_dry_socks_minutes: float = 15.0
 ## N5：同一次醒来再活动，每次效果 × 这个系数 [GAME]（不能靠连按活动代替庇护所）。
 @export var night_exercise_repeat_factor: float = 0.5
 ## N5：整夜每活动一次，之后的效果 −这个比例，直到下限 [TUNE]（人会累、能量有限）。

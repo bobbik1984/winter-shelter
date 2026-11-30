@@ -24,12 +24,35 @@ func run() -> Dictionary:
 	_test_lean_to(builder, tuning)
 	_test_stage_titles(builder)
 	_test_time_budget(builder, tuning)
+	_test_digging_stages(builder, tuning)
 	builder.free()
 	return {"passed": _passed, "failures": _failures}
+
+func _test_digging_stages(builder: ShelterBuilder, tuning: Tuning) -> void:
+	# Check exact construction tasks, independently of the preset's digging list.
+	var excavation := {"RaisedCave":[0, 1], "BasicCave":[0, 1], "SnowTrench":[0], "Quinzhee":[0, 2]}
+	var site := ShelterSite.new()
+	site.builder = builder
+	for preset in builder.presets:
+		builder.select_preset(preset)
+		var digging: Array = excavation.get(preset, [])
+		for stage in ShelterBuilder.STAGES_MAX:
+			builder.current_stage = stage
+			var shovel := site.stage_minutes("shovel", tuning)
+			var pot_factor := tuning.no_shovel_dig_factor if stage in digging else 1.0
+			var hands_factor := tuning.bare_hands_dig_factor if stage in digging else 1.0
+			_check(is_equal_approx(site.stage_minutes("pot", tuning), shovel * pot_factor)
+				and is_equal_approx(site.stage_minutes("hands", tuning), shovel * hands_factor),
+				"%s 工序 %d 的工具倍率与工序类型一致" % [preset, stage + 1])
+	site.free()
 
 func _test_time_budget(builder: ShelterBuilder, tuning: Tuning) -> void:
 	var p: ShelterPreset = builder.presets["RaisedCave"]
 	var roof := tuning.quick_roof_time_factor
+	var day_cave := ShelterSite.remaining_minutes(builder.presets["BasicCave"], 0, 1.0, "pot", 1.0, INF, 0.0, tuning)
+	_check(is_equal_approx(day_cave.total, 144.0), "白天用锅建小雪洞只计两道挖雪工序，共 144 分钟")
+	var late_cave := ShelterSite.remaining_minutes(p, 0, 1.0, "pot", 1.0, 0.0, 0.0, tuning)
+	_check(is_equal_approx(late_cave.total, 343.0), "从日落开工的高床雪洞用锅工期含夜间减速，共 343 分钟")
 	var warmth_eff := 0.8
 	var site := ShelterSite.new()
 	site.builder = builder

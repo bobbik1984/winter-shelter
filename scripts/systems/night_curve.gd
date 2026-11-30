@@ -214,6 +214,10 @@ func light_left() -> float:
 
 ## 当前每小时净失温（正 = 在掉）。
 func loss_per_hour() -> float:
+	var loss := _sheltered_loss()
+	return loss - _fire_offset(loss) + _wet_loss()
+
+func _sheltered_loss() -> float:
 	var loss := base_loss
 	if minute < daylight_minutes:
 		loss *= t.night_daylight_loss_factor
@@ -221,11 +225,33 @@ func loss_per_hour() -> float:
 		loss *= t.night_snow_load_penalty
 	if minute < t.night_prewarm_hours * 60.0 and bool(input.get("prewarmed", false)):
 		loss *= t.night_prewarm_factor
-	if fire_minutes > 0.0:
-		var ff := _fire_factor()
-		loss = loss * (1.0 - ff) - ff * t.night_fire_heat_per_h
-	loss += NightSimulator.wet_fraction(dampness, t) * t.night_wet_loss_per_h
 	return loss
+
+func _wet_loss() -> float:
+	return NightSimulator.wet_fraction(dampness, t) * t.night_wet_loss_per_h
+
+func _fire_offset(loss: float) -> float:
+	return _fire_factor() * (loss + t.night_fire_heat_per_h) if fire_minutes > 0.0 else 0.0
+
+## Record the same per-hour terms used by the current sleep step, before later actions change them.
+func bed_heat_facts() -> Dictionary:
+	var loss := _sheltered_loss()
+	var reach := "bed"
+	if _fire_factor() <= 0.0:
+		reach = "outside"
+	elif _shelter in ["SnowTrench", "TreeWell"]:
+		reach = "opening"
+	elif bool(input.get("has_reflector_wall", false)):
+		reach = "reflector"
+	var state := fire_blocked
+	if has_fire_place:
+		if fire_minutes > 0.0:
+			state = "burning"
+		else:
+			state = "out" if fire_out_at >= 0.0 else "unlit"
+	return {"loss": loss, "wet": _wet_loss(), "fire": _fire_offset(loss), "reach": reach,
+		"state": state, "fuel_minutes": fire_minutes, "wood_left": stock_logs,
+		"thin_bed": float(input.get("bedding_quality", 0.0)) < t.bedding_good_threshold}
 
 ## 火对这个庇护所起多大作用 0..1。
 func _fire_factor() -> float:
@@ -266,13 +292,13 @@ func play(delta_minutes: float) -> String:
 		return ""
 	playhead = maxf(playhead, minute) + delta_minutes
 	var ev := advance_to(playhead)
-	if ev != "":
+	if ev != "" or is_over():
 		playhead = minute
 	return ev
 
 ## 推进到 target 分钟，只走完整的步；途中遇到事件就停下并返回事件 id。
 func advance_to(target: float) -> String:
-	while not is_over() and minute + t.night_step_min <= target:
+	while not is_over() and minf(minute + t.night_step_min, duration) <= target:
 		var ev := _advance_one()
 		if ev != "":
 			_pending_event = ev
@@ -280,6 +306,7 @@ func advance_to(target: float) -> String:
 			if ev in [EV_COLD, EV_CRITICAL]:
 				# Keep conditions at the wake even if the player dries off or moves later.
 				entry["shelter"] = _shelter
+				entry["bed_heat"] = bed_heat_facts()
 				entry["wet"] = NightSimulator.wet_fraction(dampness, t) > 0.5
 				entry["unfinished"] = float(input.get("completion_ratio", 1.0)) < 1.0
 				if _fire_factor() > 0.0 and fire_minutes <= 0.0 and fire_out_at >= 0.0:
@@ -297,7 +324,7 @@ func waiting() -> bool:
 	return _pending_event != ""
 
 func _advance_one() -> String:
-	var dt := t.night_step_min
+	var dt := minf(t.night_step_min, duration - minute)
 	_apply_loss(dt)
 	if _resettle_left > 0.0:
 		_resettle_left = maxf(0.0, _resettle_left - dt)
@@ -313,6 +340,8 @@ func _advance_one() -> String:
 	# 没通风管：到时没处理 → 窒息（之前一定已经闷醒过一次）
 	if vent_none and minute >= vent_fatal_due and _woke_for(EV_NO_VENT):
 		suffocated = true
+		return ""
+	if minute >= duration:
 		return ""
 	if snow_load_due <= minute and not snow_load_active and _woke_for(EV_SNOW_LOAD):
 		snow_load_active = true    # 醒过但没顶落 → 结构受损
@@ -408,20 +437,25 @@ func available_actions() -> PackedStringArray:
 ## 现在起来活动一次能回多少体温（界面显示的就是这个数）。
 func exercise_gain() -> float:
 	var fatigue := maxf(t.night_exercise_fatigue_floor, 1.0 - t.night_exercise_fatigue * float(_ex_total))
-	return t.night_exercise_warmth * pow(t.night_exercise_repeat_factor, float(_ex_this_wake)) * fatigue
+	return t.night_exercise_warmth * pow(t.night_exercise_repeat_factor, float(_ex_this_wake)) * fatigue * exercise_minutes() / t.night_exercise_minutes
+
+func exercise_minutes() -> float:
+	return clampf(duration - minute, 0.0, t.night_exercise_minutes)
 
 ## 醒着做事也要花时间：照样在失温，火照样在烧。
 func _spend(dt: float) -> void:
+	dt = minf(dt, duration - minute)
 	_apply_loss(dt)
 	if fire_minutes > 0.0:
 		fire_minutes = maxf(0.0, fire_minutes - dt)
 		if fire_minutes <= 0.0:
 			fire_out_at = minute + dt
 	minute += dt
+	playhead = minute
 
 ## 执行一个行动（每次事件可做多个，最后 ACT_SLEEP 继续）。返回是否生效。
 func act(a: String) -> bool:
-	if not (a in available_actions()):
+	if minute >= duration or not (a in available_actions()):
 		return false
 	timeline.append({"minute": minute, "kind": "action", "id": a, "warmth": warmth})
 	match a:
@@ -435,9 +469,10 @@ func act(a: String) -> bool:
 			_spend(5.0)
 		ACT_EXERCISE:
 			var gain := exercise_gain()
-			_spend(10.0)
+			var minutes := exercise_minutes()
+			_spend(minutes)
 			warmth = minf(t.warmth_max, warmth + gain)
-			dampness = minf(1.0, dampness + t.night_exercise_damp)
+			dampness = minf(1.0, dampness + t.night_exercise_damp * minutes / t.night_exercise_minutes)
 			sleep_quality -= 1
 			_ex_this_wake += 1
 			_ex_total += 1
@@ -449,9 +484,10 @@ func act(a: String) -> bool:
 			snow_load_due = INF
 			_spend(5.0)
 		ACT_DRY_SOCKS:
-			dampness = maxf(0.0, dampness - 0.3)
+			var minutes := minf(duration - minute, t.night_dry_socks_minutes)
+			dampness = maxf(0.0, dampness - 0.3 * minutes / t.night_dry_socks_minutes)
 			wet_feet_due = INF
-			_spend(15.0)
+			_spend(minutes)
 		ACT_GET_UP:
 			got_up = true
 			_ex_this_wake = 0
@@ -508,8 +544,12 @@ func _result() -> Dictionary:
 			and NightSimulator.wet_fraction(dampness, t) < 0.5:
 		# 早上衣服还湿着不算安全：靠整夜起来活动硬撑过去，体温线好看，人并不安全
 		outcome = "SAFE"
+	var final_curve := curve.duplicate()
+	var endpoint := Vector2(minute, warmth)
+	if not final_curve[-1].is_equal_approx(endpoint):
+		final_curve.append(endpoint)
 	return {"outcome": outcome, "cause": cause, "min_warmth": min_warmth, "end_warmth": warmth, "wakes": wakes + critical_wakes,
-		"sleep_quality": sleep_quality, "protection": protection, "base_loss": base_loss, "curve": curve, "timeline": timeline,
+		"sleep_quality": sleep_quality, "protection": protection, "base_loss": base_loss, "curve": final_curve, "timeline": timeline,
 		"elapsed_minutes": minute, "duration_minutes": duration,
 		"boots_frozen": NightSimulator.wet_fraction(dampness, t) > 0.5 and not has_fire_place,
 		"had_fire": has_fire_place, "fire_out_at": fire_out_at, "logs_left": stock_logs, "end_damp": dampness,

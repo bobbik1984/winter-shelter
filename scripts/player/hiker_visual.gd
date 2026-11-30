@@ -30,6 +30,8 @@ var _shiver := 0.0
 var _t := 0.0
 var _inst: Node3D
 var _current := ""
+var _resting := false
+var _carried := Vector2i.ZERO
 
 func _ready() -> void:
 	_make_materials()
@@ -133,7 +135,7 @@ func set_body_state(warmth: float, exerting: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _inst:
+	if _inst and not _resting:
 		_inst.position = Vector3(sin(_t * 41.0) * 0.012, 0, cos(_t * 37.0) * 0.008) * _shiver
 
 func _play(name_: String, blend: float = 0.2) -> void:
@@ -144,6 +146,8 @@ func _play(name_: String, blend: float = 0.2) -> void:
 
 ## 由 PlayerController 每帧调用：速度 → 走 / 站；探针 → Probe；施工 / 采集 → Dig。
 func set_motion(speed: float, probing: bool, working: bool, work_anim: String = "Dig") -> void:
+	if _resting:
+		return
 	if probing:
 		_play("Probe", 0.12)
 	elif working:
@@ -225,10 +229,11 @@ func _build_backpack() -> void:
 
 ## 背包外观随背包内容变化：每 3 根木材多挂一根原木，每份垫层一束干草。
 func set_load(wood: int, bedding: int) -> void:
+	_carried = Vector2i(wood, bedding)
 	for i in range(_logs.size()):
-		_logs[i].visible = wood > i * 3
+		_logs[i].visible = not _resting and wood > i * 3
 	for i in range(_bedding.size()):
-		_bedding[i].visible = bedding > i
+		_bedding[i].visible = not _resting and bedding > i
 
 func _build_probe() -> void:
 	var pole := _add_cylinder(Vector3(0.47, 1.05, 0.04), 0.024, 0.030, 2.10, _mat_dark)
@@ -310,8 +315,28 @@ func _add_sphere(pos: Vector3, radius: float, material: StandardMaterial3D) -> M
 
 ## 休息时卸下背包、垫卷与探针，避免大挂件盖住床铺/雪壁；离开后恢复。
 func set_resting(on: bool) -> void:
+	if _resting == on:
+		return
+	_resting = on
+	set_load(_carried.x, _carried.y)
 	if _inst == null:
 		return
+	if _anim:
+		_anim.stop()
+		_current = ""
+		var skeleton := _inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		skeleton.reset_bone_poses()
+		if on:
+			_inst.position = Vector3.ZERO
+			# Fold the elbows toward the chest instead of playing a standing idle in bed.
+			for side in [".L", ".R"]:
+				var elbow := skeleton.find_bone("forearm" + side)
+				if elbow >= 0:
+					var axis := skeleton.get_bone_global_rest(elbow).basis.inverse() * Vector3.LEFT
+					var bend := Quaternion(axis.normalized(), deg_to_rad(42.0))
+					skeleton.set_bone_pose_rotation(elbow, skeleton.get_bone_pose_rotation(elbow) * bend)
+		else:
+			_play("Idle", 0.0)
 	var hidden := StandardMaterial3D.new()
 	hidden.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	hidden.albedo_color = Color(0, 0, 0, 0)
@@ -321,7 +346,5 @@ func set_resting(on: bool) -> void:
 			continue
 		for i in mesh.mesh.get_surface_count():
 			var mat := mesh.mesh.surface_get_material(i)
-			if mat != null and mat.resource_name in ["Pack", "PackDark", "Pad", "ProbeWhite", "ProbeBlack"]:
+			if mat != null and mat.resource_name in ["Pack", "PackDark", "Pad", "ProbeWhite", "ProbeBlack", "Strap", "Metal"]:
 				mesh.set_surface_override_material(i, hidden if on else null)
-	for node in _logs + _bedding:
-		node.visible = not on

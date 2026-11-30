@@ -66,6 +66,33 @@ static func build(report: Dictionary, input: Dictionary, t: Tuning) -> Dictionar
 		lesson = Loc.t("Without any shelter the wind takes your heat all night. Even a half-finished trench is better than nothing.")
 	return {"title": title, "outcome": outcome, "rows": rows, "conclusion": conclusion, "lesson": lesson}
 
+## Prefer the conditions at the first cold wake, even if the player moved or dried off later.
+static func sleeping_conditions(res: Dictionary, last_bed: Dictionary, origin: float) -> Dictionary:
+	var sample := last_bed
+	var when := Loc.t("%s at the bed")
+	for event: Dictionary in res.get("timeline", []):
+		if event.has("bed_heat") and event.id in [NightCurve.EV_COLD, NightCurve.EV_CRITICAL]:
+			sample = event
+			when = Loc.t("%s at the first cold wake")
+			break
+	if sample.is_empty():
+		return {}
+	var facts: Dictionary = sample.bed_heat
+	var heading := when % NightText.clock(origin, float(sample.minute))
+	var fire := NightText.fire_at_bed(facts)
+	var advice := ""
+	if float(facts.wet) > 0.0:
+		advice = Loc.t("Dry your layers by the fire before getting into bed.")
+	elif bool(facts.thin_bed):
+		advice = Loc.t("Thicken the bed with dry grass or low spruce boughs.")
+	elif facts.reach == "outside":
+		advice = Loc.t("Use the outside fire to warm up before getting into bed.")
+	elif facts.state == "wind":
+		advice = Loc.t("Place the fire in the lee, within reach of the bed.")
+	elif facts.state in ["out", "unlit"]:
+		advice = Loc.t("When the fire burns low, use the wood already at your shelter to feed it.") if int(facts.wood_left) > 0 else Loc.t("Stock more dry wood beside the shelter before bed, ready to add at the next fire watch.")
+	return {"text": heading + " · " + NightText.bed_heat(facts).replace("\n", "  "), "fire": heading + " · " + fire, "advice": advice}
+
 ## First chapter, second stage. Rebuild text from the recorded night on every language switch.
 static func camp_story(res: Dictionary, input: Dictionary, origin: float, first_sleep: Dictionary, lesson: String) -> Dictionary:
 	var events: Array = res["timeline"]
@@ -143,9 +170,10 @@ static func level_takeaway(theme: String, targets: PackedStringArray, preset: St
 		"deep_drift":
 			cond = Loc.t("Deep snow (up to %.1f m) and a %d km/h wind: dig into the lee slope, entrance away from the wind.") % [mx, int(round(float(ctx.get("wind_kmh", 0.0))))]
 		"old_forest":
-			var cave_min := int(round((ShelterPreset.create_all_presets()["BasicCave"] as ShelterPreset).build_minutes_total * t.no_shovel_dig_factor))
+			var cave: ShelterPreset = ShelterPreset.create_all_presets()["BasicCave"]
+			var cave_min := roundi(ShelterSite.remaining_minutes(cave, 0, 1.0, "pot", 1.0, INF, 0.0, t).total)
 			var tw_min := int(round((ShelterPreset.create_all_presets()["TreeWell"] as ShelterPreset).build_minutes_total))
-			cond = Loc.t("No shovel: a snow cave dug by hand takes about %d min; a tree well under a big spruce took about %d. The old spruces with a hollow at their base were the shelter.") % [cave_min, tw_min]
+			cond = Loc.t("With a pot, a basic cave takes about %d min in daylight; clearing a natural tree well takes about %d.") % [cave_min, tw_min]
 		"hidden_pockets":
 			cond = Loc.t("Only %d%% of this valley had snow deep enough for a cave (≥ %.1f m), in a few lee pockets. Probing finds them.") % [
 				int(round(float(facts.get("frac_cave", 0.0)) * 100.0)), t.snow_depth_cave_min_m]
@@ -170,7 +198,7 @@ static func level_takeaway(theme: String, targets: PackedStringArray, preset: St
 		verdict = Loc.t("You had no shelter at all.")
 	elif preset in targets:
 		if not good:
-			verdict = Loc.t("Right choice of shelter — the weakest score above is what to fix.")
+			verdict = Loc.t("The shelter type suited this site.")
 		else:
 			# R2：结果对 ≠ 过程对。雪庇护所要在选址处探过雪；入口要背风（≥ 120°）。
 			var is_snow := preset in NightSimulator.SNOW_TYPES

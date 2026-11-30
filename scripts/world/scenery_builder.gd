@@ -292,7 +292,8 @@ func _build_clusters() -> void:
 func _dry_grass_tuft(pos: Vector3, seed_idx: int) -> void:
 	var grass := MeshInstance3D.new()
 	grass.name = "DryGrass"
-	grass.mesh = PropMeshes.grass_tuft(seed_idx)
+	# Bare, short blades are scenery; tall ochre seed heads identify bedding.
+	grass.mesh = PropMeshes.grass_tuft(seed_idx, PackedVector3Array([Vector3.ZERO]), false)
 	grass.material_override = _mat_grass
 	grass.position = Vector3(pos.x, TerrainHeight.height_at(pos.x, pos.z), pos.z)
 	grass.rotation.y = TerrainHeight.hash2(seed_idx, 5, 83) * TAU

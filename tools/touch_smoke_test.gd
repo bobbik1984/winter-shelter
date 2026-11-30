@@ -257,7 +257,11 @@ func _run() -> void:
 	await shot("07_far")
 	# 缺垫层：标出最近一处，并说明是什么、在哪；够了就撤掉
 	await wait(0.2)
-	check(d._bedding_short() > 0 and d.callouts.has_callout("bedding"), "short of bedding: nearest one is labelled")
+	var shown: Array[String] = d.callouts.shown_ids()
+	var near_card: Dictionary = d.callouts._entries.get("near_item", {})
+	var near_bed: bool = shown.has("near_item") and near_card.get("sub") == Loc.t("Bedding · walk up, hold [E]")
+	var can_gather: bool = d.interaction.current != null and d.interaction.current.kind in ["grass", "bough"] and d.ui._prompt_card.is_visible_in_tree() and has_btn("use")
+	check(d._bedding_short() > 0 and (shown.has("bedding") or near_bed or can_gather), "short of bedding: visible directions, a nearby bedding label or a gather action")
 	check(d._bedding_hint().contains("spruce boughs"), "the hint says what bedding is")
 	var near_it = d._nearest_bedding()
 	var near_d: float = near_it.global_position.distance_to(p.global_position)

@@ -177,7 +177,7 @@ func stage_minutes(tool: String = "shovel", settings: Tuning = null) -> float:
 
 static func _stage_work(p: ShelterPreset, s: int, roof_factor: float, tool: String, t: Tuning) -> float:
 	var share := float(p.stage_weights[s]) if s < p.stage_weights.size() else 1.0 / float(ShelterBuilder.STAGES_MAX)
-	var digs := p.preset_id in NightSimulator.SNOW_TYPES and p.preset_id != "TreeWell"
+	var digs := s in p.digging_stages
 	return GameRules.dig_minutes(p.build_minutes_total * share * roof_factor, digs, tool, t)
 
 ## 下一阶开工前要等多久（游戏分钟）。
@@ -648,9 +648,22 @@ func set_interior_view(on: bool) -> Camera3D:
 		_interior_view = ShelterInterior.new()
 		add_child(_interior_view)
 		if is_instance_valid(windthrow_roof):
-			_interior_view.build_windthrow_view(_site_ground_y(Vector3(0,0,0.55)))
+			# The two branch mats run across the roof pocket, along local X.
+			var foot := Vector3(-0.8, 0.0, 0.12)
+			var head := Vector3(0.8, 0.0, 0.12)
+			foot.y = _site_ground_y(foot) + 0.10
+			head.y = _site_ground_y(head) + 0.10
+			_interior_view.build_windthrow_view(foot, head)
 		else:
 			_interior_view.build(preset_id, is_complete(), vent_count)
+			# Seat the entire cutaway on the uphill edge of its bed footprint;
+			# the terrain is still drawn underneath the section on a slope.
+			var lift := 0.0
+			for f in [0.0, 0.5, 1.0]:
+				var support := _interior_view.foot_support.lerp(_interior_view.head_support, f)
+				for x in [-0.30, 0.30]:
+					lift = maxf(lift, _site_ground_y(support + Vector3.RIGHT * x) - support.y)
+			_interior_view.position.y = lift
 	if _interior_view:
 		_interior_view.visible = on
 	if _visual:

@@ -85,13 +85,23 @@ func _read(stage_name: String, focused: bool, wait_min: int = 0) -> void:
 	var match_ := decimal.search(suffix)
 	latest_budget = match_.get_string().to_int() if match_ != null else -1
 	check(latest_budget > 0, stage_name + " has remaining construction minutes")
-	check(label.text.contains(Loc.t("%d min of daylight left") % floori(d.weather.minutes_to_sunset())), stage_name + " has current daylight")
+	var daylight: float = d.weather.minutes_to_sunset()
+	if latest_budget > ceili(daylight):
+		var finish := NightText.clock(d.weather.current_time_minutes, latest_budget)
+		var forecast := Loc.t("%s finish · %d min after sunset") % [finish, ceili(latest_budget - daylight)]
+		var rounded := Loc.t("%s finish · %d min after sunset") % [finish, ceili(latest_budget - daylight) - 1]
+		check(label.text.contains(forecast) or label.text.contains(rounded), stage_name + " has expected finish after sunset")
+	else:
+		check(label.text.contains(Loc.t("%d min of daylight left") % floori(daylight)), stage_name + " has current daylight")
 	if wait_min > 0:
 		check(label.text.contains(Loc.t(" (incl. %d min settling)") % wait_min), stage_name + " includes exact outstanding settling time")
 	if not focused:
 		check(not d.ui._build_info.is_visible_in_tree(), stage_name + " folds estimate assumptions")
 		if await press_ui_button("ActionDisclosure"):
 			check(d.ui._build_info.is_visible_in_tree() and d.ui._build_info.text.contains(Loc.t("Assumes steady warmth and materials on site.")), stage_name + " explains estimate on demand")
+			if GameRules.dig_tool(d.gear) == "pot":
+				var tool_note := Loc.t("Digging with a pot: ×%d time on excavation only.") % int(d.tuning.no_shovel_dig_factor)
+				check(d.ui._build_info.text.contains(tool_note), stage_name + " identifies which operations cost extra")
 			await press_ui_button("ActionDisclosure")
 	if language == "zh":
 		check(prefix != "To finish ~", stage_name + " Chinese translation is actually in use")
@@ -169,6 +179,15 @@ func _exercise() -> void:
 	await _read("preview", false, full_wait)
 	var initial := latest_budget
 	if form == "RaisedCave":
+		var morning: float = d.weather.current_time_minutes
+		d.gear.shovel = false
+		d.weather.current_time_minutes = d.weather.sunset_minutes
+		d.weather.advance_minutes(0.0)
+		await _read("pot_at_sunset", false)
+		check(latest_budget == 343, "late shovel-free build agrees with the 343 minute work forecast")
+		d.gear.shovel = true
+		d.weather.current_time_minutes = morning
+		d.weather.advance_minutes(0.0)
 		await tap("roof")
 		await _read("quick_roof", false)
 		check(d.build.quick_roof and latest_budget < initial, "quick roof visibly reduces finish time")
