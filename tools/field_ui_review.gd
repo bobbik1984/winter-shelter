@@ -95,6 +95,8 @@ func _review_hud() -> void:
 	check(_visible("ActionDisclosure") and not _visible("FirstSteps") and not _visible("PackSlots"), "exploration shows one action and folds checklist and pack")
 	_check_center()
 	await _capture("exploration")
+	if TouchMode.enabled:
+		await _review_field_actions()
 	if not await press_ui_button("ActionDisclosure"): return
 	check(_visible("FirstSteps") and _visible("PackSlots") and _visible("ObjectiveDetail"), "expand real objectives and pack contents")
 	await _capture("details")
@@ -120,6 +122,45 @@ func _review_hud() -> void:
 	if TouchMode.enabled: await tap("cancel")
 	else: await _key(KEY_B)
 	check(not d.build.active and d.state == d.State.PLAYING and _visible("ActionDisclosure"), "cancel preview back to exploration")
+
+func _review_field_actions() -> void:
+	var size: Vector2 = d._touch._canvas.size
+	var origin := Vector2(size.x * 0.15, size.y * 0.74)
+	check(has_btn("fire") and not d._touch._context().can_fire, "fire visible when stopped without wood")
+	await down(0, origin)
+	await drag(0, origin + Vector2(0, -80))
+	for i in 5: await process_frame
+	check(d._touch._buttons.is_empty() and d.ui.touch_rects.is_empty(), "walking clears field actions and their hit areas")
+	await _capture("walking")
+	await drag(0, origin)
+	for i in 5: await process_frame
+	check(has_btn("fire") and has_btn("probe"), "centering the stick restores controls before finger lift")
+	await up(0, origin)
+	await down(1, rect_of("fire").get_center())
+	check(not HoldAssist.touch_fire and d._fire_hold < 0.0 and d.ui._toast_panel.visible and d.ui._toast.text.contains("0/%d" % d.tuning.fire_wood_cost), "missing wood shows fuel counts without starting ignition")
+	await up(1, rect_of("fire").get_center())
+	await _capture("fire_materials")
+	var original_wood: int = d.inventory.wood
+	var original_bark: int = d.inventory.bark
+	d.inventory.wood = d.tuning.fire_wood_cost
+	d.inventory.bark = 0
+	for i in 3: await process_frame
+	await down(1, rect_of("fire").get_center())
+	check(not HoldAssist.touch_fire and d._fire_hold < 0.0, "wood alone cannot start ignition")
+	await up(1, rect_of("fire").get_center())
+	d.inventory.bark = d.tuning.fire_tinder_cost
+	for i in 3: await process_frame
+	await down(1, rect_of("fire").get_center())
+	for i in 3: await process_frame
+	check(HoldAssist.touch_fire and d._fire_hold >= 0.0, "ready fire button starts ignition")
+	await down(0, origin)
+	await drag(0, origin + Vector2(0, -80))
+	for i in 5: await process_frame
+	check(not HoldAssist.touch_fire and d._fire_hold < 0.0, "walking cancels a held ignition")
+	await up(0, origin)
+	await up(1, rect_of("fire").get_center())
+	d.inventory.wood = original_wood
+	d.inventory.bark = original_bark
 
 func _run() -> void:
 	m = (load("res://scenes/main.tscn") as PackedScene).instantiate()

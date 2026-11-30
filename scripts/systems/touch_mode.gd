@@ -115,6 +115,8 @@ static func buttons_for(ctx: Dictionary) -> Array:
 				b.append(_key("roof", Loc.t("Roof"), KEY_T, "top"))
 				b.append(_key("vents", Loc.t("Vents"), KEY_2, "top"))
 			else:
+				if bool(ctx.get("moving", false)):
+					return b
 				var has_target := bool(ctx.get("has_target", false))
 				var use_label := String(ctx.get("use_label", ""))
 				if use_label == "":
@@ -127,15 +129,13 @@ static func buttons_for(ctx: Dictionary) -> Array:
 				if not bool(ctx.get("site_done", false)):
 					b.append(_key("build", Loc.t("Build"), KEY_B, "arc"))
 				var near_fire := bool(ctx.get("near_fire", false))
-				var can_fire := bool(ctx.get("can_fire", true)) or near_fire
-				if can_fire or bool(ctx.get("details_open", false)):
-					b.append({
-						"id": "fire",
-						"label": Loc.t("Add log") if near_fire else Loc.t("Fire"),
-						"hold_key": KEY_F,
-						"slot": "arc",
-						"dim": not can_fire,
-					})
+				b.append({
+					"id": "fire",
+					"label": Loc.t("Add log") if near_fire else Loc.t("Fire"),
+					"hold_key": KEY_F,
+					"slot": "arc",
+					"dim": not bool(ctx.get("can_fire", true)),
+				})
 				# D18 / U1 防误睡：平时野外探索不把"睡觉"塞进高频操作区；仅在铺位旁或日落后出现于独立槽位。
 				if bool(ctx.get("at_bed", false)) or bool(ctx.get("after_dark", false)):
 					b.append(_key("sleep", Loc.t("Sleep"), KEY_N, "sleep"))

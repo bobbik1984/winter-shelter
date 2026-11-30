@@ -16,6 +16,7 @@ const TOUCH_ZOOM := 1.0
 
 var director: GameDirector
 var _canvas: Control
+var _actions: Control
 var _buttons: Array = []
 var _rects: Array = []
 var _sig := ""
@@ -44,6 +45,11 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_controls)
 	add_child(_canvas)
+	_actions = Control.new()
+	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(_actions)
+	_actions.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_actions.draw.connect(_draw_actions)
 	_portrait_cover = ColorRect.new()
 	_portrait_cover.color = Color(0.02, 0.035, 0.06, 1.0)
 	_portrait_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,7 +152,8 @@ func _context() -> Dictionary:
 	var enterable := site_done and d.site.preset_id != "Tent"
 	var use_label := TouchMode.primary_label(cur.kind, site_done, has_pile_drop, enterable) if cur != null else Loc.t("Use")
 	var near_fire := d._nearest_fire(d.tuning.fire_warm_radius_m) != null
-	var can_fire := near_fire or (d.inventory.bark >= d.tuning.fire_tinder_cost and d._fire_wood() >= d.tuning.fire_wood_cost)
+	var wood := d._fire_wood()
+	var can_fire := wood >= 1 if near_fire else (wood >= d.tuning.fire_wood_cost and d.inventory.bark >= d.tuning.fire_tinder_cost)
 	var at_bed := d.site != null and d.site.stage() > 0 and d._inside_site()
 	var after_dark := d.weather != null and d.weather.minutes_to_sunset() <= 0.0
 	return {"state": st, "inside": d._in_shelter, "near_fire": near_fire, "can_fire": can_fire,
@@ -155,7 +162,7 @@ func _context() -> Dictionary:
 		"building": d.build.active, "focused": d.session.focused(),
 		"waiting": d.night != null and d.night.waiting(),
 		"fire_place": d.night != null and d.night.has_fire_place, "fire_watch": d.night != null and d.night.fire_watch, "has_next": d.state == GameDirector.State.REPORT and d._next_stage().x >= 0,
-		"camp_report": d.ui.has_camp_report, "details_open": d.ui.details_open(),
+		"camp_report": d.ui.has_camp_report, "moving": Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO,
 		"optional_challenge": LevelState.is_optional(), "free_play": not LevelState.active() or LevelState.level.is_free(), "credits": d.ui.credits_open(), "web": OS.has_feature("web")}
 
 func _process(delta: float) -> void:
@@ -183,6 +190,14 @@ func _process(delta: float) -> void:
 	_ctx = _context()
 	var list: Array = TouchMode.buttons_for(_ctx)
 	_set_buttons(list)
+	if TouchMode.stick_on(_ctx) and not director.build.active:
+		if _ctx.moving:
+			HoldAssist.release("fire")
+			_actions.modulate.a = 0.0
+		else:
+			_actions.modulate.a = move_toward(_actions.modulate.a, 1.0, delta / 0.15)
+	else:
+		_actions.modulate.a = 1.0
 	if _stick_idx >= 0 and not TouchMode.stick_on(_ctx):
 		_end_stick()
 	_watch_fps(delta)
@@ -217,6 +232,7 @@ func _set_buttons(list: Array) -> void:
 	if director.ui:
 		director.ui.touch_rects = rects
 	_canvas.queue_redraw()
+	_actions.queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -247,7 +263,7 @@ func _on_down(idx: int, pos: Vector2) -> void:
 			_touch[idx] = _buttons[i]["id"]
 			_press_button(_buttons[i])
 			get_viewport().set_input_as_handled()
-			_canvas.queue_redraw()
+			_actions.queue_redraw()
 			return
 	# 面板里能点的行（夜里的行动）
 	for n in get_tree().get_nodes_in_group("touch_tap"):
@@ -286,10 +302,17 @@ func _on_up(idx: int) -> void:
 		var id = _touch[idx]
 		_touch.erase(idx)
 		_release_button(id)
-		_canvas.queue_redraw()
+		_actions.queue_redraw()
 		get_viewport().set_input_as_handled()
 
 func _press_button(b: Dictionary) -> void:
+	if b["id"] == "fire" and b.get("dim", false):
+		if _ctx.near_fire:
+			director.ui.toast(Loc.t("No dry wood left to add."))
+		else:
+			director.ui.toast(Loc.t("To light: dry wood %d/%d · birch bark %d/%d") % [
+				director._fire_wood(), director.tuning.fire_wood_cost, director.inventory.bark, director.tuning.fire_tinder_cost])
+		return
 	_held[b["id"]] = b
 	if b.has("action"):
 		Input.action_press(b["action"])
@@ -356,7 +379,6 @@ func _end_stick() -> void:
 	_canvas.queue_redraw()
 
 func _draw_controls() -> void:
-	var font := ThemeDB.fallback_font
 	if not portrait and TouchMode.stick_on(_ctx):
 		var size := _canvas.get_rect().size
 		var c := _stick_origin if _stick_idx >= 0 else Vector2(STICK_R + 40.0, size.y - STICK_R - 40.0)
@@ -364,6 +386,9 @@ func _draw_controls() -> void:
 		_canvas.draw_arc(c, STICK_R, 0.0, TAU, 48, Color(CREAM, 0.5), 2.5, true)
 		var off := (_stick_now - _stick_origin).limit_length(STICK_R) if _stick_idx >= 0 else Vector2.ZERO
 		_canvas.draw_circle(c + off, 36.0, Color(CREAM, 0.5 if _stick_idx >= 0 else 0.25))
+
+func _draw_actions() -> void:
+	var font := ThemeDB.fallback_font
 	for i in _buttons.size():
 		var b: Dictionary = _buttons[i]
 		var r: Rect2 = _rects[i]
@@ -386,15 +411,15 @@ func _draw_controls() -> void:
 		if round_btn:
 			var c := r.get_center()
 			var rad := r.size.x * 0.5
-			_canvas.draw_circle(c, rad, fill)
-			_canvas.draw_arc(c, rad, 0.0, TAU, 48, edge, 2.5 if primary else 2.0, true)
+			_actions.draw_circle(c, rad, fill)
+			_actions.draw_arc(c, rad, 0.0, TAU, 48, edge, 2.5 if primary else 2.0, true)
 		else:
 			var s := StyleBoxFlat.new()
 			s.bg_color = fill
 			s.border_color = edge
 			s.set_border_width_all(2)
 			s.set_corner_radius_all(9)
-			_canvas.draw_style_box(s, r)
+			_actions.draw_style_box(s, r)
 		var fs := 20 if round_btn or primary else (15 if is_top else 17)
 		var label := String(b["label"])
 		while fs > 11 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 10.0:
@@ -402,8 +427,8 @@ func _draw_controls() -> void:
 		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var at := r.get_center() + Vector2(-tw.x * 0.5, font.get_ascent(fs) * 0.5 - 2.0)
 		var txt_col := Color(CREAM, 0.58) if dim and not pressed else CREAM
-		_canvas.draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.02, 0.03, 0.06, 0.8))
-		_canvas.draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, txt_col)
+		_actions.draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.02, 0.03, 0.06, 0.8))
+		_actions.draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, txt_col)
 
 ## 网页版：把这台手机上的试玩记录存成一个文件，方便发回来。
 func save_log() -> void:
