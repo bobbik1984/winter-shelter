@@ -64,8 +64,8 @@ func run() -> Dictionary:
 		and defs[2].tree_density > 1.0, "第 2 章：没有雪铲、更密的老林、引入并以树井为目标")
 	_check(defs[3].start_minutes == 14 * 60 + 20 and defs[3].start_minutes_hard == 15 * 60 + 30,
 		"第三章初阶 14:20 开工，末阶 15:30 开工")
-	_check(defs[3].rootball_bonus > 0 and defs[3].target_presets == PackedStringArray(["LeanTo"]), "第三章风倒区增加根盘，目标为倒棚")
-	_check(not ("ridge_valley" in defs[4].shape_choices) and defs[4].target_presets == PackedStringArray(["SnowTrench"]), "第 4 章：盆地 / 湖岸，目标雪沟")
+	_check(defs[3].rootball_bonus > 0 and defs[3].target_presets == PackedStringArray(["LeanTo", "FallenLog"]), "第三章风倒区同时认可根盘反射火与横干撑顶")
+	_check(not ("ridge_valley" in defs[4].shape_choices) and defs[4].target_presets == PackedStringArray(["Quinzhee", "SnowTrench"]), "第 4 章：盆地 / 湖岸，两种浅雪路线都符合课题")
 	_check(defs[5].weather_weight_storm > 0.0 and defs[5].weather_weight_clear == 0.0 and not defs[5].has_extra_layer and "cliff_band" in defs[5].shape_choices, "第 5 章：暴风雪、无保暖层、可能有悬崖")
 	for i in range(1, 6):
 		_check(defs[i].start_minutes_hard >= defs[i].start_minutes and defs[i].night_temp_offset_c_hard <= defs[i].night_temp_offset_c
@@ -125,6 +125,7 @@ func run() -> Dictionary:
 	_check_texts(defs, tuning)
 	_check_gear(defs, tuning)
 	_check_tree_well(tuning)
+	_check_course_arrivals(defs, tuning)
 
 	# begin()：章 / 阶 / 第 k 张图
 	var r := LevelState.begin(3, 4242)
@@ -201,6 +202,52 @@ func run() -> Dictionary:
 	_check(LevelState.unlocks_after(0, 1, "SAFE") == {"stage": 0, "chapter": 0, "free": false}, "自由模式不开放任何东西")
 	return {"passed": _passed, "failures": _failures}
 
+
+## Later chapters reuse a lesson across a few stages without changing any stage or map identity.
+func _check_course_arrivals(defs: Array[LevelDef], t: Tuning) -> void:
+	var catalog := Loc.catalog()
+	for ch in range(2, LevelState.LEVEL_COUNT + 1):
+		var def := defs[ch]
+		var phase := 1
+		for st in range(1, LevelState.STAGES + 1):
+			LevelState.begin(ch, -1, st)
+			if st == 3 or st == 5: phase = st
+			var source: String = def.lesson if phase == 1 else def.lesson_changes[phase]
+			_check(LevelState.lesson() == source and catalog.has(source), "第 %d 章第 %d 阶课题及中文" % [ch, st])
+			var action: String = def.stage_actions[phase]
+			_check(def.stage_action(st) == action and catalog.has(action), "第 %d 章第 %d 阶首屏起手动作及中文" % [ch, st])
+			_check(LevelState.game_seed == LevelState.stage_seed(ch, st, 0)
+				and is_equal_approx(LevelState.roll.difficulty, LevelState.difficulty_of(st))
+				and LevelState.introduced_presets() == def.introduced_presets, "第 %d 章第 %d 阶沿用地形难度、地图编号与引入屋型" % [ch, st])
+		_check(LevelState.main_stage_count(ch) == 10 and LevelState.chapter_gate(ch) == 5, "课题切换不改变十阶及第五阶关口")
+
+	# A fixed seed and the same legal flat site isolate arrival time in both work estimates.
+	var early := LevelState.begin(4, 123, 1)
+	var middle := LevelState.begin(4, 123, 3)
+	var late := LevelState.begin(4, 123, 5)
+	_check(early.start_minutes == 720 and middle.start_minutes == 790 and late.start_minutes == 860
+		and LevelState.begin(4, 123, 10).start_minutes == 900, "第四章时钟：12:00 → 13:10 → 14:20 → 15:00")
+	var sunset := SunModel.sunset_minutes(t.sun_latitude_deg, t.sun_declination_deg, t.solar_noon_minutes)
+	var early_light := sunset - int(early.start_minutes)
+	var late_light := sunset - int(late.start_minutes)
+	var presets := ShelterPreset.create_all_presets()
+	var mound: ShelterPreset = presets["Quinzhee"]
+	var trench: ShelterPreset = presets["SnowTrench"]
+	_check(mound.validate_site(0.6, 3.0).ok and trench.validate_site(0.6, 3.0).ok, "同一处 0.6 m 浅雪平地允许两条路线")
+	var early_work := ShelterSite.remaining_minutes(mound, 0, 1.0, "shovel", 1.0, early_light, 0.0, t)
+	var late_work := ShelterSite.remaining_minutes(mound, 0, 1.0, "shovel", 1.0, late_light, 0.0, t)
+	var trench_work := ShelterSite.remaining_minutes(trench, 0, 1.0, "shovel", 1.0, late_light, 0.0, t)
+	_check(is_equal_approx(float(early_work.wait), t.quinzhee_set_minutes) and early_light - float(early_work.total) >= 60.0,
+		"早到能等雪凝结并建完普通雪堆屋，还余一小时以上用于探索及采料")
+	_check(late_light < float(late_work.total) and late_light - float(trench_work.total) >= 30.0,
+		"晚到雪堆屋会跨日落，雪沟还能余半小时以上用于探索及采料")
+	# At the chapter gate, a regular trench can accommodate one realistic supply trip and still leave time for the bed.
+	var wood_chops := ceili(3.0 / t.wood_per_harvest)
+	var bedding_cuts := ceili(3.0 / t.bedding_per_harvest)
+	var gather_time := (wood_chops + bedding_cuts * 0.5) * t.gather_minutes
+	_check(late_light - trench_work.total - gather_time - 15.0 >= 20.0,
+		"第五阶雪沟计入三柴三垫和15分钟探路搬运后，至少留20分钟准备就寝")
+	LevelState.reset()
 
 ## L2：每关雪深分布符合 CORE_GAMEPLAY §8.2（D5 区间面积，4 个山谷都要满足）。
 func _band_fractions(step: float, tuning: Tuning) -> Dictionary:
@@ -308,22 +355,15 @@ func _check_rotation() -> void:
 func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	for d in defs:
 		_check(Loc.catalog().has(d.lesson), "关卡 %d 课题缺中文：%s" % [d.index, d.lesson])
-	# 第 5 章（自己判断）：目标 = 本图实测雪深允许的、玩家能用的庇护所
+	# 图鉴先教岩檐。真正的营址建议由 BuildMode 在现场给出。
 	for k in range(6):
 		LevelState.begin(5, -1, 1, k)
-		LevelState.apply_world()
-		var f := SnowField.map_facts(t)
-		var tp := LevelState.target_presets()
-		var ok := tp.size() == 1
-		if ok and tp[0] == "RaisedCave":
-			ok = float(f["frac_raised"]) >= LevelState.TARGET_MIN_FRACTION
-		elif ok and tp[0] == "BasicCave":
-			ok = float(f["frac_cave"]) >= LevelState.TARGET_MIN_FRACTION and float(f["frac_raised"]) < LevelState.TARGET_MIN_FRACTION or not ("RaisedCave" in LevelState.available_presets(Records.learned_shelters()))
-		elif ok and tp[0] == "SnowTrench":
-			ok = float(f["frac_cave"]) < LevelState.TARGET_MIN_FRACTION or not ("BasicCave" in LevelState.available_presets(Records.learned_shelters()))
-		_check(ok, "第 5 章第 %d 张图（%s，雪洞 %.0f%% / 高床 %.0f%%）的目标 %s 与实测一致" % [k + 1, TerrainHeight.RECIPE.shape, float(f["frac_cave"]) * 100.0, float(f["frac_raised"]) * 100.0, str(tp)])
+		_check(LevelState.target_presets() == PackedStringArray(["RockOverhang"]), "换图保留岩檐课题")
+		LevelState.tent_kit = true
+		_check(LevelState.target_presets() == PackedStringArray(["Tent"]), "切帐篷后图鉴只优先展示帐篷")
+		LevelState.tent_kit = false
 	LevelState.begin(4, 1)
-	_check(LevelState.target_presets() == PackedStringArray(["SnowTrench"]), "第 4 章目标 = 雪沟")
+	_check(LevelState.target_presets() == PackedStringArray(["Quinzhee", "SnowTrench"]), "第 4 章默认装备允许雪堆屋与雪沟")
 	LevelState.reset()
 	_check(LevelState.target_presets().is_empty(), "非关卡模式没有目标路线")
 
@@ -355,7 +395,26 @@ func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	var trench_recap := NightReportText.level_takeaway("deep_drift", PackedStringArray(["RaisedCave"]), "SnowTrench", "COLD", {"max_depth": 2.3}, {"chapter": 1, "stage": 2}, t)
 	_check(trench_recap.contains("reached dawn") and trench_recap.contains("same map"), "首章第二关雪沟过夜：区分过关结果与同图高床练习")
 	var ok4 := NightReportText.level_takeaway("open_flat", PackedStringArray(["SnowTrench"]), "SnowTrench", "COLD", facts, ctx, t)
-	_check(ok4.contains("1.4") and ok4.contains("read the land right") and ok4.contains("Chapter 4") and ok4.contains("stage 3"), "开阔平地雪沟 COLD：引用最深 1.4 m、章 / 阶并肯定（%s）" % ok4)
+	_check(ok4.contains("118 min") and ok4.contains("cross sunset") and ok4.contains("no settling time") and ok4.contains("Chapter 4") and ok4.contains("stage 3"), "晚开局：对照剩余 118 分钟与普通雪堆屋凝结预算，说明雪沟无需等待")
+	var early_ctx := ctx.duplicate()
+	early_ctx.start_minutes = 720
+	early_ctx["bed_input"] = {"completion_ratio": 1.0}
+	early_ctx["completed_at"] = 937.0
+	var early_mound := NightReportText.level_takeaway("open_flat", defs[4].target_presets, "Quinzhee", "SAFE", facts, early_ctx, t)
+	_check(early_mound.contains("258 min") and early_mound.contains("while the mound set") and early_mound.contains("finished: 41 min") and not early_mound.contains("cross sunset"), "早开局雪堆屋：对比实录完工后剩余 41 分钟与等待时间")
+	var flat_ctx := ctx.duplicate()
+	flat_ctx["completed_at"] = 1001.0
+	flat_ctx["bed_input"] = {"completion_ratio": 1.0}
+	flat_ctx["placement_budget"] = {"total": 140.0, "earliest": 160.0, "daylight": 110.0}
+	early_ctx["probed_site"] = false
+	var unprobed_mound := NightReportText.level_takeaway("open_flat", defs[4].target_presets, "Quinzhee", "SAFE", facts, early_ctx, t)
+	_check(not unprobed_mound.contains("depth was luck"), "自己堆起的雪丘不依赖碰巧找到深雪")
+	var late_mound := NightReportText.level_takeaway("open_flat", defs[4].target_presets, "Quinzhee", "COLD", facts, flat_ctx, t)
+	_check(late_mound.contains("finished 23 min after sunset") and not late_mound.contains("earliest finish"), "已完工的第四章复盘优先交代真实完成时刻")
+	flat_ctx.erase("completed_at")
+	flat_ctx.bed_input.completion_ratio = 0.4
+	var partial := NightReportText.level_takeaway("open_flat", defs[4].target_presets, "Quinzhee", "COLD", facts, flat_ctx, t)
+	_check(partial.contains("Unfinished at bedtime") and partial.contains("50 min past sunset") and not partial.contains("while the mound set") and not partial.contains("read the land right"), "未完工的第四章复盘说明工时缺口，不虚构等凝结行动或额外夸赞")
 	# R2：结果对 ≠ 过程对
 	var ctx2 := ctx.duplicate()
 	ctx2["probed_site"] = false
@@ -365,8 +424,16 @@ func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	ctx2["entrance_deg"] = 95.0
 	var side := NightReportText.level_takeaway("open_flat", PackedStringArray(["SnowTrench"]), "SnowTrench", "COLD", facts, ctx2, t)
 	_check(side.contains("95°") and not side.contains("read the land right"), "入口侧风：指出角度（%s）" % side)
-	var lean_ok := NightReportText.level_takeaway("blowdown", PackedStringArray(["LeanTo"]), "LeanTo", "COLD", facts, {"chapter": 3, "stage": 1, "probed_site": false, "entrance_deg": 180.0, "start_minutes": 900, "sunset_minutes": 978.0}, t)
-	_check(lean_ok.contains("read the land right"), "倒棚不靠雪深：没探雪也不扣（%s）" % lean_ok)
+	var root_ctx := {"chapter": 3, "stage": 1, "probed_site": false, "near_rootball": true, "camp_wind_cover": 0.67,
+		"completed_at": 950.0, "sunset_minutes": 978.0, "bed_input": {"has_reflector_wall": true, "firewood_logs": 3.0}}
+	var lean_ok := NightReportText.level_takeaway("blowdown", defs[3].target_presets, "LeanTo", "COLD", facts, root_ctx, t)
+	_check(lean_ok.contains("root plate") and lean_ok.contains("67%") and lean_ok.contains("reflector was in place") and lean_ok.contains("bedtime: 3") and not lean_ok.contains("probe"), "根盘路线：实测挡风，已搭反射墙，真实备柴")
+	var fallen := NightReportText.level_takeaway("blowdown", defs[3].target_presets, "FallenLog", "COLD", facts, root_ctx, t)
+	_check(fallen.contains("30 min") and fallen.contains("40 for the root-side") and fallen.contains("28 min") and not fallen.contains("gathered"), "横干撑顶：对比基础工时和实际天光，不编造活动")
+	root_ctx["daylight_after_build"] = {"wood": 3, "bedding": 2, "fire": true}
+	root_ctx["natural_trunk"] = true
+	var prepared := NightReportText.level_takeaway("blowdown", defs[3].target_presets, "FallenLog", "SAFE", facts, root_ctx, t)
+	_check(prepared.contains("trunk over the root hollow") and prepared.contains("3 dry logs and 2 bedding bundles") and prepared.contains("lit the fire after building"), "识别同棵倒木的天然根窝，只把实录的完工后日间采集和点火写进复盘")
 	var pts: Array[Vector3] = [Vector3(10, 0, 10), Vector3(30, 0, 0)]
 	_check(GameRules.probed_near(pts, Vector3(14, 2, 13), 6.0) and not GameRules.probed_near(pts, Vector3(0, 0, -20), 6.0), "选址 6 m 内探过的判定")
 	var wrong4 := NightReportText.level_takeaway("open_flat", PackedStringArray(["SnowTrench"]), "BasicCave", "DANGEROUS", facts, ctx, t)
@@ -381,6 +448,29 @@ func _check_texts(defs: Array[LevelDef], t: Tuning) -> void:
 	ctx["night_temp_c"] = -29.0
 	var l5 := NightReportText.level_takeaway("storm_mix", PackedStringArray(["LeanTo"]), "LeanTo", "SAFE", {"max_depth": 0.3}, ctx, t)
 	_check(l5.contains("52") and l5.contains("-29") and l5.contains("Lean-to"), "暴风雪：引用风速 / 气温 / 目标（%s）" % l5)
+	var storm_ctx := ctx.duplicate()
+	storm_ctx.merge({"site_depth": 0.25, "camp_wind_cover": 0.69, "rock_wind_cover": 0.36,
+		"local_choices": PackedStringArray(["RockOverhang"]), "camp_recommended": "RockOverhang", "bed_input": {"bedding_quality": 0.2}})
+	var blank := PackedStringArray()
+	var drift_elsewhere := {"max_depth": 3.5}
+	var rock := NightReportText.level_takeaway("storm_mix", blank, "RockOverhang", "COLD", drift_elsewhere, storm_ctx, t)
+	_check(rock.contains("69%") and rock.contains("rock alone blocked 36%") and rock.contains("cold ground") and not rock.contains("3.5"), "第五章岩檐显示现场遮风、岩体单项、薄床与地面，不引用远处深雪")
+	var exposed := NightReportText.level_takeaway("storm_mix", blank, "None", "COLD", drift_elsewhere, storm_ctx, t)
+	_check(exposed.contains("Rock overhang") and exposed.contains("lee side of the rock") and not exposed.contains("cave"), "露宿的复盘只推荐当地可搭的岩檐")
+	storm_ctx.local_choices = PackedStringArray(["BasicCave", "RockOverhang"])
+	storm_ctx.bed_input = {"completion_ratio": 0.4}
+	storm_ctx["placement_budget"] = {"earliest": 148.0, "total": 95.0, "daylight": 60.0}
+	var late_cave := NightReportText.level_takeaway("storm_mix", blank, "BasicCave", "COLD", drift_elsewhere, storm_ctx, t)
+	_check(late_cave.contains("88 min past sunset") and late_cave.contains("Rock overhang fit") and not late_cave.contains("suited this site"), "暴风雪的手选洞物理可放但赶不上日落，给出当时及时的岩檐方案")
+	storm_ctx.camp_recommended = ""
+	var no_budget := NightReportText.level_takeaway("storm_mix", blank, "BasicCave", "COLD", drift_elsewhere, storm_ctx, t)
+	_check(no_budget.contains("88 min past sunset") and not no_budget.contains("fit the estimated") and not no_budget.contains("suited this site"), "没有及时选项时，不把物理上可搭的第一项当推荐")
+	storm_ctx["local_choices"] = blank
+	storm_ctx["bed_input"] = {"tent_kit": true}
+	var no_tent := NightReportText.level_takeaway("storm_mix", blank, "None", "DANGEROUS", drift_elsewhere, storm_ctx, t)
+	_check(no_tent.contains("level ground") and not no_tent.contains("workable choice") and not no_tent.contains("cave"), "帐篷专局遇到不可建位置，指明寻找平地，不冒称当前能搭帐篷")
+	var tent_input := {"storm_site": true, "tent_kit": true, "shelter_type": "None", "map_max_snow_m": 3.5}
+	_check(NightReportText.build(NightSimulator.evaluate(tent_input, t), tent_input, t).lesson.contains("pitch your tent"), "帐篷专局的通用晨报教训不会另建议挖雪沟")
 	_check(NightReportText.level_takeaway("free", PackedStringArray(), "None", "SAFE", facts, ctx, t) == "", "自由模式没有本关要点")
 	# 真实地图实测：第 4 章（开阔平地）的图上最深雪 < 雪洞门槛（与文案一致）
 	LevelState.begin(4, 7)

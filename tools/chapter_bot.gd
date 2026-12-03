@@ -8,6 +8,7 @@ extends SceneTree
 var d
 var p
 var site_pos_known := Vector3.INF
+var paired_root := Vector2.INF
 var trips := 0
 var walked := 0.0
 var short := ""
@@ -19,7 +20,7 @@ var settling_minutes := 0.0
 func _initialize() -> void:
 	LevelState.auto_begin = false
 	SessionLog.disabled = true
-	Records.path = "user://test_records_s7.cfg"
+	Records.path = "user://chapter_bot_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	Loc.lang = "en"
 	_run.call_deferred()
 
@@ -124,6 +125,7 @@ func _candidates(preset: String) -> Array:
 		_:
 			var need := 0.3
 			match preset:
+				"Tent": need = 0.0
 				"RaisedCave": need = t.snow_depth_raised_cave_min_m + 0.05
 				"BasicCave": need = t.snow_depth_cave_min_m + 0.05
 				"SnowTrench": need = t.snow_depth_trench_standard_m
@@ -132,6 +134,8 @@ func _candidates(preset: String) -> Array:
 				for z in range(-42, 43, 3):
 					var s: float = SnowField.snow_at(x, z)
 					var sl: float = SnowField.slope_at(x, z)
+					if preset == "Tent" and sl > t.tent_max_slope_deg:
+						continue
 					if s < need:
 						continue
 					if preset in ["RaisedCave", "BasicCave"] and (sl < 9.0 or sl > 40.0):
@@ -153,6 +157,10 @@ func _candidates(preset: String) -> Array:
 func _place(preset: String, into_wind: bool) -> bool:
 	var gd: float = d.tuning.ghost_distance_m
 	var cands := _candidates(preset)
+	if "--same-root" in OS.get_cmdline_user_args() and preset in ["LeanTo", "FallenLog"]:
+		if paired_root == Vector2.INF: return false
+		var blow: Vector3 = d.wind.get_blow_direction_3d()
+		cands = [Vector3(paired_root.x, 0.0, paired_root.y) + blow]
 	var start: Vector3 = p.global_position
 	var fails := 0
 	for c in cands.slice(0, 25):
@@ -160,7 +168,10 @@ func _place(preset: String, into_wind: bool) -> bool:
 		p.visual_node.rotation.y = atan2(1.0, 0.0)
 		await physics_frame
 		d._enter_build()
-		d.build.preset_id = preset
+		if not d.build.select_preset(preset):
+			printerr("Unavailable in this run: ", preset)
+			d._exit_build()
+			return false
 		if into_wind:
 			d.build.entrance_dir = d.wind.get_wind_direction_3d()
 		else:
@@ -255,10 +266,13 @@ func _fire_and_dry(near_site: bool) -> void:
 	var stand: Vector3 = spot - p.facing() * 1.3
 	_walk(stand)
 	var fires0 := get_nodes_in_group("campfires").size()
+	var existing: Campfire = d._nearest_fire(d.tuning.fire_warm_radius_m)
+	var before_fuel := existing.fuel_minutes if existing != null else 0.0
 	var why_not: Dictionary = d.fire_check_at(p.global_position + p.facing() * 1.3)
 	d._try_fire()
 	await process_frame
-	if get_nodes_in_group("campfires").size() <= fires0:
+	var fed_existing := is_instance_valid(existing) and existing.lit and existing.fuel_minutes > before_fuel
+	if get_nodes_in_group("campfires").size() <= fires0 and not fed_existing:
 		printerr("  fire failed at %s: %s (spot was %s, wood=%d bark=%d)" % [str(p.global_position), str(why_not), str(spot), d._fire_wood(), d.inventory.bark])
 		return
 	for i in 2:
@@ -273,19 +287,30 @@ func _run() -> void:
 	var map := int(_arg("map", "0"))
 	var route := _arg("route", "target")
 	var care := _arg("care", "full")
-	LevelState.begin(ch, -1, st, map)
+	LevelState.begin(ch, int(_arg("seed", "-1")), st, map)
 	var m = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(m)
 	current_scene = m
 	for i in 12: await process_frame
 	d = m.get_node("GameDirector")
 	p = m.player
+	if route == "Tent":
+		d._toggle_tent_kit()
 	if route == "target":
-		route = LevelState.target_presets()[0]
+		var targets := LevelState.target_presets()
+		route = targets[0] if not targets.is_empty() else "SnowTrench"
 	d.start_game()
 	await process_frame
 	var into_wind := route.begins_with("intowind:")
 	var preset := route.substr(9) if into_wind else route
+	if "--same-root" in OS.get_cmdline_user_args():
+		var nearest := INF
+		for tree: Node3D in get_nodes_in_group("windthrow_roofs"):
+			var dist: float = tree.global_position.distance_to(p.global_position)
+			if dist < nearest:
+				nearest = dist
+				paired_root = Vector2(tree.global_position.x, tree.global_position.z)
+		print("PAIRED ROOT ", paired_root)
 	var start_clock: String = d.weather.clock_string()
 	var start_minute: float = d.weather.current_time_minutes
 	var pace := {}
@@ -336,7 +361,7 @@ func _run() -> void:
 			if d.inventory.wood > 0 or d.inventory.bedding > 0:
 				_back_to_site()
 	# 卸货点在门外；过夜评估前实际走到庇护所内，计入返程时间。
-	if d.site != null and d.site.is_complete():
+	if d.site != null and d.site.stage() > 0:
 		_walk(d.site.global_position)
 	if not pace.is_empty():
 		pace["after_build_to_bed_min"] = d.weather.current_time_minutes - start_minute - float(pace.minutes_from_start)
@@ -358,4 +383,14 @@ func _run() -> void:
 		ch, st, map, TerrainHeight.RECIPE.shape, d.weather.weather_kind, route, care, start_clock, str(placed), d.site.stage() if d.site != null else 0, done_clock, d.weather.clock_string(), str(forced),
 		trips, int(walked), short if short != "" else "-", int(d.weather.night_temp_c()), int(d.weather.current_wind_kmh()), int(inp["starting_warmth"]), float(inp.get("dampness", 0.0)), float(smart["protection"]), float(smart["base_loss"]), float(inp.get("night_hours", 0.0)),
 		smart["outcome"], int(smart["min_warmth"]), int(smart["wakes"]), lazy["outcome"], int(lazy["min_warmth"]), String(rep["details"].get("min_axis", "?")), float(f["max_depth"])])
+	if "--report" in OS.get_cmdline_user_args():
+		d._night_input = inp.duplicate(true)
+		d._bed_minutes = d.weather.current_time_minutes
+		d._show_report(smart, false)
+		var takeaway: Label = d.ui.find_child("LevelTakeaway", true, false)
+		if not is_instance_valid(takeaway) or takeaway.text.is_empty():
+			printerr("Missing campaign report")
+			quit(1)
+			return
+		print("REPORT ", takeaway.text)
 	quit(0)

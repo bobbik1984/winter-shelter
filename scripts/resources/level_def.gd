@@ -10,6 +10,10 @@ extends Resource
 @export var index: int = 0
 ## [GAME] 简报页课题（英文源串，显示处再包 Loc.t；L5 补中文）。
 @export_multiline var lesson: String = ""
+## [GAME] 阶段号 → 从此阶段起的简报课题。点名的主线课题优先，其余阶段沿用最近一次变化。
+@export var lesson_changes: Dictionary = {}
+## [GAME] 阶段号 → 简报收起时的一行起手动作，沿用到下一次切换。
+@export var stage_actions: Dictionary = {}
 ## [GAME] 章节主题键（D13 §9.5）：deep_drift / hidden_pockets / blowdown / open_flat / storm_mix / free。报告"本关要点"按它选文案。
 @export var theme: String = "free"
 ## [GAME] 有独立配置时，其数量就是主线关数；剩余旧关保留为可选挑战。
@@ -42,6 +46,8 @@ extends Resource
 @export var start_minutes_hard: int = 860
 ## [TUNE] 第 2 阶的开局时刻（-1 = 第 1 → 10 阶直接线性）。第 1 章用它让教程第 1 阶宽裕、第 2 阶起时间压力立刻回来（第一次评审 R4）。
 @export var start_minutes_stage2: int = -1
+## [TUNE] 通往下一章的关口开局时刻。设定后，开局时钟分两段插值；地形、装备和天气仍走原曲线。
+@export var start_minutes_at_gate: int = -1
 @export var wind_speed_offset_kmh_hard: float = 0.0
 @export var snag_density_scale_hard: float = 1.0
 @export var snow_patchiness_hard: float = 0.0
@@ -94,6 +100,18 @@ extends Resource
 @export_group("Intent")
 ## [GAME] 本关目标路线（ShelterPreset.preset_id）。只给机器人平衡与报告文案用，不限制玩家。
 @export var target_presets: PackedStringArray = PackedStringArray()
+
+func stage_lesson(st: int) -> String:
+	return _latest_text(st, lesson_changes, lesson)
+
+func stage_action(st: int) -> String:
+	return _latest_text(st, stage_actions, "")
+
+func _latest_text(st: int, changes: Dictionary, initial: String) -> String:
+	for i in range(st, 0, -1):
+		if changes.has(i):
+			return String(changes[i])
+	return initial
 
 func is_free() -> bool:
 	return index == 0

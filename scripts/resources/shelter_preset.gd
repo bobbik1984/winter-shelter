@@ -40,6 +40,14 @@ extends Resource
 @export var stage_wind_muffle: PackedFloat32Array = PackedFloat32Array([0.50, 0.58, 0.65, 0.68, 0.72])
 
 
+func material_cost(first: int = 0, end: int = -1) -> Dictionary:
+	var cost := {}
+	var stop := stage_costs.size() if end < 0 else mini(end, stage_costs.size())
+	for stage in range(first, stop):
+		for item in stage_costs[stage]:
+			cost[item] = int(cost.get(item, 0)) + int(stage_costs[stage][item])
+	return cost
+
 static func create_all_presets() -> Dictionary:
 	var raised := ShelterPreset.new()
 	raised.preset_id = "RaisedCave"

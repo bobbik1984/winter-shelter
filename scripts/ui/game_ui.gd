@@ -52,6 +52,7 @@ var _briefing_loadout: Label
 var _briefing_options_open := false
 var _briefing_options: ScrollContainer
 var _briefing_first_action: Label
+var _briefing_lesson: Label
 var _briefing_toggle: Button
 var _fade: ColorRect
 var _report: Control
@@ -454,10 +455,15 @@ func set_fade(a: float) -> void:
 func _tent_kit_line() -> String:
 	if LevelState.tent_kit:
 		return Loc.t("[T] Tent kit ON — slower, no firewood on your back")
-	return Loc.t("[T] Tent kit OFF — standard shovel kit")
+	return Loc.t("[T] Tent kit OFF — chapter equipment")
 
 ## 简报页切换装备时即时更新显示（不重建整个简报）。
-func set_tent_kit(_on: bool) -> void:
+func set_tent_kit(first_action: String, lesson: String) -> void:
+	if is_instance_valid(_briefing_lesson):
+		_briefing_lesson.text = lesson
+		_briefing_lesson.visible = not lesson.is_empty()
+	if is_instance_valid(_briefing_first_action):
+		_briefing_first_action.text = first_action
 	if _briefing_loadout != null:
 		_briefing_loadout.text = _tent_kit_line()
 
@@ -599,8 +605,9 @@ func _build_briefing_options(options: VBoxContainer, level: Dictionary) -> void:
 	_briefing_loadout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kit.add_child(_briefing_loadout)
 	var lesson := String(level.get("lesson", ""))
-	if lesson != "":
-		_wrapped_line(options, lesson, 17, CREAM).name = "LevelLesson"
+	_briefing_lesson = _wrapped_line(options, lesson, 17, CREAM)
+	_briefing_lesson.name = "LevelLesson"
+	_briefing_lesson.visible = not lesson.is_empty()
 
 func _briefing_stepper(parent: Container, stem: String, value: String, prev_key: Key, next_key: Key, can_prev: bool, can_next: bool) -> void:
 	var row := HBoxContainer.new()
@@ -1184,15 +1191,20 @@ func _panel_button(parent: Container, id: String, caption: String, width: float 
 	return button
 
 func _panel_button_input(event: InputEvent, button: Button) -> void:
+	if button.disabled: return
 	if event is InputEventScreenTouch:
 		var tap := event as InputEventScreenTouch
 		if tap.pressed:
 			button.set_meta("pressed_finger", tap.index)
 			button.set_meta("tap_start", tap.position)
-		elif int(button.get_meta("pressed_finger", -1)) == tap.index:
-			button.remove_meta("pressed_finger")
-			if not tap.canceled and Rect2(Vector2.ZERO, button.size).has_point(tap.position):
-				button.pressed.emit()
+		else:
+			# The finger handler owns release. Newer Godot buttons also emit pressed
+			# for native touch, even when their mouse button mask is zero.
+			button.accept_event()
+			if int(button.get_meta("pressed_finger", -1)) == tap.index:
+				button.remove_meta("pressed_finger")
+				if not tap.canceled and Rect2(Vector2.ZERO, button.size).has_point(tap.position):
+					button.pressed.emit()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if int(button.get_meta("pressed_finger", -1)) == drag.index:
@@ -1289,6 +1301,9 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 		v.add_child(_label(Loc.t("Shelter: %s") % shelter_name, 14, MUTED))
 		if data.has("bed_heat"):
 			_wrapped_line(v, String(data.bed_heat), 16, CREAM).name = "ReportBedHeat"
+	var takeaway := String(data.get("level_takeaway", ""))
+	if not takeaway.is_empty():
+		_wrapped_line(v, takeaway, 15, CREAM).name = "LevelTakeaway"
 	if String(data.get("score_line", "")) != "":
 		var sl0 := _label(String(data["score_line"]), 16, CREAM)
 		sl0.name = "ReportScore"
@@ -1342,15 +1357,10 @@ func show_report(data: Dictionary, shelter_name: String) -> void:
 		var c := _label(String(data["conclusion"]), 16, CREAM)
 		c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(c)
-	if String(data.get("level_takeaway", "")) != "":
-		var tk := _label(String(data["level_takeaway"]), 15, CREAM)
-		tk.name = "LevelTakeaway"
-		tk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(tk)
 	if not has_camp_report:
-		var lesson := _label(Loc.t("What to remember: ") + String(data["lesson"]), 14, AMBER)
-		lesson.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(lesson)
+		var advice := String(data["lesson"])
+		if not advice.is_empty() and not takeaway.contains(advice):
+			_wrapped_line(v, Loc.t("What to remember: ") + advice, 14, AMBER)
 		var foot := _label(Loc.t("Survival starts with understanding.          [R] try again") if not TouchMode.enabled else "", 13, MUTED)
 		v.add_child(foot)
 	_report = shade

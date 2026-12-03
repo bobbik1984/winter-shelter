@@ -5,9 +5,18 @@
 [resource]
 script = ExtResource("1_level")
 index = 4
-lesson = "Open, flat ground and shallow snow: no drift deep enough for a cave. Dig a trench."
+stage_actions = {
+1: "Probe level ground for a snow mound.",
+3: "Check both build times on this patch.",
+5: "Check the daylight before you dig."
+}
+lesson = "Find a flat patch with snow to shovel. Pile a mound for a quinzhee, then gather bedding while the snow sets."
+lesson_changes = {
+3: "Probe a flat patch where either shelter fits. Compare the trench work with the time a quinzhee needs to set. What could you gather while you wait?",
+5: "Pick a site and a shelter for the daylight left. Allow for the trip to gather bedding."
+}
 theme = "open_flat"
-start_minutes = 860
+start_minutes = 720
 weather_weight_clear = 0.6
 weather_weight_overcast = 0.4
 weather_weight_storm = 0.0
@@ -16,6 +25,7 @@ snow_depth_scale_choices = PackedFloat32Array(0.62)
 snow_patchiness = 0.0
 snag_density_scale = 1.0
 start_minutes_hard = 900
+start_minutes_at_gate = 860
 wind_speed_offset_kmh_hard = 8.0
 snag_density_scale_hard = 0.7
 snow_patchiness_hard = 0.0
@@ -33,5 +43,5 @@ rootball_bonus_hard = 0
 valley_seeds = PackedInt32Array()
 wind_rotation_choices_deg = PackedFloat32Array(0, 90, 180, 270)
 wind_jitter_deg = 0.0
-target_presets = PackedStringArray("SnowTrench")
+target_presets = PackedStringArray("Quinzhee", "SnowTrench")
 introduced_presets = PackedStringArray("SnowTrench", "Quinzhee")

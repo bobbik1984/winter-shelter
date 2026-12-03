@@ -5,7 +5,16 @@
 [resource]
 script = ExtResource("1_level")
 index = 5
-lesson = "A storm is coming. Read the land and decide which shelter it allows."
+stage_actions = {
+1: "Walk around the rock into its lee.",
+3: "Inspect a second site before building.",
+5: "Choose a camp for tonight's wind."
+}
+lesson = "Walk to the lee of a large rock. Check the ground for bedding and compare the work with the daylight left."
+lesson_changes = {
+3: "Compare a rock windbreak with a snowy site. Which can you finish and insulate before the storm?",
+5: "Choose your storm camp. Leave time to make the bed before dark."
+}
 theme = "storm_mix"
 start_minutes = 860
 weather_weight_clear = 0.0
@@ -33,6 +42,6 @@ rootball_bonus_hard = 0
 valley_seeds = PackedInt32Array()
 wind_rotation_choices_deg = PackedFloat32Array(0, 90, 180, 270)
 wind_jitter_deg = 0.0
-target_presets = PackedStringArray("RaisedCave", "SnowTrench")
+target_presets = PackedStringArray("RockOverhang")
 introduced_presets = PackedStringArray("RockOverhang")
 has_extra_layer = false

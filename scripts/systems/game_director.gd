@@ -51,6 +51,8 @@ var gear: Dictionary = {"shovel": true, "pot": true, "layer": true, "pad": false
 var _tent_packed := false
 ## 一天的时间线（报告里回顾时间花在哪）：事件 -> 时刻字符串。
 var _timeline: Array = []
+## 营址选定时的可建屋型和天然遮风；换址时重取，独立于建成后的围墙。
+var _camp_evidence := {}
 
 func _mark(event: String) -> void:
 	for e in _timeline:
@@ -555,6 +557,8 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 		night_res = NightCurve.run(input, tuning, "sleep")
 	# 本图实测最深雪（报告教训只在真的挖得了雪洞时才建议"去找深雪挖洞"）
 	input["map_max_snow_m"] = float(SnowField.map_facts(tuning)["max_depth"])
+	input["storm_site"] = LevelState.active() and LevelState.level.theme == "storm_mix"
+	input["tent_kit"] = LevelState.tent_kit
 	var report := NightSimulator.evaluate(input, tuning)
 	var data := NightReportText.build(report, input, tuning)
 	# D14：结局由整夜体温曲线决定；6 维留作"热量从哪里漏掉"
@@ -562,7 +566,7 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 	data["outcome"] = String(night_res["outcome"])
 	data["title"] = NightText.title(night_res, wet)
 	data["conclusion"] = NightText.conclusion(night_res)
-	var conditions := NightReportText.sleeping_conditions(night_res, _last_bed, _bed_minutes)
+	var conditions := NightReportText.sleeping_conditions(night_res, _last_bed, _bed_minutes, String(input.get("shelter_type", "None")))
 	if not conditions.is_empty():
 		data["bed_heat"] = conditions.text
 		if not bool(night_res["suffocated"]) and not String(conditions.advice).is_empty():
@@ -579,11 +583,19 @@ func _show_report(night_res: Dictionary = {}, record_result: bool = true) -> voi
 	if not conditions.is_empty():
 		data["rows"][5]["note"] = conditions.fire
 	if LevelState.active() and not LevelState.level.is_free():
-		data["level_takeaway"] = NightReportText.level_takeaway(LevelState.level.theme, LevelState.target_presets(),
-			String(input.get("shelter_type", "None")), String(data["outcome"]), SnowField.map_facts(tuning),
-			{"chapter": LevelState.level.index, "stage": LevelState.stage, "wind_kmh": float(input.get("wind_speed_kmh", tuning.wind_speed_kmh)),
+		var ctx := {"chapter": LevelState.level.index, "stage": LevelState.stage, "wind_kmh": float(input.get("wind_speed_kmh", tuning.wind_speed_kmh)),
 			"probed_site": _site_probed, "probe_count": _probe_count, "entrance_deg": float(input.get("wind_angle_diff", 180.0)),
-			"night_temp_c": weather.night_temp_c(), "start_minutes": int(weather.day_start_minutes), "sunset_minutes": weather.sunset_minutes}, tuning)
+			"night_temp_c": weather.night_temp_c(), "start_minutes": int(weather.day_start_minutes), "sunset_minutes": weather.sunset_minutes,
+			"bed_input": input, "tent_kit": LevelState.tent_kit}
+		var slept_in := String(input.get("shelter_type", "None"))
+		if site != null and slept_in == site.preset_id:
+			ctx.merge(_camp_evidence)
+		elif slept_in == "None" and bool(input["storm_site"]):
+			ctx["site_depth"] = input.get("snow_depth_meters", 0.0)
+			if input.has("open_bed_cover"):
+				ctx["camp_wind_cover"] = input.open_bed_cover
+		data["level_takeaway"] = NightReportText.level_takeaway(LevelState.level.theme, LevelState.target_presets(), slept_in,
+			String(data["outcome"]), SnowField.map_facts(tuning), ctx, tuning)
 	var name_ := Loc.t("None — slept in the open")
 	if site and String(input.get("shelter_type", "None")) == site.preset_id:
 		name_ = Loc.t("%s (%d/5 stages)") % [Loc.t(site.builder.active_preset().display_name), site.stage()]
@@ -875,13 +887,24 @@ func _level_info() -> Dictionary:
 	var title := Loc.t("Free play")
 	if ch > 0:
 		title = Loc.t("Chapter %d · Optional challenge %d/%d") % [ch, LevelState.stage - LevelState.main_stage_count(ch), LevelState.STAGES - LevelState.main_stage_count(ch)] if optional else Loc.t("Chapter %d · Stage %d/%d") % [ch, LevelState.stage, LevelState.main_stage_count(ch)]
-	return {"index": ch, "title": title, "first_action": _first_action(), "lesson": Loc.t(LevelState.lesson()), "seed": LevelState.game_seed, "conditions": _conditions_line(),
+	return {"index": ch, "title": title, "first_action": _first_action(), "lesson": _lesson_text(), "seed": LevelState.game_seed, "conditions": _conditions_line(),
 		"map": LevelState.map_index + 1, "shelters_only": shelters, "chips": chips, "stage_chips": stage_chips,
 		"optional": optional, "has_challenges": ch > 0 and LevelState.main_stage_count(ch) < LevelState.STAGES,
 		"best": Records.stage_best(ch, LevelState.stage) if ch >= 1 else Records.text(),
 		"locked_hint": locked_hint, "full_day_option": ch == 0}
 
+func _lesson_text() -> String:
+	if LevelState.tent_kit:
+		return Loc.t("Find level ground in the lee to pitch your tent. Peg it before hauling firewood.")
+	return Loc.t(LevelState.lesson())
+
 func _first_action() -> String:
+	if LevelState.tent_kit:
+		return Loc.t("Find level ground out of the wind for the tent.")
+	if LevelState.active():
+		var action := LevelState.level.stage_action(LevelState.stage)
+		if not action.is_empty():
+			return Loc.t(action)
 	var profile := LevelState.stage_profile()
 	if profile != null and profile.camp_pair != null:
 		return Loc.t("Probe both sides of the ridge.")
@@ -1056,11 +1079,6 @@ func shelter_cards() -> Array:
 		else:
 			status = Loc.t("learn it in chapter %d") % int(intro.get(p, 0))
 			state = "locked"
-		var wood := 0
-		var bedding := 0
-		for c in pr.stage_costs:
-			wood += int((c as Dictionary).get("wood", 0))
-			bedding += int((c as Dictionary).get("bedding", 0))
 		var plan := ShelterSite.remaining_minutes(pr, 0, 1.0, GameRules.dig_tool(gear), 1.0, INF, 0.0, tuning)
 		var mins := roundi(float(plan.total) - float(plan.wait))
 		var time := (Loc.t("%d h %02d min") % [mins / 60, mins % 60]) if mins >= 60 else (Loc.t("%d min") % mins)
@@ -1080,12 +1098,7 @@ func shelter_cards() -> Array:
 			"LeanTo": fire = Loc.t("From stage 4 its back wall reflects the fire's heat onto you: the warmest fire you can have.")
 			"RockOverhang": fire = Loc.t("From stage 2 the rock reflects the fire's heat onto you.")
 			"FallenLog": fire = Loc.t("A fire in front helps; there is no wall to reflect it.")
-		var mats: Array[String] = []
-		if wood > 0:
-			mats.append(Loc.t("%d dry wood") % wood)
-		if bedding > 0:
-			mats.append(Loc.t("%d bedding") % bedding)
-		var mat_text := ", ".join(mats) if not mats.is_empty() else Loc.t("no materials")
+		var mat_text := _material_text(pr)
 		cards.append({"id": p, "name": String(names.get(p, p)), "status": status, "state": state,
 			"about": Loc.t(SHELTER_ABOUT[p]),
 			"site": site,
@@ -1239,11 +1252,13 @@ func _tick_playing(delta: float) -> void:
 
 	# 建造模式
 	if build.active:
+		build.set_choice_conditions(GameRules.dig_tool(gear), weather.minutes_to_sunset(), warmth.get_action_efficiency(), inventory)
 		var info := Loc.t("Snow %.1f m · slope %d° · %s\n%s") % [build.depth, int(build.slope), build.wind_text(), build.interior_text()]
-		if build.near_windbreak:
+		if build.near_windbreak and build.preset_id != "RockOverhang":
 			info += Loc.t(" · rootball windbreak nearby")
 		info += "\n" + Loc.t("Assumes steady warmth and materials on site.")
 		if ui.details_open():
+			info += "\n" + Loc.t("To build: %s") % _material_text(build.selected_preset())
 			info += "\n" + _bedding_hint()
 			var tool := GameRules.dig_tool(gear)
 			if not build.selected_preset().digging_stages.is_empty():
@@ -1581,18 +1596,20 @@ func _on_harvest(it: Interactable) -> Dictionary:
 			var got := inventory.add("wood", tuning.wood_per_harvest)
 			if got <= 0:
 				return {"ok": false, "msg": Loc.t("Your pack can't carry more wood. Stack it at your site.")}
-			return {"ok": true, "minutes": tuning.gather_minutes, "msg": Loc.t("+%d dry wood — standing dead trees burn well.") % got}
+			return {"ok": true, "daylight_wood": got, "minutes": tuning.gather_minutes, "msg": Loc.t("+%d dry wood — standing dead trees burn well.") % got}
 		"birch":
 			inventory.add("bark", tuning.bark_per_harvest)
 			return {"ok": true, "minutes": tuning.gather_minutes * 0.5, "msg": Loc.t("+%d birch bark — the best tinder there is.") % tuning.bark_per_harvest}
 		"grass":
-			if inventory.add("bedding", tuning.bedding_per_harvest) <= 0:
+			var got := inventory.add("bedding", tuning.bedding_per_harvest)
+			if got <= 0:
 				return {"ok": false, "msg": Loc.t("Your pack can't carry more bedding. Stack it at your site.")}
-			return {"ok": true, "minutes": tuning.gather_minutes * 0.5, "msg": Loc.t("+%d bedding (dry grass).") % tuning.bedding_per_harvest}
+			return {"ok": true, "daylight_bedding": got, "minutes": tuning.gather_minutes * 0.5, "msg": Loc.t("+%d bedding (dry grass).") % got}
 		"bough":
-			if inventory.add("bedding", tuning.bedding_per_harvest) <= 0:
+			var got := inventory.add("bedding", tuning.bedding_per_harvest)
+			if got <= 0:
 				return {"ok": false, "msg": Loc.t("Your pack can't carry more bedding. Stack it at your site.")}
-			return {"ok": true, "minutes": tuning.gather_minutes * 0.5, "msg": Loc.t("+%d bedding (spruce boughs).") % tuning.bedding_per_harvest}
+			return {"ok": true, "daylight_bedding": got, "minutes": tuning.gather_minutes * 0.5, "msg": Loc.t("+%d bedding (spruce boughs).") % got}
 		"wet_log":
 			return {"ok": true, "minutes": tuning.gather_minutes * 0.5,
 				"msg": Loc.t("This fallen log is soaked through — it won't burn. Look for STANDING dead trees.")}
@@ -1611,6 +1628,10 @@ func _on_interaction_completed(target: Interactable, result: Dictionary) -> void
 		ui.toast(msg)
 	if bool(result.get("ok", true)):
 		_skip(float(result.get("minutes", 0.0)))
+		if weather.current_time_minutes <= weather.sunset_minutes and _camp_evidence.has("daylight_after_build"):
+			var gathered: Dictionary = _camp_evidence.daylight_after_build
+			gathered.wood += int(result.get("daylight_wood", 0))
+			gathered.bedding += int(result.get("daylight_bedding", 0))
 	if target.uses_left == 0 and target.kind in ["grass", "bough"]:
 		target.get_parent().queue_free()
 
@@ -1652,10 +1673,10 @@ func _toggle_tent_kit() -> void:
 	inventory.bedding = int(gear["bedding"])
 	player.speed_factor = tuning.tent_carry_speed_factor if _tent_packed else 1.0
 	_on_inventory_changed()
-	ui.set_tent_kit(LevelState.tent_kit)
+	ui.set_tent_kit(_first_action(), _lesson_text())
 	ui.set_intel(_intel_tabs())
 	ui.toast(Loc.t("Tent kit: no shovel, no firewood on the back, slower; pitch it to carry wood.") if LevelState.tent_kit
-		else Loc.t("Shovel kit: normal gear."), 4.0)
+		else Loc.t("Chapter equipment restored."), 4.0)
 
 # ------------------------------------------------------------------ 建造（T2.4–T2.6）
 
@@ -1674,7 +1695,7 @@ func _enter_build() -> void:
 			return
 	interaction.enabled = false
 	build.available = LevelState.available_presets(Records.learned_shelters())
-	build.enter()
+	build.enter(GameRules.dig_tool(gear), weather.minutes_to_sunset(), warmth.get_action_efficiency(), inventory)
 
 func _exit_build() -> void:
 	build.exit()
@@ -1682,6 +1703,8 @@ func _exit_build() -> void:
 	ui.show_build(false)
 
 func _place_site() -> void:
+	build.set_choice_conditions(GameRules.dig_tool(gear), weather.minutes_to_sunset(), warmth.get_action_efficiency(), inventory)
+	build.refresh_for_placement()
 	if not build.valid:
 		ui.toast(build.reason)
 		return
@@ -1697,6 +1720,23 @@ func _place_site() -> void:
 		site.time_factor = build.roof_time_factor()
 	site.position = build.site_pos
 	main.add_child(site)
+	_camp_evidence = {"near_rootball": build.near_windbreak, "natural_trunk": is_instance_valid(site.windthrow_roof)}
+	if LevelState.active() and LevelState.level.theme in ["storm_mix", "blowdown", "open_flat"]:
+		var light := weather.minutes_to_sunset()
+		var choices := build.local_choices(GameRules.dig_tool(gear), light, warmth.get_action_efficiency(), inventory)
+		var options: Dictionary = choices.options
+		var selected: Dictionary = options.get(site.preset_id, {})
+		var picked := String(choices.recommended)
+		if options.has(picked) and snappedf(float(options[picked].earliest), 0.001) <= light:
+			_camp_evidence["camp_recommended"] = picked
+		_camp_evidence["local_choices"] = PackedStringArray(options.keys())
+		if not selected.is_empty():
+			_camp_evidence["placement_budget"] = {"total": selected.total, "earliest": selected.earliest, "daylight": light}
+		_camp_evidence["site_depth"] = SnowField.snow_at(build.site_pos.x, build.site_pos.z)
+		if selected.has("rock_wind_cover"):
+			_camp_evidence["rock_wind_cover"] = selected.rock_wind_cover
+	var h := tuning.wind_fire_height_m
+	_camp_evidence["camp_wind_cover"] = wind_shelter_at(build.site_pos, h)
 	# R2 / 第二次评审：必须在工地就位之后再判断"附近探过没有"（之前在就位前判断，量的是原点 → 几乎总说没探过）
 	_site_probed = GameRules.probed_near(_probe_points, build.site_pos, PROBE_NEAR_SITE_M)
 	site.interactable.hold_seconds = tuning.stage_hold_seconds
@@ -1747,6 +1787,7 @@ func _replace_site() -> void:
 	_release_focus()
 	site.queue_free()
 	site = null
+	_camp_evidence.clear()
 	callouts.remove_callout("my_shelter")
 	ui.set_shelter_card("", "", false)
 	_enter_build()
@@ -2201,6 +2242,17 @@ func _site_prompt() -> String:
 func _stage_minutes() -> float:
 	return site.stage_minutes(GameRules.dig_tool(gear), tuning)
 
+func _material_text(p: ShelterPreset) -> String:
+	var cost := p.material_cost()
+	var parts: Array[String] = []
+	if cost.has("wood"):
+		parts.append(Loc.t("%d dry wood") % cost.wood)
+	if cost.has("bedding"):
+		parts.append(Loc.t("%d bedding") % cost.bedding)
+	if cost.has("bark"):
+		parts.append(Loc.t("%d birch bark") % cost.bark)
+	return ", ".join(parts) if not parts.is_empty() else Loc.t("no materials")
+
 func _build_budget_line(p: ShelterPreset, first: int, roof_factor: float, wait_left: float) -> String:
 	var daylight := weather.minutes_to_sunset()
 	var forecast := ShelterSite.remaining_minutes(p, first, roof_factor, GameRules.dig_tool(gear),
@@ -2267,6 +2319,8 @@ func _on_build_stage() -> Dictionary:
 	var msg := Loc.t("Stage %d/5 done — %s") % [int(r["stage"]), Loc.t(String(r["stage_title"]))]
 	SessionLog.log_event("stage", weather.clock_string(), {"stage": site.stage()})
 	if site.is_complete():
+		_camp_evidence["completed_at"] = weather.current_time_minutes
+		_camp_evidence["daylight_after_build"] = {"wood": 0, "bedding": 0, "fire": false}
 		_mark("done")
 		msg = Loc.t("Shelter complete. Bring in what you need — rest when ready [N].")
 		if site.preset_id == "LeanTo":
@@ -2424,6 +2478,8 @@ func _try_fire() -> void:
 	audio.play_sfx("fire")
 	SessionLog.log_event("fire", weather.clock_string())
 	_mark("fire")
+	if weather.current_time_minutes <= weather.sunset_minutes and _camp_evidence.has("daylight_after_build"):
+		_camp_evidence.daylight_after_build.fire = true
 	ui.toast(Loc.t("Fire lit. Warm up, dry off, hold [E] for a hot drink. [F] adds a log."), 6.0)
 
 func _attach_fire_interactable(fire: Campfire) -> void:
@@ -2654,6 +2710,8 @@ func night_input(bind_fire: bool = false) -> Dictionary:
 			"terrain_shelter": SnowField.lee_factor_at(p.x, p.z),
 			"completion_ratio": 0.0,
 		}
+		if LevelState.active() and LevelState.level.theme == "storm_mix":
+			input["open_bed_cover"] = wind_shelter_at(p, tuning.wind_fire_height_m)
 		# Resting under the existing roof borrows only its actual wind protection.
 		# Construction stages, fire and bedding still require their own inputs.
 		for roof: Node3D in get_tree().get_nodes_in_group("windthrow_roofs"):
@@ -2666,7 +2724,11 @@ func night_input(bind_fire: bool = false) -> Dictionary:
 		var sp := site.global_position
 		var lee := SnowField.lee_factor_at(sp.x, sp.z)
 		input["wind_angle_diff"] = GameRules.entrance_wind_angle(site.entrance_dir, wind.get_wind_direction_3d())
-		input["terrain_shelter"] = clampf(lee + (0.4 if site.near_windbreak else 0.0), -1.0, 1.0)
+		if site.preset_id in ["LeanTo", "FallenLog", "RockOverhang"] and _camp_evidence.has("camp_wind_cover"):
+			# The bed borrows the natural shelter measured before construction.
+			input["terrain_shelter"] = maxf(lee, float(_camp_evidence.camp_wind_cover))
+		else:
+			input["terrain_shelter"] = clampf(lee + (0.4 if site.near_windbreak else 0.0), -1.0, 1.0)
 		if site.is_snow_shelter() and site.stage() >= 1:
 			var roof := tuning.roof_thickness_min_m if site.quick_roof else tuning.roof_thickness_good_m
 			input["roof_thickness_meters"] = minf(roof, float(input.get("snow_depth_meters", 0.0)) * 0.3)

@@ -76,7 +76,9 @@ static func stage_profile() -> ChapterStage:
 
 static func lesson() -> String:
 	var profile := stage_profile()
-	return profile.lesson if profile != null else (level.lesson if active() else "")
+	if profile != null and not profile.lesson.is_empty():
+		return profile.lesson
+	return level.stage_lesson(stage) if active() else ""
 
 static func introduced_presets() -> PackedStringArray:
 	var profile := stage_profile()
@@ -120,29 +122,14 @@ static func apply_world() -> void:
 static func snag_density_scale() -> float:
 	return float(roll.get("snag_density_scale", 1.0)) if active() else 1.0
 
-## 本局目标路线。"自己判断"的章节（storm_mix）按**本图实测雪深**选，只在玩家能用的庇护所里选：
-## 高床雪洞深度 ≥ 2% 图面 → 高床雪洞；雪洞深度 ≥ 2% → 雪洞；雪沟深度 ≥ 50% → 雪沟；否则倒棚。
-## 其它章节 = 本章写定的目标。
-const TARGET_MIN_FRACTION := 0.02
-
+## 课程关注的屋型只用于简报和图鉴。暴风雪营址在玩家瞄准当地后才有推荐。
 static func target_presets() -> PackedStringArray:
 	if not active():
 		return PackedStringArray()
+	if tent_kit:
+		return PackedStringArray(["Tent"])
 	var profile := stage_profile()
-	if profile != null: return profile.target_presets
-	if level.theme != "storm_mix":
-		return level.target_presets
-	var f := SnowField.map_facts(load("res://resources/tuning.tres") as Tuning)
-	var avail := available_presets(Records.learned_shelters())
-	var ranked: Array[String] = []
-	if float(f["frac_raised"]) >= TARGET_MIN_FRACTION: ranked.append("RaisedCave")
-	if float(f["frac_cave"]) >= TARGET_MIN_FRACTION: ranked.append("BasicCave")
-	if float(f["frac_trench"]) >= 0.5: ranked.append("SnowTrench")
-	ranked.append("LeanTo")
-	for p in ranked:
-		if p in avail:
-			return PackedStringArray([p])
-	return PackedStringArray([ranked[0]])
+	return profile.target_presets if profile != null else level.target_presets
 
 ## 建造面板可用的庇护所 = 已学会 ∪ 本章引入（按 BuildMode.PRESETS 顺序）。不在关卡模式时全部可用。
 static func available_presets(learned: PackedStringArray) -> PackedStringArray:
@@ -238,8 +225,13 @@ static func roll_for(def: LevelDef, p_seed: int, d: float = 0.0) -> Dictionary:
 		"recipe": recipe,
 	}
 
-## 开局时刻：第 1 阶 = start_minutes；若设了 start_minutes_stage2，则第 2 → 10 阶从它线性到 start_minutes_hard。
+## [TUNE] 开局时钟可在章门槛转折；第一章仍使用原有的第二阶时钟。
 static func start_minutes_for(def: LevelDef, d: float) -> int:
+	if def.start_minutes_at_gate >= 0:
+		var gate_d := difficulty_of(CHAPTER_GATE_STAGE)
+		if d < gate_d:
+			return roundi(lerpf(def.start_minutes, def.start_minutes_at_gate, d / gate_d))
+		return roundi(lerpf(def.start_minutes_at_gate, def.start_minutes_hard, (d - gate_d) / (1.0 - gate_d)))
 	var d2 := difficulty_of(2)
 	if def.start_minutes_stage2 >= 0 and d >= d2 - 0.0001:
 		var k := clampf((d - d2) / (1.0 - d2), 0.0, 1.0)

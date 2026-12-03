@@ -572,6 +572,8 @@ extends Resource
 @export_group("Preset: Rock Overhang")
 ## S5 岩檐：背风岩体 / 悬崖脚。干燥挡风、省力，火的热量被岩壁反射；冷岩吸热，必须铺厚。
 @export var rock_max_dist_m: float = 4.0          ## [TUNE] 离岩体多远算"在岩檐下"
+@export var rock_bed_clearance_m: float = 2.2     ## [TUNE] 岩檐铺位避开树干的净距
+@export var rock_bed_offset_m: float = 2.4        ## [TUNE] 床中心至岩心的最短间距
 @export var rock_cliff_run_m: float = 4.0         ## [TUNE] 上风方向多少米内
 @export var rock_cliff_rise_m: float = 2.0        ## [TUNE] 升高多少算悬崖
 @export var rock_base_thermal: float = 0.38

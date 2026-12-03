@@ -5,7 +5,16 @@
 [resource]
 script = ExtResource("1_level")
 index = 3
-lesson = "Blowdown: fallen trees everywhere and little light left. A root plate is half a shelter: build a lean-to and keep a fire going."
+stage_actions = {
+1: "Walk from the root plate along the trunk.",
+3: "Find dry wood close enough to haul.",
+5: "Choose where to sleep by the fallen tree."
+}
+lesson = "Look along one fallen tree. The root plate can screen a lean-to fire; the trunk can hold up a quicker roof. Check the wind on both sides."
+lesson_changes = {
+3: "At the fallen tree, compare the wood you can bring to a reflector fire with the daylight a trunk-supported roof would leave.",
+5: "Choose your camp at the fallen tree. What will you do with the daylight left after building?"
+}
 theme = "blowdown"
 start_minutes = 860
 weather_weight_clear = 0.6
@@ -33,5 +42,5 @@ rootball_bonus_hard = 1
 valley_seeds = PackedInt32Array()
 wind_rotation_choices_deg = PackedFloat32Array(0, 90, 180, 270)
 wind_jitter_deg = 0.0
-target_presets = PackedStringArray("LeanTo")
+target_presets = PackedStringArray("LeanTo", "FallenLog")
 introduced_presets = PackedStringArray("LeanTo", "FallenLog")

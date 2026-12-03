@@ -159,12 +159,7 @@ func next_stage_cost() -> Dictionary:
 
 ## 从下一阶到完工还需要的全部材料（第二次评审：倒棚最后一阶要桦皮，玩家到第 4 阶才发现）。
 func remaining_cost() -> Dictionary:
-	var out := {}
-	var costs: Array = builder.active_preset().stage_costs
-	for i in range(builder.current_stage, costs.size()):
-		for k in costs[i]:
-			out[k] = int(out.get(k, 0)) + int(costs[i][k])
-	return out
+	return builder.active_preset().material_cost(builder.current_stage)
 
 func next_stage_title() -> String:
 	var p := builder.active_preset()

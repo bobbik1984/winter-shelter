@@ -5,7 +5,16 @@
 [resource]
 script = ExtResource("1_level")
 index = 2
-lesson = "No shovel today, but the forest gives you a roof. Find a big spruce with low branches: the snow around its trunk is shallow. Dig a tree well."
+stage_actions = {
+1: "Probe beside an old spruce trunk.",
+3: "Check the wind at two tree hollows.",
+5: "Pick a bed site before gathering."
+}
+lesson = "Find an old spruce. Probe under its low branches and again beyond them. The hollow beside the trunk gives you a start without a shovel."
+lesson_changes = {
+3: "Compare two old spruces. Which has bedding within reach, and which shields the opening from the wind?",
+5: "Choose a forest camp you can finish before dusk. Leave time to cover the cold ground."
+}
 theme = "old_forest"
 start_minutes = 860
 weather_weight_clear = 0.6

@@ -64,10 +64,34 @@ static func build(report: Dictionary, input: Dictionary, t: Tuning) -> Dictionar
 		lesson = Loc.t("When snow is falling, leave a stick in the vent and poke it clear — or dig a second vent.")
 	elif preset == "None":
 		lesson = Loc.t("Without any shelter the wind takes your heat all night. Even a half-finished trench is better than nothing.")
+	# Global snow depth cannot establish a buildable alternative at the storm camp.
+	if bool(input.get("tent_kit", false)) or (bool(input.get("storm_site", false)) and preset == "Tent"):
+		lesson = _tent_advice(preset, input)
+	elif bool(input.get("storm_site", false)):
+		if preset == "RockOverhang":
+			lesson = _rock_advice(input, t)
+		elif preset == "None":
+			lesson = Loc.t("Check the wind and preview a shelter at the spot where you plan to sleep.")
+		elif min_axis == "insulation" or min_axis == "isolation":
+			lesson = Loc.t("Thicken the bed with dry grass or low spruce boughs.")
+		elif min_axis == "structure":
+			lesson = Loc.t("Leave time to finish the shelter before you turn in.")
 	return {"title": title, "outcome": outcome, "rows": rows, "conclusion": conclusion, "lesson": lesson}
 
+static func _tent_advice(preset: String, bed: Dictionary) -> String:
+	if preset != "Tent":
+		return Loc.t("Find level ground in the lee to pitch your tent. Peg it before hauling firewood.")
+	if not bool(bed.get("tent_bag", false)):
+		return Loc.t("Finish the sleeping-bag stage to insulate the tent floor.")
+	return Loc.t("Stock dry wood for the chimney stove before bed and feed it when it burns low.")
+
+static func _rock_advice(bed: Dictionary, t: Tuning) -> String:
+	if float(bed.get("bedding_quality", 0.0)) < t.bedding_good_threshold:
+		return Loc.t("Under the rock, put more dry grass or spruce boughs between your bed and the cold ground.")
+	return Loc.t("Keep the thick bed under the rock. Set the fire on the sheltered side, within reach of the bed.")
+
 ## Prefer the conditions at the first cold wake, even if the player moved or dried off later.
-static func sleeping_conditions(res: Dictionary, last_bed: Dictionary, origin: float) -> Dictionary:
+static func sleeping_conditions(res: Dictionary, last_bed: Dictionary, origin: float, last_preset: String = "") -> Dictionary:
 	var sample := last_bed
 	var when := Loc.t("%s at the bed")
 	for event: Dictionary in res.get("timeline", []):
@@ -78,15 +102,18 @@ static func sleeping_conditions(res: Dictionary, last_bed: Dictionary, origin: f
 	if sample.is_empty():
 		return {}
 	var facts: Dictionary = sample.bed_heat
+	var tent := String(sample.get("shelter", last_preset)) == "Tent"
 	var heading := when % NightText.clock(origin, float(sample.minute))
 	var fire := NightText.fire_at_bed(facts)
 	var advice := ""
 	if float(facts.wet) > 0.0:
 		advice = Loc.t("Dry your layers by the fire before getting into bed.")
 	elif bool(facts.thin_bed):
-		advice = Loc.t("Thicken the bed with dry grass or low spruce boughs.")
+		advice = Loc.t("Finish the sleeping-bag stage to insulate the tent floor.") if tent else Loc.t("Thicken the bed with dry grass or low spruce boughs.")
 	elif facts.reach == "outside":
 		advice = Loc.t("Use the outside fire to warm up before getting into bed.")
+	elif tent and facts.state != "burning":
+		advice = Loc.t("Stock dry wood for the chimney stove before bed and feed it when it burns low.")
 	elif facts.state == "wind":
 		advice = Loc.t("Place the fire in the lee, within reach of the bed.")
 	elif facts.state in ["out", "unlit"]:
@@ -137,7 +164,7 @@ static func _camp_advice(res: Dictionary, input: Dictionary, wake: Dictionary, s
 		next_try = Loc.t("Dry your layers by the fire before getting into bed.")
 	elif preset == "None" and not wake.is_empty():
 		reason = Loc.t("You were sleeping in the open when the cold woke you.")
-		next_try = Loc.t("Probe the shallow snow at the forest edge and build a trench there.")
+		next_try = _tent_advice(preset, input) if bool(input.get("tent_kit", false)) else Loc.t("Probe the shallow snow at the forest edge and build a trench there.")
 	elif bool(wake.get("unfinished", false)):
 		reason = Loc.t("You went to sleep with the shelter unfinished. It offered less protection when you woke cold.")
 		next_try = Loc.t("Leave time to finish the shelter before you turn in.")
@@ -156,9 +183,19 @@ static func _camp_advice(res: Dictionary, input: Dictionary, wake: Dictionary, s
 
 ## D12 / L5 / D13 报告"本关要点"：本章主题的固定条件（用本图实测值）+ 对玩家选择的判断。
 ## theme = LevelDef.theme；facts = SnowField.map_facts()；targets = LevelState.target_presets()；
-## ctx = {chapter, stage, wind_kmh, night_temp_c, start_minutes, sunset_minutes}。
+## ctx 包含天气与时钟；已测营址另带 bed_input、挡风比例、完工/采集记录及经现场校验的 local_choices。
 static func level_takeaway(theme: String, targets: PackedStringArray, preset: String, outcome: String,
 		facts: Dictionary, ctx: Dictionary, t: Tuning) -> String:
+	if theme == "free":
+		return ""
+	var head := Loc.t("Chapter %d · stage %d — ") % [int(ctx.get("chapter", 0)), int(ctx.get("stage", 1))]
+	var bed: Dictionary = ctx.get("bed_input", {})
+	if theme == "storm_mix":
+		return head + _storm_camp(preset, ctx, bed, t)
+	if bool(bed.get("tent_kit", false)):
+		return head + _tent_advice(preset, bed)
+	if theme == "blowdown":
+		return head + _blowdown_camp(preset, ctx, bed)
 	var mx := float(facts.get("max_depth", 0.0))
 	var names := Records.preset_names()
 	var target_names: Array[String] = []
@@ -177,21 +214,25 @@ static func level_takeaway(theme: String, targets: PackedStringArray, preset: St
 		"hidden_pockets":
 			cond = Loc.t("Only %d%% of this valley had snow deep enough for a cave (≥ %.1f m), in a few lee pockets. Probing finds them.") % [
 				int(round(float(facts.get("frac_cave", 0.0)) * 100.0)), t.snow_depth_cave_min_m]
-		"blowdown":
-			var start := int(ctx.get("start_minutes", 900))
-			var light := int(round(float(ctx.get("sunset_minutes", 978)) - float(start)))
-			var cave_min := int(round((ShelterPreset.create_all_presets()["BasicCave"] as ShelterPreset).build_minutes_total))
-			cond = Loc.t("You started at %s with %d min of light; a snow cave takes about %d min to dig. A root plate is half a shelter: a lean-to and a fire go up in time.") % [
-				"%02d:%02d" % [start / 60, start % 60], light, cave_min]
 		"open_flat":
-			cond = Loc.t("No snow here was deeper than %.1f m; a cave needs %.1f m. A trench works from %.1f m.") % [
-				mx, t.snow_depth_cave_min_m, t.snow_depth_trench_wall_min_m]
-		"storm_mix":
-			cond = Loc.t("Storm night: %d km/h wind and %d °C. The deepest snow was %.1f m, so the shelter it allowed was: %s.") % [
-				int(round(float(ctx.get("wind_kmh", 0.0)))), int(round(float(ctx.get("night_temp_c", 0.0)))), mx, target_text]
+			var mound: ShelterPreset = ShelterPreset.create_all_presets()["Quinzhee"]
+			var budget := ShelterSite.remaining_minutes(mound, 0, 1.0, "shovel", 1.0, INF, 0.0, t)
+			if ctx.has("start_minutes") and ctx.has("sunset_minutes"):
+				var light := roundi(float(ctx.sunset_minutes) - float(ctx.start_minutes))
+				cond = Loc.t("You started with %d min of light. A standard snow mound needs about %d min of daylight work and %d min to set.") % [light, roundi(budget.total - budget.wait), roundi(budget.wait)]
+				if float(ctx.sunset_minutes) - float(ctx.start_minutes) < float(budget.total):
+					cond += " " + Loc.t("Even starting immediately with materials ready, the standard mound would cross sunset.")
+			else:
+				cond = Loc.t("No snow here was deeper than %.1f m; a cave needs %.1f m. A trench works from %.1f m.") % [mx, t.snow_depth_cave_min_m, t.snow_depth_trench_wall_min_m]
+			if preset == "Quinzhee" and float(bed.get("completion_ratio", 0.0)) >= 1.0:
+				cond += " " + Loc.t("You could gather bedding while the mound set.")
+			elif preset == "SnowTrench":
+				cond += " " + Loc.t("Your trench needed no settling time.")
+			var timing := _build_timing(ctx, bed) if preset != "None" else ""
+			if not timing.is_empty():
+				cond += " " + timing
 		_:
 			return ""
-	var head := Loc.t("Chapter %d · stage %d — ") % [int(ctx.get("chapter", 0)), int(ctx.get("stage", 1))]
 	var good := outcome == "SAFE" or outcome == "COLD"
 	var verdict := ""
 	if preset == "None":
@@ -201,19 +242,120 @@ static func level_takeaway(theme: String, targets: PackedStringArray, preset: St
 			verdict = Loc.t("The shelter type suited this site.")
 		else:
 			# R2：结果对 ≠ 过程对。雪庇护所要在选址处探过雪；入口要背风（≥ 120°）。
-			var is_snow := preset in NightSimulator.SNOW_TYPES
+			var needs_depth_probe := preset in ["SnowTrench", "BasicCave", "RaisedCave"]
 			var entrance := float(ctx.get("entrance_deg", 180.0))
-			if is_snow and not bool(ctx.get("probed_site", true)):
+			if needs_depth_probe and not bool(ctx.get("probed_site", true)):
 				verdict = Loc.t("Right shelter, but you never probed where you dug — the depth was luck. Probe before you dig.")
 			elif entrance < 120.0:
 				verdict = Loc.t("Right shelter, but the entrance was only %d° away from the wind — face it fully downwind (120°+).") % int(round(entrance))
-			else:
+			elif theme != "open_flat" or (float(bed.get("completion_ratio", 1.0)) >= 1.0 and
+					float(ctx.get("completed_at", -1.0)) <= float(ctx.get("sunset_minutes", INF))):
 				verdict = Loc.t("You read the land right.")
 	elif good:
 		verdict = Loc.t("You reached dawn in your %s. To try this lesson on the same map, build a %s.") % [String(names.get(preset, preset)), target_text]
 	else:
 		verdict = Loc.t("%s was the harder road here; %s fits these conditions.") % [String(names.get(preset, preset)), target_text]
-	return head + cond + ("" if Loc.is_zh() else " ") + verdict
+	return head + cond if verdict.is_empty() else head + cond + ("" if Loc.is_zh() else " ") + verdict
+
+static func _blowdown_camp(preset: String, ctx: Dictionary, bed: Dictionary) -> String:
+	var lines: Array[String] = []
+	match preset:
+		"LeanTo":
+			if bool(ctx.get("near_rootball", false)):
+				lines.append(Loc.t("You placed the lean-to beside the root plate."))
+			else:
+				lines.append(Loc.t("The bed faced the open side of the lean-to."))
+			if ctx.has("camp_wind_cover"):
+				lines.append(Loc.t("Wind shelter at the bed: %d%%.") % roundi(100.0 * float(ctx.camp_wind_cover)))
+			if bed.has("has_reflector_wall"):
+				if bool(bed.has_reflector_wall):
+					lines.append(Loc.t("The reflector was in place."))
+				else:
+					lines.append(Loc.t("The reflector was unfinished at bedtime."))
+			if bed.has("firewood_logs"):
+				lines.append(Loc.t("Spare dry logs at bedtime: %d.") % roundi(float(bed.firewood_logs)))
+		"FallenLog":
+			var presets := ShelterPreset.create_all_presets()
+			var trunk: ShelterPreset = presets["FallenLog"]
+			var root: ShelterPreset = presets["LeanTo"]
+			var work := [roundi(trunk.build_minutes_total), roundi(root.build_minutes_total)]
+			if bool(ctx.get("natural_trunk", false)):
+				lines.append(Loc.t("You used the trunk over the root hollow. With materials ready in daylight, its roof takes %d min; a lean-to at the root plate takes %d.") % work)
+			else:
+				lines.append(Loc.t("The trunk carried the roof. Daylight work with materials ready: %d min for this shelter, %d for the root-side lean-to.") % work)
+		_:
+			if ctx.has("start_minutes") and ctx.has("sunset_minutes"):
+				var light := roundi(float(ctx.sunset_minutes) - float(ctx.start_minutes))
+				lines.append(Loc.t("You started at %s with %d min of daylight.") % [NightText.clock(float(ctx.start_minutes), 0.0), light])
+			if preset == "None":
+				lines.append(Loc.t("You had no shelter at all."))
+			else:
+				lines.append(Loc.t("You spent the night in your %s.") % String(Records.preset_names().get(preset, preset)))
+			lines.append(Loc.t("At a fallen tree, check the lee of the root plate for a fire or use the trunk to support a roof."))
+	if preset in ["LeanTo", "FallenLog"]:
+		var timing := _build_timing(ctx, bed)
+		if not timing.is_empty():
+			lines.append(timing)
+	var done := float(ctx.get("completed_at", -1.0))
+	if done >= 0.0 and done < float(ctx.get("sunset_minutes", done)) and preset in ["LeanTo", "FallenLog"]:
+		var gathered: Dictionary = ctx.get("daylight_after_build", {})
+		if int(gathered.get("wood", 0)) > 0 or int(gathered.get("bedding", 0)) > 0:
+			lines.append(Loc.t("Before sunset you then gathered %d dry logs and %d bedding bundles.") % [int(gathered.get("wood", 0)), int(gathered.get("bedding", 0))])
+		if bool(gathered.get("fire", false)):
+			lines.append(Loc.t("You lit the fire after building, while it was still light."))
+	return " ".join(lines)
+
+static func _build_timing(ctx: Dictionary, bed: Dictionary) -> String:
+	var done := float(ctx.get("completed_at", -1.0))
+	if done >= 0.0 and ctx.has("sunset_minutes"):
+		var light := float(ctx.sunset_minutes) - done
+		if light >= 0.0:
+			return Loc.t("Daylight left when you finished: %d min.") % roundi(light)
+		return Loc.t("You finished %d min after sunset.") % ceili(-light)
+	if float(bed.get("completion_ratio", 1.0)) >= 1.0:
+		return ""
+	var budget: Dictionary = ctx.get("placement_budget", {})
+	if budget.has("earliest") and budget.has("daylight") and float(budget.earliest) > float(budget.daylight):
+		return Loc.t("Unfinished at bedtime. At placement, work and gathering alone put the earliest finish about %d min past sunset.") % ceili(float(budget.earliest) - float(budget.daylight))
+	return Loc.t("The shelter was unfinished at bedtime.")
+
+static func _storm_camp(preset: String, ctx: Dictionary, bed: Dictionary, t: Tuning) -> String:
+	var wind := roundi(float(ctx.get("wind_kmh", t.wind_speed_kmh)))
+	var temp := roundi(float(ctx.get("night_temp_c", t.temp_at_night_c)))
+	var lines: Array[String] = [Loc.t("Storm: %d km/h wind, %d °C.") % [wind, temp]]
+	var options := PackedStringArray(ctx.get("local_choices", []))
+	var recommended := String(ctx.get("camp_recommended", ""))
+	var tent := preset == "Tent" or bool(bed.get("tent_kit", false)) or options == PackedStringArray(["Tent"])
+	if ctx.has("site_depth"):
+		lines.append(Loc.t("Snow at this site: %.1f m.") % float(ctx.site_depth))
+	if ctx.has("camp_wind_cover"):
+		lines.append(Loc.t("Wind shelter at the bed: %d%%.") % roundi(100.0 * float(ctx.camp_wind_cover)))
+	if preset != "None":
+		var timing := _build_timing(ctx, bed)
+		if not timing.is_empty():
+			lines.append(timing)
+	if preset == "RockOverhang":
+		if ctx.has("rock_wind_cover"):
+			lines.append(Loc.t("The rock alone blocked %d%% of the wind at the bed.") % roundi(100.0 * float(ctx.rock_wind_cover)))
+		lines.append(_rock_advice(bed, t))
+	elif tent:
+		lines.append(_tent_advice(preset, bed))
+	else:
+		var names := Records.preset_names()
+		if preset == "None":
+			lines.append(Loc.t("You had no shelter at all."))
+		else:
+			lines.append(Loc.t("You spent the night in your %s.") % String(names.get(preset, preset)))
+	var late := float(ctx.get("completed_at", -1.0)) > float(ctx.get("sunset_minutes", INF))
+	var budget: Dictionary = ctx.get("placement_budget", {})
+	var over_budget := budget.has("earliest") and budget.has("daylight") and float(budget.earliest) > float(budget.daylight)
+	if not tent and recommended in options and recommended != preset and (preset not in options or late or over_budget):
+		lines.append(Loc.t("At placement, %s fit the estimated daylight budget here.") % String(Records.preset_names().get(recommended, recommended)))
+		if recommended == "RockOverhang":
+			lines.append(Loc.t("Build against the lee side of the rock and save boughs for the cold ground."))
+	elif preset == "None" and not tent and recommended not in options:
+		lines.append(Loc.t("Check the wind and preview a shelter at the spot where you plan to sleep."))
+	return " ".join(lines)
 
 static func _label(key: String) -> String:
 	for a in AXES:

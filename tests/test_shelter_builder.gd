@@ -25,8 +25,53 @@ func run() -> Dictionary:
 	_test_stage_titles(builder)
 	_test_time_budget(builder, tuning)
 	_test_digging_stages(builder, tuning)
+	_test_local_recommendations(builder, tuning)
+	_test_rock_bed(tuning)
 	builder.free()
 	return {"passed": _passed, "failures": _failures}
+
+func _test_local_recommendations(builder: ShelterBuilder, tuning: Tuning) -> void:
+	var daylight := 90.0
+	var learned := ["RaisedCave", "BasicCave", "SnowTrench"]
+	var options := {}
+	for tool in ["shovel", "pot"]:
+		for id in learned:
+			options[id] = ShelterSite.remaining_minutes(builder.presets[id], 0, 1.0, tool, 1.0, daylight, 0.0, tuning)
+		var expected := "BasicCave" if tool == "shovel" else "SnowTrench"
+		_check(BuildMode.recommend_local(options, [], true, daylight) == expected, tool + " + 90 min: select a shelter that fits")
+	options.RockOverhang = {"total": 30.0}
+	_check(BuildMode.recommend_local(options, [], true, daylight) == "RockOverhang", "storm: valid rock in front of player takes priority")
+	_check(BuildMode.recommend_local(options, [], true, 0.0) == "RockOverhang", "after dark: shortest local fallback")
+	_check(BuildMode.recommend_local({"RaisedCave": {"total": 105.0}}, [], true, 40.0).is_empty(), "storm: do not recommend an unaffordable cave")
+	_check(BuildMode.recommend_local({"Tent": {"total": 30.0}}, [], true, 15.0) == "Tent", "tent-only gear stays tent-only in short daylight")
+	_check(BuildMode.recommend_local({}, ["RaisedCave"], true, daylight).is_empty(), "no legal plan at this spot")
+	var preview := BuildMode.new()
+	preview.add_child(preview._builder)
+	preview.tuning = tuning
+	preview.preset_id = "TreeWell"
+	var thick := preview.interior_text()
+	preview.toggle_vents()
+	preview.toggle_roof()
+	_check(preview.vent_count == 1 and preview.quick_roof and preview.interior_text() != thick, "tree well changes branch roof but has no vent tube")
+	preview.preset_id = "Tent"
+	preview.toggle_roof()
+	_check(preview.quick_roof and preview.interior_text() == Loc.t("Tent on your back — no firewood, slower. Pitch it before you gather wood."), "tent receives kit details and no snow roof control")
+	preview.free()
+
+func _test_rock_bed(t: Tuning) -> void:
+	var previous := LandFeatures.wind_rocks
+	var rock := {"pos": Vector2.ZERO, "h": 2.0, "w": 1.0, "r": 0.8}
+	LandFeatures.wind_rocks = [rock]
+	var open := LandFeatures.rock_bed(Vector2.ZERO, Vector3.LEFT, PackedVector2Array(), t)
+	_check(not open.is_empty() and open.point.x > 0.0 and open.rock_wind_cover > 0.0,
+		"岩檐床落在匹配岩体的真实风影中")
+	var trunks := PackedVector2Array()
+	for x in range(0, ceili(t.rock_max_dist_m) + 1):
+		for z in range(-ceili(t.rock_max_dist_m), ceili(t.rock_max_dist_m) + 1):
+			trunks.append(Vector2(x, z))
+	_check(LandFeatures.rock_bed(Vector2.ZERO, Vector3.LEFT, trunks, t).is_empty(),
+		"背风处没有净空时，不能把岩床挪到风影外仍称岩檐")
+	LandFeatures.wind_rocks = previous
 
 func _test_digging_stages(builder: ShelterBuilder, tuning: Tuning) -> void:
 	# Check exact construction tasks, independently of the preset's digging list.
