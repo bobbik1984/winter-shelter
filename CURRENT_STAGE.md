@@ -1,6 +1,6 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-> **当前开发基线**：2026-11-29，0.9，唯一主线 `master`。本版包含首章双营址、施工工期与剩余天光提示、第三章根窝点火反馈。下文保留各阶段记录与未完成的试玩事项。
+> **当前开发基线**：2026-12-06，0.9.3，唯一主线 `master`。网页版与 Android APK 均从 `06db898` 构建，包含营址选择、施工工期和夜间保暖反馈的调整。下文保留各阶段记录与未完成的试玩事项。
 > **上游**：任务定义与闸门见 [`PRODUCTION_PLAN.md`](PRODUCTION_PLAN.md) §4.U（D18）；规则归并见 [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) §14；视觉红线见 [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md) §3.1；提案原稿归档于 `references/historical-plans/2026-11-20_rethink_proposal.md`；协作与诚实验证规则见 [`AGENTS.md`](AGENTS.md) §5–§7；状态投影见 [`progress.yaml`](progress.yaml)。
 > 本文件只回答"**现在做什么、谁来做、按什么顺序、做到什么算完**"。
 
@@ -26,6 +26,8 @@
 2026-12-06，Android **0.9.3**（versionCode 12，构建 `06db898`）已上架[游戏下载页](https://test.bobbik.org/winter/download/)。X1T 使用 Godot 4.3 通过 18 组逻辑测试（5,208 项断言）和整局触屏模拟，并从安装包中核对了第三章倒木提示、第四章开局与后段天光、第五章营址提示。包名与签名证书均与 0.9.2 一致。
 
 已通过下载页按钮完整取回[正式签名 APK](https://test.bobbik.org/winter/download/winter-shelter-06db898.apk)，共 31,965,634 字节，SHA-256 与签名产物一致，为 `5debc288436354d3b45e88579e49cbf87f2682be813b110be17df90a2350fc95`。安卓真机覆盖安装和试玩待验证。
+
+同日，[网页版](https://test.bobbik.org/winter/)更新到 **0.9.3**。X1T 使用与 APK 相同的 Godot 4.3 和提交 `06db898` 导出。两端成品中 12 项资源的 689 个配置值均与源码相符。桌面 Chrome 从公网首页加载了 `index-d3aff452e6.pck`，文件校验值与导出产物一致；在中文简报按下回车后，成功进入首章第一关的探索画面。APK 下载按钮返回 0.9.3 安装包。
 
 ### 铺床、工期与过夜反馈（2026-12-01）
 
