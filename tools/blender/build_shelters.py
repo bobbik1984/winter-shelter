@@ -34,9 +34,9 @@ COLORS = {
     # 木头 = 枯木的灰褐，干草 = 草丛的稻草色。洞内剖面不受光、按 1.5 倍直接显示，所以数值比世界里的材质低（色相相同）。
     "Dark": (0.05, 0.07, 0.12), "Bough": (0.05, 0.13, 0.085), "BoughCut": (0.10, 0.19, 0.14),
     "Wood": (0.17, 0.15, 0.13), "WoodCut": (0.27, 0.24, 0.21), "Rock": (0.36, 0.34, 0.32),
-    "RockCut": (0.52, 0.50, 0.47), "Bag": (0.66, 0.16, 0.08), "Pad": (0.78, 0.46, 0.08),
+    "RockCut": (0.52, 0.50, 0.47), "Bag": (0.52, 0.24, 0.11), "Pad": (0.78, 0.46, 0.08),
     "Glow": (1.0, 0.66, 0.30), "Candle": (0.95, 0.90, 0.75), "Metal": (0.40, 0.48, 0.60),
-    "Grass": (0.50, 0.42, 0.27), "Pack": (0.70, 0.12, 0.06),
+    "Grass": (0.50, 0.42, 0.27), "Pack": (0.26, 0.32, 0.19),
 }
 CUT_OF = {"Snow": "SnowCut", "SnowIn": "SnowCut", "Wood": "WoodCut", "Rock": "RockCut", "Bough": "BoughCut",
           "Bag": "Bag", "Pad": "Pad", "Metal": "Metal", "Grass": "Grass", "Pack": "Pack", "Candle": "Candle", "Glow": "Glow"}
@@ -81,6 +81,7 @@ def boolean(o, cutter, op="DIFFERENCE"):
     m.operation = op
     m.object = cutter
     m.solver = "EXACT"
+    m.use_hole_tolerant = True
     m.material_mode = "TRANSFER"
     apply_mod(o, m)
 
@@ -151,14 +152,13 @@ class Part:
 
 def build_obj(p, name, half=False):
     # 精确布尔偶尔会退化（整件只剩几个顶点）：换一个切面位置重来
-    for off in (0.0123, 0.0171, 0.0237, 0.0309):
+    for off in (0.0123, 0.0171, 0.0237, 0.0309, 0.0052, 0.0381, -0.0145, -0.0271, 0.0432):
         o = _build_once(p, name, half, off)
         if not half or len(o.data.vertices) >= 40 or len(p.make().verts) < 60:
             return o
         print("WARN boolean degenerated for", name, "at", off, "- retrying")
         kill(o)
-    print("WARN boolean still degenerate for", name)
-    return _build_once(p, name, half, 0.0123)
+    raise RuntimeError(f"Degenerate cutaway: {name}")
 
 def _build_once(p, name, half, off):
     o = to_obj(name, p.make(), p.material)
@@ -177,9 +177,23 @@ def _build_once(p, name, half, off):
 # ---------------------------------------------------------------- shared furniture
 def bed_parts(x, y, z, half_w=0.36, length=2.0, bag=True):
     out = [Part("bed", lambda: lumpy(bm_box((x, y + 0.035, z), (half_w * 2, 0.07, length), 0.03), 0.015, 6.0, 3), "Bough", None)]
+    # Uneven overlapping spruce tips along the visible edge of the sleeping mat.
+    fringe = [lambda i=i: bm_cyl((x, y + 0.04, z - length * 0.46 + i * length / 22),
+                                  (x + half_w + 0.035 * math.sin(i * 7), y + 0.055, z - length * 0.39 + i * length / 22),
+                                  0.054, 0.009, 6) for i in range(20)]
+    out.append(Part("fringe", merge(*fringe), "Bough", None, cut="none"))
     if bag:
-        out.append(Part("bag", lambda: lumpy(bm_ell((x, y + 0.13, z - 0.05), (half_w * 0.62, 0.075, length * 0.44), 18, 10), 0.01, 5.0, 4), "Bag", None))
-        out.append(Part("pillow", lambda: bm_ell((x, y + 0.13, z - length * 0.44), (half_w * 0.5, 0.07, 0.13), 12, 8), "Pad", None))
+        def quilt():
+            # Round the foot end and pinch transverse seams into one continuous shell.
+            bm = bm_ell((0, 0, 0), (1, 1, 1), 36, 18)
+            for v in bm.verts:
+                u, h, t = v.co
+                seam = 0.90 + 0.10 * math.cos(8 * math.pi * t)
+                v.co = (x + half_w * 0.88 * u, y + 0.13 + 0.086 * h * seam,
+                        z + length * 0.46 * math.copysign(abs(t) ** 0.74, t))
+            return bm
+        out.append(Part("bag", quilt, "Bag", None))
+        out.append(Part("pillow", lambda: bm_ell((x, y + 0.13, z - length * 0.44), (half_w * 0.74, 0.07, 0.16), 12, 8), "Pad", None))
     return out
 
 def candle_parts(p):
@@ -312,15 +326,15 @@ def half_ell_cutter(c, r):
 
 # ---------------------------------------------------------------- presets
 def cave(raised):
-    """Snow cave dug into a deep drift. Inner chamber ~2.9 x 2.8 m, roof ~0.55 m; tunnel to +Z."""
-    cav_c, cav_r = (0, 0, -0.3), (1.45, 1.35, 1.40)
+    """Snow cave dug into a deep drift. A higher vault follows the raised bench; tunnel to +Z."""
+    cav_c, cav_r = (0, 0, -0.3), (1.66, 1.96 if raised else 1.52, 1.88 if raised else 1.68)
     # 拱形隧道：方盒 + 圆柱。尺寸故意错开（盒宽 0.80、圆柱半径 0.43、高度不同），重合的面会让精确布尔退化
-    tunnel = [(lambda: bm_box((0, 0.3, 1.9), (0.80, 0.6, 2.6)), "SnowIn"),
+    tunnel = [(lambda: bm_box((0, 0.303, 1.9), (0.80, 0.6, 2.6)), "SnowIn"),
               (lambda: bm_cyl((0, 0.553, 0.61), (0, 0.553, 3.21), 0.43, 0.43, 15), "SnowIn")]
-    drift = lambda: lumpy(bm_ell((0, -0.35, -0.25), (2.25, 2.2, 2.25), 56, 28), 0.08, 1.1, 1)
+    drift = lambda: lumpy(bm_ell((0, -0.35, -0.25), (2.38, 2.79 if raised else 2.40, 2.55 if raised else 2.40), 56, 28), 0.08, 1.1, 1)
     ground = (lambda: bm_box((0, -5.3, 0), (20, 10, 20)), "Snow")
     parts = [Part("mound", drift, "Snow", (1, 5), cutters=[ground, (half_ell_cutter(cav_c, cav_r), "SnowIn")] + tunnel
-                  + ([(lambda: bm_cyl((0, 1.0, 0.1), (0, 2.6, 0.1), 0.07), "SnowIn")] if True else []))]
+                  + ([(lambda: bm_cyl((0, 1.0, 0.1), (0, 3.1, 0.1), 0.07), "SnowIn")] if True else []))]
     # 入口前挖出的引道：两侧弃雪埂 + 弃雪堆（外观）
     for sx in (-1, 1):
         parts.append(Part(f"berm{sx}", lambda sx=sx: lumpy(bm_ell((sx * 0.95, -0.1, 3.0), (0.42, 0.45, 0.9), 16, 10), 0.06, 2.0, 2 + sx), "Snow", (1, 5), sec=False))
@@ -328,11 +342,11 @@ def cave(raised):
         parts.append(Part(f"spoil{i}", lambda px=px, pz=pz, i=i: lumpy(bm_ell((px, -0.05, pz), (0.55, 0.42, 0.5), 14, 8), 0.07, 2.5, 5 + i), "Snow", (s0, 5), sec=False))
     if raised:
         # 高床：后半个洞的雪台（顺着洞壁），前半低下去就是冷气坑
-        plat = Part("platform", lambda: bm_box((0, 0.225, -0.75), (2.8, 0.45, 2.0)), "SnowIn", (3, 5),
+        plat = Part("platform", lambda: bm_box((0, 0.225, -0.77), (2.8, 0.45, 2.2)), "SnowIn", (3, 5),
                     cutters=[])
         plat_cav = half_ell_cutter(cav_c, cav_r)
         def plat_mk():
-            o = to_obj("tmp_plat", bm_box((0, 0.225, -0.75), (2.8, 0.45, 2.0)), "SnowIn")
+            o = to_obj("tmp_plat", bm_box((0, 0.225, -0.77), (2.8, 0.45, 2.2)), "SnowIn")
             c = to_obj("tmp_cav2", plat_cav(), "SnowIn")
             boolean(o, c, "INTERSECT")
             kill(c)
@@ -352,8 +366,8 @@ def cave(raised):
         # 第 5 阶段：入口挡风的雪砖
         parts.append(Part("doorblock", lambda: lumpy(bm_box((0.32, 0.32, 2.75), (0.5, 0.64, 0.32), 0.05), 0.02, 4.0, 9), "Snow", (5, 5)))
     # 通风管（第 4 阶段）+ 第二根（只在 vent_count >= 2 时显示，见 shelter_site.gd）
-    parts.append(Part("vent", lambda: bm_cyl((0, 1.0, 0.1), (0, 2.2, 0.1), 0.045, 0.045, 10), "Metal", (4, 5)))
-    parts.append(Part("vent2", lambda: bm_cyl((-0.55, 0.9, -0.8), (-0.55, 2.05, -0.8), 0.045, 0.045, 10), "Metal", (4, 5), sec=False,
+    parts.append(Part("vent", lambda: bm_cyl((0, 1.84 if raised else 1.39, 0.1), (0, 2.78 if raised else 2.30, 0.1), 0.045, 0.045, 10), "Metal", (4, 5)))
+    parts.append(Part("vent2", lambda: bm_cyl((-0.55, 0.9, -0.8), (-0.55, 2.62 if raised else 2.18, -0.8), 0.045, 0.045, 10), "Metal", (4, 5), sec=False,
                       cutters=[]))
     parts.append(Part("offcuts", merge(bough_clump((1.15, 0.08, 2.3), 0.9, (1, 0, 0.4)), bough_clump((1.3, 0.14, 2.0), 0.8, (0.6, 0, -1))), "Bough", (3, 5), sec=False, cut="none"))
     # 完工：洞口的烛光（外观；灯光由 shelter_site.gd 加）
@@ -361,18 +375,18 @@ def cave(raised):
     return parts
 
 def quinzhee():
-    cav_c, cav_r = (0, 0, 0), (1.45, 1.15, 1.45)
+    cav_c, cav_r = (0, 0, 0), (1.68, 1.62, 1.82)
     def mound():
-        bm = lumpy(bm_ell((0, -0.3, 0), (2.15, 1.75, 2.15), 48, 24), 0.09, 1.3, 11)
+        bm = lumpy(bm_ell((0, -0.3, 0), (2.38, 2.42, 2.48), 48, 24), 0.09, 1.3, 11)
         for v in bm.verts:
             # A hand-piled heap spreads at its foot; its crown sits off-centre.
-            h = max(0.0, (v.co.y + 0.3) / 1.75)
+            h = max(0.0, (v.co.y + 0.3) / 2.42)
             v.co.x = v.co.x * (1.10 - 0.10 * h) - 0.18 * h
             v.co.z = v.co.z * (1.08 - 0.08 * h) - 0.15 * h
         return bm
     ground = (lambda: bm_box((0, -5.3, 0), (20, 10, 20)), "Snow")
-    door = [(lambda: bm_box((0, 0.3, 1.9), (0.80, 0.6, 1.6)), "SnowIn"), (lambda: bm_cyl((0, 0.553, 1.01), (0, 0.553, 2.81), 0.43, 0.43, 15), "SnowIn")]
-    vent = (lambda: bm_cyl((0.0, 0.9, -0.1), (0.0, 2.0, -0.1), 0.06), "SnowIn")
+    door = [(lambda: bm_box((0, 0.303, 1.9), (0.80, 0.6, 1.6)), "SnowIn"), (lambda: bm_cyl((0, 0.553, 1.01), (0, 0.553, 2.81), 0.43, 0.43, 15), "SnowIn")]
+    vent = (lambda: bm_cyl((0.0, 0.9, -0.1), (0.0, 2.55, -0.1), 0.06), "SnowIn")
     parts = [Part("heap", mound, "Snow", (1, 2), sec=False, cutters=[ground]),
              Part("mound", mound, "Snow", (3, 5), cutters=[ground, (half_ell_cutter(cav_c, cav_r), "SnowIn")] + door + [vent])]
     # 厚度标尺：插进去的木棍（第 2 阶段露在外面，掏空后从里面看得到棍头）
@@ -380,12 +394,12 @@ def quinzhee():
     for i in range(9):
         a = 2 * math.pi * i / 9 + 0.3
         e = math.radians(25 + 40 * ((i * 37) % 3) / 2)
-        out = Vector((math.cos(a) * math.cos(e) * 2.15, -0.3 + math.sin(e) * 1.75, math.sin(a) * math.cos(e) * 2.15))
+        out = Vector((math.cos(a) * math.cos(e) * 2.38, -0.3 + math.sin(e) * 2.42, math.sin(a) * math.cos(e) * 2.38))
         inn = out + (Vector((0, 0.1, 0)) - out).normalized() * 0.42
         sticks.append((tuple(out + (out - Vector((0, -0.3, 0))).normalized() * 0.12), tuple(inn)))
     parts.append(Part("sticks", merge(*[lambda a=a, b=b: bm_cyl(a, b, 0.018, 0.018, 6) for a, b in sticks]), "Wood", (2, 5), cut="drop"))
-    parts.append(Part("vent", lambda: bm_cyl((0.0, 1.0, -0.1), (0.0, 1.62, -0.1), 0.04, 0.04, 10), "Wood", (4, 5)))
-    parts.append(Part("vent2", lambda: bm_cyl((-0.55, 0.9, -0.6), (-0.55, 1.5, -0.6), 0.04, 0.04, 10), "Wood", (4, 5), sec=False))
+    parts.append(Part("vent", lambda: bm_cyl((0.0, 1.49, -0.1), (0.0, 2.40, -0.1), 0.04, 0.04, 10), "Wood", (4, 5)))
+    parts.append(Part("vent2", lambda: bm_cyl((-0.55, 0.9, -0.6), (-0.55, 2.28, -0.6), 0.04, 0.04, 10), "Wood", (4, 5), sec=False))
     parts += bed_parts(-0.6, 0.0, -0.3, 0.36, 2.0)
     parts.append(Part("floor", lambda: lumpy(bm_box((0.0, 0.025, -0.1), (2.2, 0.05, 2.2)), 0.012, 6.0, 12), "Bough", (5, 5), sec=False))
     parts += candle_parts((-1.05, 0.0, -0.6))
@@ -413,21 +427,21 @@ def trench():
                 step = (z1 - z0) / n
                 raw_start = z0 + (k - (0.5 if row % 2 else 0.0)) * step
                 left, right = max(z0, raw_start), min(z1, raw_start + step)
-                c = (sx * 0.80, 0.12 + row * 0.235, (left + right) * 0.5)
+                c = (sx * 0.80, 0.16 + row * 0.315, (left + right) * 0.5)
                 blocks.append(lambda c=c, length=right-left, s=(row * 7 + k + sx):
-                              lumpy(bm_box(c, (0.36, 0.24, length - 0.015), 0.035), 0.012, 5.0, s))
-    parts.append(Part("walls", merge(*blocks), "Snow", (2, 5)))
+                              lumpy(bm_box(c, (0.36, 0.32, length - 0.015), 0.035), 0.012, 5.0, s))
+    parts.append(Part("walls", merge(*blocks), "Snow", (2, 5), cut="drop"))
     bedding = thatch((-0.28, 0.05, z0 + 0.35), (0.58, 0, 0), (0, 0, 2.10),
                      3, 5, 0.85, jitter=0.06, seed=25)
     parts.append(Part("boughs", bedding, "Bough", (3, 5), cut="drop"))
     # 屋顶：横木 + 雪板（第 4 阶段）
-    poles = [lambda zz=zz: bm_cyl((-1.05, 0.75, zz), (1.05, 0.75, zz), 0.06, 0.055, 8) for zz in [z0 + 0.25 + i * 0.45 for i in range(7)]]
+    poles = [lambda zz=zz: bm_cyl((-1.05, 0.99, zz), (1.05, 0.99, zz), 0.06, 0.055, 8) for zz in [z0 + 0.25 + i * 0.45 for i in range(7)]]
     parts.append(Part("poles", merge(*poles), "Wood", (4, 5)))
     # Separate overlapping snow plates leave transverse seams and a stepped
     # eave above the poles. The front pole stays visible from the opening.
     plates = []
     for i, (width, tilt) in enumerate([(2.05, 1), (2.13, -2), (2.02, 2), (1.94, -1)]):
-        centre = (0.035 * math.sin(i), 0.87 + 0.018 * math.cos(i), -1.73 + i * 0.70)
+        centre = (0.035 * math.sin(i), 1.11 + 0.018 * math.cos(i), -1.73 + i * 0.70)
         plates.append(lambda c=centre, w=width, t=tilt: transform(
             bm_box((0, 0, 0), (w, 0.23, 0.74), 0.06), Matrix.Translation(c) @ rot_y(t) @ rot_z(t)))
     # Cut the overlapping plate solids individually for the section. They
@@ -436,7 +450,7 @@ def trench():
     for i, plate in enumerate(plates):
         parts.append(Part(f"slab{i}", plate, "Snow", None))
     # 封住上风那头（第 5 阶段）
-    parts.append(Part("endwall", lambda: lumpy(bm_box((0, 0.45, z0 - 0.18), (2.0, 0.9, 0.36), 0.05), 0.02, 4.0, 27), "Snow", (5, 5)))
+    parts.append(Part("endwall", lambda: lumpy(bm_box((0, 0.57, z0 - 0.18), (2.0, 1.14, 0.36), 0.05), 0.02, 4.0, 27), "Snow", (5, 5)))
     parts += bed_parts(-0.3, 0.07, -0.6, 0.26, 1.9)
     parts += candle_parts((-0.5, 0.08, z0 + 0.25))
     parts.append(Part("glow", lambda: bm_box((0, 0.35, z1 - 0.05), (0.9, 0.55, 0.04)), "Glow", (5, 5), sec=False, cut="none"))
@@ -446,7 +460,7 @@ def leanto():
     """Ridgepole on two forked posts at z = 1.0, roof thatch slopes back to the ground at z = -1.5;
     bed under the roof, fire at z = 2.0 (Campfire node from code), log reflector wall at z = 3.0."""
     parts = []
-    ridge_y, ridge_z, back_z = 1.5, 1.0, -1.5
+    ridge_y, ridge_z, back_z = 1.82, 1.0, -1.75
     posts = [lambda x=x: bm_cyl((x, 0.0, ridge_z), (x, ridge_y + 0.15, ridge_z), 0.06, 0.05, 8) for x in (-1.45, 1.45)]
     forks = [lambda x=x, s=s: bm_cyl((x, ridge_y - 0.05, ridge_z), (x + s * 0.12, ridge_y + 0.2, ridge_z), 0.03, 0.025, 6) for x in (-1.45, 1.45) for s in (-1, 1)]
     parts.append(Part("posts", merge(*posts, *forks), "Wood", (1, 5), cut="drop"))   # 不跨切面；叉枝和柱子相交，不能布尔
@@ -454,7 +468,7 @@ def leanto():
     rafters = [lambda x=x: bm_cyl((x, ridge_y + 0.05, ridge_z + 0.15), (x, -0.05, back_z - 0.1), 0.04, 0.035, 8) for x in (-1.3, -0.65, 0.0, 0.65, 1.3)]
     parts.append(Part("rafters", merge(*rafters), "Wood", (1, 5)))   # 不相交的圆柱：可以一起布尔切开
     parts.append(Part("roofmat", roof_slab((-1.55, ridge_y + 0.08, ridge_z + 0.12), (3.1, 0, 0), (0, -ridge_y, back_z - ridge_z - 0.1), 0.14), "Bough", (2, 5)))
-    parts.append(Part("thatch", thatch((-1.5, ridge_y + 0.04, ridge_z + 0.1), (3.0, 0, 0), (0, -ridge_y + 0.1, back_z - ridge_z), 7, 5, 0.90, jitter=0.13, seed=31), "Bough", (2, 5), cut="drop"))
+    parts.append(Part("thatch", thatch((-1.5, ridge_y + 0.04, ridge_z + 0.1), (3.0, 0, 0), (0, -ridge_y + 0.1, back_z - ridge_z), 9, 6, 0.96, jitter=0.13, seed=31), "Bough", (2, 5), cut="drop"))
     parts += bed_parts(-0.6, 0.0, -0.35, 0.4, 1.9)
     parts.append(Part("grass", lambda: lumpy(bm_box((0.35, 0.05, -0.3), (0.6, 0.1, 1.6), 0.04), 0.02, 6.0, 33), "Grass", (3, 5)))
     # 反射墙：两根木桩夹住的一垛木头（第 4 阶段）
@@ -495,14 +509,14 @@ def treewell():
                 continue  # Keep the chosen entrance visible beneath the live spruce.
             c = out * rad * 0.66 + Vector((0, y + 0.14 * math.sin(a * 3), 0))
             ring.append(bough_clump(tuple(c), rad * 0.95, out + Vector((0, -0.45, 0)), (0, 1, 0)))
-    parts.append(Part("roof", merge(*ring), "Bough", (4, 5), sec=False, cut="none"))
+    parts.append(Part("roof", merge(*ring), "Bough", (4, 5), cut="drop"))
     # A wind screen of overlapping cut branches laid along one jamb.
     screen = thatch((0.50, 0.54, 1.55), (0.46, -0.09, -0.32), (0.15, -0.40, 0.36),
                     2, 2, 0.78, jitter=0.04, seed=43)
     parts.append(Part("door", screen, "Bough", (5, 5), sec=False))
     # 剖面专用：自己的树（外面是世界里那棵真树）——树干 + 一层层圆锥形的枝条层，切开后是绿色的截面。
     # 最低一层就是庇护所的屋顶（第 4 阶段补过的枝条），低到雪墙上。
-    parts.append(Part("trunk", lambda: bm_cyl((-0.24, -0.1, 0), (-0.24, 4.2, 0), 0.2, 0.08, 12), "Wood", None))   # 在切面后面：看到的是圆树干
+    parts.append(Part("trunk", lambda: bm_cyl((-1.46, -0.1, 0), (-1.28, 4.2, 0), 0.2, 0.08, 12), "Wood", None))   # 在切面后面：看到的是圆树干
     def tier(y0, y1, r0, r1, thick, seed):
         def mk():
             o = to_obj("tmp_tier", lumpy(bm_cyl((0, y0, 0), (0, y1, 0), r0, r1, 24), 0.06, 2.2, seed), "Bough")
@@ -514,7 +528,7 @@ def treewell():
             kill(o)
             return bm
         return mk
-    for i, (y0, y1, r0, r1) in enumerate([(0.95, 2.35, 2.25, 0.35), (2.1, 3.1, 1.6, 0.25), (2.85, 3.75, 1.05, 0.15), (3.5, 4.4, 0.6, 0.04)]):
+    for i, (y0, y1, r0, r1) in enumerate([(1.25, 2.55, 2.25, 0.35), (2.1, 3.1, 1.6, 0.25), (2.85, 3.75, 1.05, 0.15), (3.5, 4.4, 0.6, 0.04)]):
         parts.append(Part(f"tier{i}", tier(y0, y1, r0, r1, 0.28, 70 + i), "Bough", None))
     parts += bed_parts(-0.85, 0.06, -0.3, 0.34, 1.8)
     parts += candle_parts((-0.35, 0.06, -1.15))
@@ -568,11 +582,11 @@ def rock_overhang():
     return parts
 
 def fallen_log():
-    """Fallen trunk as the ridge along Z (top ~1.35 m), lying just behind the section cut so it shows
+    """Fallen trunk as the ridge along Z (underside ~1.25 m), lying just behind the section cut so it shows
     as a round log; ribs lean on both sides, thatch, bed inside, snow banked on the windward (-X) side."""
     parts = []
     lx = -0.27
-    parts.append(Part("log", lambda: bm_cyl((lx, 1.12, -2.3), (lx, 1.2, 2.7), 0.23, 0.18, 16), "Wood", (1, 5)))
+    parts.append(Part("log", lambda: bm_cyl((lx, 1.47, -2.3), (lx, 1.53, 2.7), 0.23, 0.18, 16), "Wood", (1, 5)))
     parts.append(Part("rootplate", lambda: lumpy(bm_ell((lx, 1.0, -2.48), (0.75, 0.85, 0.18), 16, 8), 0.06, 3.0, 61), "Wood", (1, 5)))
     # The root plate fans into the snow behind the trunk. A surviving fork
     # supports the other end so the ridge reads as a fallen tree before roofing.
@@ -583,17 +597,17 @@ def fallen_log():
         toe = (joint[0] + sign * 0.32, -0.09 + i * 0.10, -2.90 - 0.09 * i)
         roots.extend([lambda a=start, b=joint: bm_cyl(a, b, 0.13, 0.075, 7),
                       lambda a=joint, b=toe: bm_cyl(a, b, 0.08, 0.018, 6)])
-    roots.append(lambda: bm_cyl((lx, 1.13, 1.72), (lx + 0.65, -0.09, 1.94), 0.13, 0.095, 8))
+    roots.append(lambda: bm_cyl((lx, 1.48, 1.72), (lx + 0.65, -0.09, 1.94), 0.13, 0.095, 8))
     parts.append(Part("groundroots", merge(*roots), "Wood", (1, 5), cut="drop"))
-    parts.append(Part("stubs", merge(*[lambda z=z, s=s: bm_cyl((lx, 1.25, z), (lx + s * 0.45, 1.6, z + 0.2), 0.035, 0.02, 6) for z, s in ((-1.2, -1), (0.4, -1), (1.6, -1))]), "Wood", (1, 5)))
+    parts.append(Part("stubs", merge(*[lambda z=z, s=s: bm_cyl((lx, 1.56, z), (lx + s * 0.45, 1.93, z + 0.2), 0.035, 0.02, 6) for z, s in ((-1.2, -1), (0.4, -1), (1.6, -1))]), "Wood", (1, 5)))
     ribs = []
     for zz in [-1.9 + i * 0.4 for i in range(11)]:
         for sx in (-1, 1):
-            ribs.append(lambda zz=zz, sx=sx: bm_cyl((lx + sx * 0.18, 1.3, zz), (lx + sx * 1.25, -0.05, zz), 0.035, 0.03, 6))
+            ribs.append(lambda zz=zz, sx=sx: bm_cyl((lx + sx * 0.18, 1.63, zz), (lx + sx * 1.25, -0.05, zz), 0.035, 0.03, 6))
     parts.append(Part("ribs", merge(*ribs), "Wood", (2, 5)))
     for sx in (-1, 1):
-        parts.append(Part(f"roofmat{sx}", roof_slab((lx + sx * 0.16, 1.4, 2.4), (0, 0, -4.6), (sx * 1.12, -1.42, 0), 0.12), "Bough", (3, 5)))
-        parts.append(Part(f"thatch{sx}", thatch((lx + sx * 0.2, 1.42, 2.35), (0, 0, -4.5), (sx * 1.05, -1.3, 0), 8, 4, 0.87, jitter=0.14, seed=62 + sx), "Bough", (3, 5), cut="drop"))
+        parts.append(Part(f"roofmat{sx}", roof_slab((lx + sx * 0.16, 1.73, 2.4), (0, 0, -4.6), (sx * 1.12, -1.75, 0), 0.12), "Bough", (3, 5)))
+        parts.append(Part(f"thatch{sx}", thatch((lx + sx * 0.2, 1.75, 2.35), (0, 0, -4.5), (sx * 1.05, -1.63, 0), 8, 4, 0.87, jitter=0.14, seed=62 + sx), "Bough", (3, 5), cut="drop"))
     parts += bed_parts(-0.4, 0.0, -0.3, 0.34, 1.9)
     # 上风侧堆雪（第 5 阶段）：贴在斜墙外面，只到半高
     parts.append(Part("snowbank", lambda: lumpy(bm_ell((lx - 1.55, -0.2, 0.15), (0.6, 0.85, 2.7), 28, 14), 0.08, 1.5, 64), "Snow", (5, 5)))
@@ -680,7 +694,8 @@ def bake(objs, candle, occluder):
             dirs.append(d.normalized())
     for o in objs:
         me = o.data
-        me.calc_normals_split()
+        if hasattr(me, "calc_normals_split"):  # automatic since Blender 4.1
+            me.calc_normals_split()
         col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         cache = {}
         mats = [m.name.split(".")[0] for m in me.materials]
@@ -738,7 +753,7 @@ def _light(bvh, p, n, dirs, candle):
             hit = bvh.ray_cast(p, to.normalized(), dist - 0.05)[0]
             if hit is None:
                 k = (1.0 - dist / 3.4) ** 2 * (0.4 + 0.6 * n.dot(to.normalized()))
-                warm = Vector((1.0, 0.55, 0.2)) * k * 3.0
+                warm = Vector((1.0, 0.55, 0.2)) * k * 1.55
     return sky, warm
 
 # ---------------------------------------------------------------- export
@@ -748,8 +763,10 @@ def export(objs, path):
         o.data.transform(TO_BLENDER)
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties
+    colors = {"export_colors": True} if "export_colors" in props else {"export_vertex_color": "ACTIVE"}
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
-                              export_colors=True, export_normals=True, export_materials="EXPORT")
+                              export_normals=True, export_materials="EXPORT", **colors)
 
 def stage_name(p):
     a, b = p.stages

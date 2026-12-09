@@ -118,6 +118,15 @@ func _case(kind: String, point: Vector3, terrain: String, roof: Node3D) -> void:
 		var view := site.interior_view()
 		check(view != null and d._in_shelter and root.get_camera_3d() == view.camera, tag + " entry")
 		if view != null:
+			if kind in ["BasicCave", "RaisedCave", "Quinzhee"]:
+				check(view.find_child("sec_mound", true, false) != null, tag + " intact shell")
+				var shovel := view.find_children("sec_shovel_*", "MeshInstance3D", true, false)
+				check(shovel.size() == 2, tag + " shovel components")
+				for equipped in [false, true]:
+					view.show_equipment(equipped)
+					for part in shovel:
+						check(part.visible == equipped, tag + " shovel visibility")
+				view.show_equipment(bool(d.gear.get("shovel", false)))
 			_check_clearance(view, tag, roof)
 			var start := fig.global_transform
 			check(start.is_equal_approx(view.rest_transform()), tag + " on support")

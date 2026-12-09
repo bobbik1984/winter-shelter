@@ -99,7 +99,7 @@ func _section_photo(site: ShelterSite, key_light: DirectionalLight3D, preset: St
 	if view._mat != null:
 		var matte := view._mat.duplicate() as StandardMaterial3D
 		matte.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		matte.albedo_color = Color(0.77, 0.81, 0.86)
+		matte.albedo_color = Color(0.94, 0.96, 1.0)
 		matte.roughness = 0.95
 		for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
 			if part.material_override == view._mat:
@@ -123,7 +123,7 @@ func _section_photo(site: ShelterSite, key_light: DirectionalLight3D, preset: St
 	env.background_color = Color("#43576b")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#bccde2")
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 1.05
 	var old_mask := cam.cull_mask
 	var old_env := cam.environment
 	var old_light := key_light.light_energy

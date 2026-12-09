@@ -23,14 +23,14 @@ const SECTION_DIR := "res://assets/models/shelters/"
 ## 每种模型里：相机瞄准点、相机距离、有没有蜡烛、相机俯角（度）。和 build_shelters.py 的尺寸对应。
 ## 斜顶棚（岩檐、倒木）俯角低一点，才看得到顶下面。
 const MODEL_VIEW := {
-	"RaisedCave": [Vector3(-0.25, 0.72, 0.20), 5.4, true, 10.0],
-	"BasicCave": [Vector3(0.0, 0.75, 0.3), 6.4, true, 24.0],
-	"Quinzhee": [Vector3(0.0, 0.6, 0.4), 5.9, true, 24.0],
-	"SnowTrench": [Vector3(0.0, 0.5, -0.5), 5.3, true, 24.0],
-	"TreeWell": [Vector3(-0.25, 0.95, 0.05), 6.8, true, 8.0],
-	"LeanTo": [Vector3(0.0, 0.7, 0.6), 6.8, false, 18.0],
-	"RockOverhang": [Vector3(0.0, 0.85, -0.3), 6.4, false, 12.0],
-	"FallenLog": [Vector3(0.0, 0.7, 0.1), 6.4, false, 12.0],
+	"RaisedCave": [Vector3(-0.25, 1.05, 0.04), 5.35, true, 10.0],
+	"BasicCave": [Vector3(-0.24, 0.89, 0.08), 4.95, true, 10.0],
+	"Quinzhee": [Vector3(-0.24, 0.92, 0.05), 5.05, true, 10.0],
+	"SnowTrench": [Vector3(-0.15, 0.55, -0.5), 3.65, true, 9.0],
+	"TreeWell": [Vector3(-0.25, 0.89, 0.05), 5.15, true, 8.0],
+	"LeanTo": [Vector3(0.0, 0.83, 0.52), 5.1, false, 12.0],
+	"RockOverhang": [Vector3(0.0, 0.89, -0.3), 5.0, false, 12.0],
+	"FallenLog": [Vector3(0.0, 0.81, 0.1), 5.25, false, 12.0],
 }
 
 var camera: Camera3D
@@ -160,13 +160,13 @@ func build(preset: String, finished: bool, vents: int) -> void:
 	camera.far = 1400.0
 	var elev := deg_to_rad(elev_deg)
 	camera.position = aim + Vector3(cos(elev) * dist, sin(elev) * dist, -0.9)
-	if preset in ["RaisedCave", "TreeWell"]:
+	if preset in ["RaisedCave", "BasicCave", "Quinzhee", "SnowTrench", "TreeWell", "RockOverhang", "FallenLog"]:
 		# Look straight through the cut below the snow roof and the lowest branches.
 		camera.position.z = aim.z
 	add_child(camera)
 	camera.look_at(to_global(aim), Vector3.UP)
 
-## Flatten the empty sack and pillow under the occupied body. Their GLB mesh
+## Compress the empty sack and pillow under the occupied body. Their GLB mesh
 ## bounds, including the high bench, are in the model's own bed frame.
 func _fit_occupied_bed(inst: Node3D) -> void:
 	var bed := inst.find_child("sec_bed", true, false) as MeshInstance3D
@@ -174,14 +174,6 @@ func _fit_occupied_bed(inst: Node3D) -> void:
 	var pillow := inst.find_child("sec_pillow", true, false) as MeshInstance3D
 	if bed == null or bag == null or pillow == null:
 		return  # Procedural fallback anchors were set by _bed.
-	if _preset in ["RaisedCave", "Quinzhee"]:
-		# The original half-dome narrows through the pillow. Enlarge the rear
-		# chamber while keeping the entrance lip in place and the bench over its pit.
-		for name_: String in ["sec_mound", "sec_vent", "sec_sticks"]:
-			var part := inst.find_child(name_, true, false) as MeshInstance3D
-			if part != null:
-				part.scale.z *= 1.25
-				part.position.z -= 0.45
 	var surface: AABB = bed.transform * bed.get_aabb()
 	if _preset == "LeanTo":
 		# The roof drops to the snow at the rear. Slide bedding toward the open
@@ -189,12 +181,13 @@ func _fit_occupied_bed(inst: Node3D) -> void:
 		for mesh: MeshInstance3D in [bag, pillow]:
 			mesh.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * mesh.transform
 			mesh.position += 2.0 * Vector3(surface.get_center().x, 0.0, surface.get_center().z)
-		for mesh: MeshInstance3D in [bed, bag, pillow]:
+		for mesh: MeshInstance3D in [bed, bag, pillow, inst.find_child("sec_fringe", true, false)]:
+			if mesh == null: continue
 			mesh.position.z += 0.55
 		surface = bed.transform * bed.get_aabb()
 	for mesh: MeshInstance3D in [bag, pillow]:
 		var bounds := mesh.get_aabb()
-		mesh.scale.y *= 0.20
+		mesh.scale.y *= 0.60
 		mesh.position.y += surface.end.y - (mesh.transform * bounds).position.y
 	var pad: AABB = bag.transform * bag.get_aabb()
 	var cushion: AABB = pillow.transform * pillow.get_aabb()
@@ -202,6 +195,10 @@ func _fit_occupied_bed(inst: Node3D) -> void:
 	var toward_foot := surface.get_center() - head_support
 	toward_foot.y = 0.0
 	foot_support = head_support + toward_foot.normalized() * HIKER_HEAD_CENTER
+
+func show_equipment(has_shovel: bool) -> void:
+	for part in find_children("sec_shovel_*", "MeshInstance3D", true, false):
+		part.visible = has_shovel
 
 func rest_transform() -> Transform3D:
 	var length_axis := foot_support.direction_to(head_support)
@@ -221,7 +218,7 @@ func labels() -> Array:
 				[Vector3(0, 0.02, 0.9), Loc.t("Cold-air pit"), Loc.t("Traps cold air (lower)")],
 				[Vector3(0, 0.3, 2.2), Loc.t("Entrance tunnel"), Loc.t("Low door keeps the warmth in")]]
 			if _vents > 0:
-				out.append([Vector3(0, 2.15, 0.1), Loc.t("Air vent · no indoor fire"), Loc.t("Lets out moisture and stale air")])
+				out.append([Vector3(0, 2.6, 0.1), Loc.t("Air vent · no indoor fire"), Loc.t("Lets out moisture and stale air")])
 			return out
 		"BasicCave":
 			var out := [[Vector3(0, 1.6, -0.6), Loc.t("Thick snow roof"), Loc.t("Snow holds your body heat in")],
@@ -230,19 +227,19 @@ func labels() -> Array:
 				out.append([Vector3(0, 2.15, 0.1), Loc.t("Air vent · no indoor fire"), Loc.t("Lets out moisture and stale air")])
 			return out
 		"Quinzhee":
-			var out := [[Vector3(0, 1.3, -0.6), Loc.t("Thick snow roof"), Loc.t("Snow holds your body heat in")],
+			var out := [[Vector3(0, 1.83, -0.6), Loc.t("Thick snow roof"), Loc.t("Snow holds your body heat in")],
 				[Vector3(0, 0.3, 1.9), Loc.t("Entrance tunnel"), Loc.t("Low door keeps the warmth in")]]
 			if _vents > 0:
-				out.append([Vector3(0, 1.6, -0.1), Loc.t("Air vent · no indoor fire"), Loc.t("Lets out moisture and stale air")])
+				out.append([Vector3(0, 2.24, -0.1), Loc.t("Air vent · no indoor fire"), Loc.t("Lets out moisture and stale air")])
 			return out
 		"SnowTrench":
-			return [[Vector3(0, 0.95, -0.5), Loc.t("Roof over the trench"), Loc.t("Blocks wind and falling snow")],
+			return [[Vector3(0, 1.12, -0.5), Loc.t("Roof over the trench"), Loc.t("Blocks wind and falling snow")],
 				[Vector3(-0.3, 0.1, -1.0), Loc.t("Bough floor"), Loc.t("Keeps you off the snow")]]
 		"TreeWell":
 			return [[Vector3(0, 1.9, -0.9), Loc.t("Spruce bough roof"), Loc.t("The tree shelters you")],
 				[Vector3(0, 0.5, -1.9), Loc.t("Snow wall"), Loc.t("Blocks the wind")]]
 		"LeanTo":
-			return [[Vector3(0, 0.85, -0.2), Loc.t("Thatched roof"), Loc.t("Open at the front")],
+			return [[Vector3(0, 1.12, -0.2), Loc.t("Thatched roof"), Loc.t("Open at the front")],
 				[Vector3(0, 0.1, 2.0), Loc.t("Fire side"), Loc.t("Heat reflects in from here")]]
 		"RockOverhang":
 			return [[Vector3(-1.1, 1.2, -0.3), Loc.t("Cold rock wall"), Loc.t("Blocks wind, drinks heat")],
@@ -259,8 +256,8 @@ func set_daylight(k: float) -> void:
 	var v := lerpf(0.3, 1.0, d)
 	if _candle:
 		v = maxf(v, 0.6)
-	# 模型的颜色是烘好的线性值：游戏的色调映射对不受光材质也生效，会把暗部压下去，整体提亮 1.5 倍补回来
-	var gain := 1.5 if _model else 1.0
+	# 模型的颜色是烘好的线性值：游戏的色调映射对不受光材质也生效，会把暗部压下去，略提亮并保留雪壁明暗
+	var gain := 1.04 if _model else 1.0
 	_mat.albedo_color = Color(v * gain, v * gain, v * lerpf(1.3, 1.0, d) * gain)
 
 func _process(_delta: float) -> void:

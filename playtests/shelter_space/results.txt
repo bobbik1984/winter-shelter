@@ -1,0 +1,18 @@
+POSE Quinzhee_flat slope=2.0 fps=18.0 gpu_ms=4.43800020217896
+POSE Quinzhee_slope slope=15.0 fps=20.0 gpu_ms=2.48699998855591
+POSE RockOverhang_flat slope=2.0 fps=24.0 gpu_ms=2.08699989318848
+POSE RockOverhang_slope slope=15.0 fps=27.0 gpu_ms=4.74399995803833
+POSE FallenLog_flat slope=2.0 fps=25.0 gpu_ms=5.86999988555908
+POSE FallenLog_slope slope=15.0 fps=24.0 gpu_ms=3.64599990844727
+POSE RaisedCave_flat slope=2.0 fps=17.0 gpu_ms=5.82200002670288
+POSE RaisedCave_slope slope=15.0 fps=20.0 gpu_ms=4.00500011444092
+POSE TreeWell_flat slope=2.0 fps=22.0 gpu_ms=4.33599996566772
+POSE TreeWell_slope slope=15.0 fps=20.0 gpu_ms=6.00699996948242
+POSE BasicCave_flat slope=2.0 fps=16.0 gpu_ms=5.22300004959106
+POSE BasicCave_slope slope=15.0 fps=18.0 gpu_ms=4.57000017166138
+POSE SnowTrench_flat slope=2.0 fps=20.0 gpu_ms=3.17000007629395
+POSE SnowTrench_slope slope=15.0 fps=19.0 gpu_ms=3.96600008010864
+POSE LeanTo_flat slope=2.0 fps=24.0 gpu_ms=2.61299991607666
+POSE LeanTo_slope slope=15.0 fps=23.0 gpu_ms=5.97200012207031
+POSE FallenLog_root slope=16.3 fps=21.0 gpu_ms=5.66599988937378
+POSE RESULT PASS checks=225

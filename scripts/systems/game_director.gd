@@ -2096,6 +2096,7 @@ func _enter_shelter() -> void:
 		player.controls_enabled = false
 		interaction.enabled = false
 		var view := site.interior_view()
+		view.show_equipment(bool(gear.get("shovel", false)))
 		var fig: Node3D = player.visual_node
 		if fig.has_method("set_resting"):
 			fig.set_resting(true)

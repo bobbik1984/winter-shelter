@@ -330,6 +330,12 @@ func set_resting(on: bool) -> void:
 			_inst.position = Vector3.ZERO
 			# Fold the elbows toward the chest instead of playing a standing idle in bed.
 			for side in [".L", ".R"]:
+				# The parka is thicker than the calves. Lower the heels onto the quilt.
+				var hip := skeleton.find_bone("thigh" + side)
+				if hip >= 0:
+					var lateral := skeleton.get_bone_global_rest(hip).basis.inverse() * Vector3.RIGHT
+					var settle := Quaternion(lateral.normalized(), deg_to_rad(6.0))
+					skeleton.set_bone_pose_rotation(hip, skeleton.get_bone_pose_rotation(hip) * settle)
 				var elbow := skeleton.find_bone("forearm" + side)
 				if elbow >= 0:
 					var axis := skeleton.get_bone_global_rest(elbow).basis.inverse() * Vector3.LEFT
