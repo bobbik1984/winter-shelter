@@ -179,7 +179,7 @@ def bed_parts(x, y, z, half_w=0.36, length=2.0, bag=True):
     out = [Part("bed", lambda: lumpy(bm_box((x, y + 0.035, z), (half_w * 2, 0.07, length), 0.03), 0.015, 6.0, 3), "Bough", None)]
     # Uneven overlapping spruce tips along the visible edge of the sleeping mat.
     fringe = [lambda i=i: bm_cyl((x, y + 0.04, z - length * 0.46 + i * length / 22),
-                                  (x + half_w + 0.035 * math.sin(i * 7), y + 0.055, z - length * 0.39 + i * length / 22),
+                                  (x + half_w + 0.065 * math.sin(i * 7), y + 0.048 + 0.018*math.cos(i*5), z - length * 0.39 + 0.06*math.sin(i*3) + i * length / 22),
                                   0.054, 0.009, 6) for i in range(20)]
     out.append(Part("fringe", merge(*fringe), "Bough", None, cut="none"))
     if bag:
@@ -218,25 +218,33 @@ def bough_clump(c, size, length_dir, up_hint=(0, 1, 0), spin=0.0):
     xa.normalize()
     ya = za.cross(xa).normalized()
     basis = Matrix((xa, ya, za)).transposed().to_4x4()
+    # Seed by position, not the export pass: occlusion, exterior and cutaway agree.
+    seed = sum(round(v * 997) * k for v, k in zip(c, (113, 47, 31)))
     def mk():
-        # A drooping centre rib with three pairs of swept sprays. Each closed
-        # bough reads at phone scale and casts a shadow from either side.
+        rng = random.Random(seed)
         bm = bmesh.new()
-        stations = [(-0.54, 0.035), (-0.29, 0.27), (-0.20, 0.15),
-                    (-0.03, 0.32), (0.04, 0.17), (0.22, 0.24),
-                    (0.29, 0.11), (0.53, 0.012)]
-        rings = []
-        for z, w in stations:
-            h = 0.045 - 0.28 * z * z
-            rings.append([bm.verts.new(Vector(v) * size) for v in
-                          [(-w, h - w * 0.24, z + w * 0.26), (0, h + w * 0.18, z),
-                           (w, h - w * 0.30, z + w * 0.34), (0, h - 0.045, z)]])
-        for a, b in zip(rings, rings[1:]):
-            for j in range(4):
-                bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
-        bm.faces.new(rings[0])
-        bm.faces.new(rings[-1])
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        def spray(start, end, width, loft):
+            # Closed keeled fans with independent lengths, not a serrated sheet.
+            a, b = Vector(start), Vector(end)
+            mid = a.lerp(b, rng.uniform(0.38, 0.58))
+            side = Vector((b.z-a.z, 0, a.x-b.x)).normalized() * width
+            up = Vector((0, loft, 0))
+            ring = [bm.verts.new(v * size) for v in
+                    (mid+side, mid+up, mid-side, mid-up*0.55)]
+            root, tip = bm.verts.new(a*size), bm.verts.new(b*size)
+            for i, v in enumerate(ring):
+                w = ring[(i+1)%4]
+                bm.faces.new((root,w,v))
+                bm.faces.new((tip,v,w))
+        lean = rng.uniform(-0.11, 0.11)
+        spray((0,0,-0.55), (lean,-0.085,0.62), 0.145, 0.115)
+        for side in (-1,1):
+            for i in range(4):
+                z = -0.44 + i*0.19 + rng.uniform(-0.055,0.055)
+                reach = rng.uniform(0.26,0.43) * (1-0.11*i)
+                spray((lean*(z+0.45),0.02,z),
+                      (side*reach+lean*(z+0.5), rng.uniform(-0.14,0.06), z+rng.uniform(0.28,0.53)),
+                      rng.uniform(0.085,0.15), rng.uniform(0.065,0.135))
         return transform(bm, Matrix.Translation(c) @ basis @ Matrix.Rotation(math.radians(spin), 4, "Y"))
     return mk
 
@@ -253,9 +261,13 @@ def thatch(origin, along, down, n_along, n_down, size, jitter=0.12, seed=1):
             t = (k + (0.5 if i % 2 else 0.0)) / max(n_along - 1, 1)
             if t > 1.0:
                 continue
-            c = o + a * t + d * (i / max(n_down - 1, 1)) + normal * (0.05 + 0.02 * (i % 2))
-            c += Vector((r.uniform(-1, 1), 0, r.uniform(-1, 1))) * jitter
-            makers.append(bough_clump(tuple(c), size * r.uniform(0.85, 1.15), d, normal, r.uniform(-14, 14)))
+            # Scatter within each cell in roof coordinates. Keep ground mats compressed.
+            roof = abs(d.y) > 0.5
+            spread = jitter if roof else jitter * 0.6
+            c = o + a*t + d*(i / max(n_down-1, 1))
+            c += a.normalized()*r.uniform(-spread,spread) + d.normalized()*r.uniform(-spread,spread)
+            c += normal*(r.uniform(0.015,0.16) if roof else 0.025)
+            makers.append(bough_clump(tuple(c), size*r.uniform(0.79,1.22), d, normal, r.uniform(-39,39)))
     def mk():
         bm = bmesh.new()
         for m in makers:
@@ -429,7 +441,7 @@ def trench():
                 left, right = max(z0, raw_start), min(z1, raw_start + step)
                 c = (sx * 0.80, 0.16 + row * 0.315, (left + right) * 0.5)
                 blocks.append(lambda c=c, length=right-left, s=(row * 7 + k + sx):
-                              lumpy(bm_box(c, (0.36, 0.32, length - 0.015), 0.035), 0.012, 5.0, s))
+                              lumpy(bm_box(c, (0.36, 0.32, length - 0.01), 0.047), 0.024, 5.0, s))
     parts.append(Part("walls", merge(*blocks), "Snow", (2, 5), cut="drop"))
     bedding = thatch((-0.28, 0.05, z0 + 0.35), (0.58, 0, 0), (0, 0, 2.10),
                      3, 5, 0.85, jitter=0.06, seed=25)
@@ -477,14 +489,18 @@ def leanto():
         start = edge + fall * (i / 11) + normal * 0.06
         laths.append(lambda a=start: bm_cyl(a, a + along, 0.032, 0.022, 7))
     parts.append(Part("laths", merge(*laths), "Wood", (2, 5)))
-    parts.append(Part("roofmat", roof_slab(edge + normal * 0.29, along, fall, 0.20, 0.035), "Bough", (2, 5)))
-    for i, offset in enumerate((0.25, 0.38)):
-        parts.append(Part(f"thatch{i}", thatch(edge + normal * offset + fall * (0.04 * i),
-                          along, fall, 9, 7, 0.93, jitter=0.09, seed=31+i), "Bough", (2+i, 5)))
+    parts.append(Part("roofmat", roof_slab(edge + normal * 0.37, along, fall, 0.28, 0.035), "Bough", (2, 5)))
+    for i, offset in enumerate((0.29, 0.49)):
+        parts.append(Part(f"thatch{i}", thatch(edge + normal * offset + fall * (0.05 + 0.04 * i),
+                          along, fall * 0.92, 10, 7, 0.88, jitter=0.16, seed=31+i), "Bough", (2+i, 5)))
     # The final skirt hangs over the exposed end grain, with irregular tips.
-    skirt = [bough_clump((-1.55 + i * 0.22, ridge_y + 0.26, 1.03 + 0.05 * math.sin(i)),
-                         0.66 + 0.09 * math.cos(i*4), (0, -0.68, 1), spin=12*math.sin(i))
-             for i in range(15)]
+    rng = random.Random(762)
+    skirt = []
+    for i in range(25):
+        x = -1.55 + 3.10*i/24 + rng.uniform(-0.08,0.08)
+        skirt.append(bough_clump((x, ridge_y+rng.uniform(0.20,0.46), rng.uniform(0.94,1.21)),
+                     rng.uniform(0.58,0.99), (rng.uniform(-0.5,0.5),rng.uniform(-1.0,-0.4),1),
+                     spin=rng.uniform(-40,40)))
     parts.append(Part("thatchEaves", merge(*skirt), "Bough", (5, 5)))
     # Woven triangular cheeks, always open toward the fire.
     for side in (-1, 1):
@@ -495,8 +511,8 @@ def leanto():
             rear = back_z + (ridge_z - back_z) * y / ridge_y
             rails.append(lambda y=y, rear=rear, x=x: bm_cyl((x,y,rear),(x,y,ridge_z),0.037,0.026,7))
             for k in range(max(1, math.ceil((ridge_z-rear)/0.31))):
-                brush.append(bough_clump((x+side*0.055, y+0.07, ridge_z-0.15-k*0.31),
-                             0.80+0.06*math.sin(row+k), (0,-1,-0.48), (side,0,0), 9*math.sin(k)))
+                brush.append(bough_clump((x+side*rng.uniform(0.04,0.14), y+rng.uniform(0.02,0.13), ridge_z-rng.uniform(0.06,0.23)-k*0.31),
+                             0.80+0.06*math.sin(row+k), (0,-1,-0.48), (side,0,0), rng.uniform(-34,34)))
         parts.append(Part(f"weave{side}", merge(*rails), "Wood", (3,5)))
         parts.append(Part(f"thatchSide{side}", merge(*brush), "Bough", (4,5)))
     # The front section keeps both gables and removes the foreground reflector.
@@ -612,6 +628,8 @@ def rock_overhang():
     parts.append(Part("bedthick", lambda: lumpy(bm_box((-0.55, 0.03, -0.35), (0.95, 0.06, 2.1), 0.03), 0.015, 6.0, 52), "Bough", (3, 5)))
     parts.append(Part("roofmat", roof_slab((-0.75, 2.02, 1.75), (0, 0, -4.1), (2.25, -2.07, 0), 0.13), "Bough", (4, 5)))
     parts.append(Part("thatch", thatch((-0.7, 2.04, 1.7), (0, 0, -4.0), (2.2, -2.0, 0), 8, 5, 0.78, jitter=0.16, seed=53), "Bough", (4, 5), cut="drop"))
+    parts.append(Part("thatchCap", thatch((-0.62,2.19,1.72), (0,0,-4.0), (2.2,-2.0,0),
+                      8,5,1.06,jitter=0.20,seed=97), "Bough", (4,5), cut="drop"))
     parts.append(Part("endlog", lambda: bm_cyl((-1.1, 0.16, -2.35), (1.5, 0.16, -2.35), 0.16, 0.15, 12), "Wood", (5, 5)))
     parts.append(Part("endlog2", lambda: bm_cyl((-0.8, 0.46, -2.35), (1.0, 0.46, -2.35), 0.14, 0.13, 12), "Wood", (5, 5)))
     return parts
@@ -643,6 +661,8 @@ def fallen_log():
     for sx in (-1, 1):
         parts.append(Part(f"roofmat{sx}", roof_slab((lx + sx * 0.16, 1.73, 2.4), (0, 0, -4.6), (sx * 1.12, -1.75, 0), 0.12), "Bough", (3, 5)))
         parts.append(Part(f"thatch{sx}", thatch((lx + sx * 0.2, 1.75, 2.35), (0, 0, -4.5), (sx * 1.05, -1.63, 0), 8, 4, 0.87, jitter=0.14, seed=62 + sx), "Bough", (3, 5), cut="drop"))
+        parts.append(Part(f"thatchCap{sx}", thatch((lx+sx*0.31,1.86,2.35), (0,0,-4.5),
+                          (sx*1.05,-1.63,0),8,4,1.05,jitter=0.21,seed=91+sx), "Bough", (3,5), cut="drop"))
     parts += bed_parts(-0.4, 0.0, -0.3, 0.34, 1.9)
     # 上风侧堆雪（第 5 阶段）：贴在斜墙外面，只到半高
     parts.append(Part("snowbank", lambda: lumpy(bm_ell((lx - 1.55, -0.2, 0.15), (0.6, 0.85, 2.7), 28, 14), 0.08, 1.5, 64), "Snow", (5, 5)))
@@ -762,7 +782,7 @@ def bake(objs, candle, occluder, open_front=False):
                     c = Vector((base.x * eff_sky, base.y * eff_sky, base.z * eff_sky)) + warm * (base + Vector((0.42, 0.31, 0.20))) * 0.55
                 # Open-front view sees the dark underside against bright snow.
                 # Lift shadow detail on wood and needles without tinting the sleeper.
-                if open_front and mname in ("Bough", "Wood"):
+                if open_front and mname in ("Bough", "BoughCut", "Wood"):
                     c = Vector(tuple(value ** 0.59 for value in c))
                     if mname == "Wood":
                         c *= 1.15
@@ -817,6 +837,16 @@ def build(preset):
     os.makedirs(OUT_DIR, exist_ok=True)
     reset()
     parts = PRESETS[preset]()
+    if preset in ("RaisedCave", "BasicCave", "Quinzhee"):
+        # Low irregular spoil at both jambs, leaving the tunnel clear.
+        rng = random.Random(87)
+        for side in (-1, 1):
+            chunks = []
+            for i in range(8):
+                center = (side*rng.uniform(0.63,1.06), 0.025, 1.94+i*0.13)
+                radii = (rng.uniform(0.15,0.31), rng.uniform(0.10,0.25), rng.uniform(0.16,0.34))
+                chunks.append(lambda c=center, r=radii, k=i: lumpy(bm_ell(c,r,9,5),0.035,4,k))
+            parts.append(Part(f"jamb{side}", merge(*chunks), "Snow", (3,5), sec=False))
     # 外观
     ext = []
     for p in parts:
@@ -838,7 +868,7 @@ def build(preset):
             bm = p.make()
             candle = tuple(sum((v.co for v in bm.verts), Vector()) / len(bm.verts) + Vector((0.06, 0.08, 0.0)))
             bm.free()
-    bake(sec, candle, full_occluder(parts), open_front=preset == "LeanTo")
+    bake(sec, candle, full_occluder(parts), open_front=preset in ("LeanTo", "FallenLog", "TreeWell", "RockOverhang"))
     for o in sec:
         for poly in o.data.polygons:
             poly.use_smooth = True

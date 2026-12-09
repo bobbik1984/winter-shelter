@@ -28,9 +28,9 @@ const MODEL_VIEW := {
 	"Quinzhee": [Vector3(-0.24, 0.92, 0.05), 5.05, true, 10.0],
 	"SnowTrench": [Vector3(-0.15, 0.55, -0.5), 3.65, true, 9.0],
 	"TreeWell": [Vector3(-0.25, 0.89, 0.05), 5.15, true, 8.0],
-	"LeanTo": [Vector3(0.0, 1.00, 0.25), 5.4, false, 9.0],
-	"RockOverhang": [Vector3(0.0, 0.89, -0.3), 5.0, false, 12.0],
-	"FallenLog": [Vector3(0.0, 0.81, 0.1), 5.25, false, 12.0],
+	"LeanTo": [Vector3(0.0, 1.18, 0.25), 5.95, false, 9.0],
+	"RockOverhang": [Vector3(0.0, 1.15, -0.3), 5.75, false, 12.0],
+	"FallenLog": [Vector3(0.0, 1.06, 0.1), 5.65, false, 12.0],
 }
 
 var camera: Camera3D

@@ -108,9 +108,10 @@ void fragment() {
 		snow_signal = 0.5 + n + 0.05 * up;
 	}
 	float cover = smoothstep(threshold, threshold + snow_softness, snow_signal);
-	if (thatched_roof) cover *= smoothstep(-0.35, 0.20, up);
+	if (thatched_roof) cover *= smoothstep(-0.08, 0.48, up);
 	// 复用单次噪声 n 给木头、树枝、岩石加细微肌理明暗，并在积雪与基底交界处加一层薄霜冷边（零额外纹理/噪声开销）
 	vec3 substrate = base_color.rgb;
+	if (thatched_roof) substrate *= mix(vec3(0.78, 0.86, 0.87), vec3(1.24, 1.31, 1.09), n + 0.5);
 	if (tree_branches) substrate = mix(bark_color.rgb, base_color.rgb, COLOR.r);
 	vec3 base_shaded = substrate * (0.94 + 0.14 * (n + 0.5)) * mix(0.86, 1.04, clamp(up * 0.5 + 0.5, 0.0, 1.0));
 	if (surface_kind != 0) {
