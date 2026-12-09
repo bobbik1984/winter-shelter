@@ -457,7 +457,7 @@ def trench():
     return parts
 
 def leanto():
-    """Ridgepole on two forked posts at z = 1.0, roof thatch slopes back to the ground at z = -1.5;
+    """Ridgepole on two forked posts at z = 1.0, roof thatch slopes back to the ground at z = -1.75;
     bed under the roof, fire at z = 2.0 (Campfire node from code), log reflector wall at z = 3.0."""
     parts = []
     ridge_y, ridge_z, back_z = 1.82, 1.0, -1.75
@@ -467,14 +467,49 @@ def leanto():
     parts.append(Part("ridge", lambda: bm_cyl((-1.75, ridge_y, ridge_z), (1.75, ridge_y, ridge_z), 0.07, 0.06, 10), "Wood", (1, 5)))
     rafters = [lambda x=x: bm_cyl((x, ridge_y + 0.05, ridge_z + 0.15), (x, -0.05, back_z - 0.1), 0.04, 0.035, 8) for x in (-1.3, -0.65, 0.0, 0.65, 1.3)]
     parts.append(Part("rafters", merge(*rafters), "Wood", (1, 5)))   # 不相交的圆柱：可以一起布尔切开
-    parts.append(Part("roofmat", roof_slab((-1.55, ridge_y + 0.08, ridge_z + 0.12), (3.1, 0, 0), (0, -ridge_y, back_z - ridge_z - 0.1), 0.14), "Bough", (2, 5)))
-    parts.append(Part("thatch", thatch((-1.5, ridge_y + 0.04, ridge_z + 0.1), (3.0, 0, 0), (0, -ridge_y + 0.1, back_z - ridge_z), 9, 6, 0.96, jitter=0.13, seed=31), "Bough", (2, 5), cut="drop"))
-    parts += bed_parts(-0.6, 0.0, -0.35, 0.4, 1.9)
-    parts.append(Part("grass", lambda: lumpy(bm_box((0.35, 0.05, -0.3), (0.6, 0.1, 1.6), 0.04), 0.02, 6.0, 33), "Grass", (3, 5)))
-    # 反射墙：两根木桩夹住的一垛木头（第 4 阶段）
+    # Distances follow the roof normal so the layers grow outward, never into the bed.
+    fall = Vector((0, -ridge_y - 0.10, back_z - ridge_z - 0.28))
+    normal = Vector((0, -fall.z, fall.y)).normalized()
+    edge = Vector((-1.55, ridge_y + 0.05, ridge_z + 0.15))
+    along = Vector((3.10, 0, 0))
+    laths = []
+    for i in range(12):
+        start = edge + fall * (i / 11) + normal * 0.06
+        laths.append(lambda a=start: bm_cyl(a, a + along, 0.032, 0.022, 7))
+    parts.append(Part("laths", merge(*laths), "Wood", (2, 5)))
+    parts.append(Part("roofmat", roof_slab(edge + normal * 0.29, along, fall, 0.20, 0.035), "Bough", (2, 5)))
+    for i, offset in enumerate((0.25, 0.38)):
+        parts.append(Part(f"thatch{i}", thatch(edge + normal * offset + fall * (0.04 * i),
+                          along, fall, 9, 7, 0.93, jitter=0.09, seed=31+i), "Bough", (2+i, 5)))
+    # The final skirt hangs over the exposed end grain, with irregular tips.
+    skirt = [bough_clump((-1.55 + i * 0.22, ridge_y + 0.26, 1.03 + 0.05 * math.sin(i)),
+                         0.66 + 0.09 * math.cos(i*4), (0, -0.68, 1), spin=12*math.sin(i))
+             for i in range(15)]
+    parts.append(Part("thatchEaves", merge(*skirt), "Bough", (5, 5)))
+    # Woven triangular cheeks, always open toward the fire.
+    for side in (-1, 1):
+        x = side * 1.43
+        rails, brush = [], []
+        for row in range(6):
+            y = 0.12 + row * 0.277
+            rear = back_z + (ridge_z - back_z) * y / ridge_y
+            rails.append(lambda y=y, rear=rear, x=x: bm_cyl((x,y,rear),(x,y,ridge_z),0.037,0.026,7))
+            for k in range(max(1, math.ceil((ridge_z-rear)/0.31))):
+                brush.append(bough_clump((x+side*0.055, y+0.07, ridge_z-0.15-k*0.31),
+                             0.80+0.06*math.sin(row+k), (0,-1,-0.48), (side,0,0), 9*math.sin(k)))
+        parts.append(Part(f"weave{side}", merge(*rails), "Wood", (3,5)))
+        parts.append(Part(f"thatchSide{side}", merge(*brush), "Bough", (4,5)))
+    # The front section keeps both gables and removes the foreground reflector.
+    for part in parts:
+        part.cut = "none"
+    for part in bed_parts(0, 0.02, 0, 0.43, 2.15):
+        part.make = (lambda make=part.make: transform(make(), Matrix.Translation((0,0,0.20)) @ rot_y(90)))
+        part.cut = "none"
+        parts.append(part)
+    parts.append(Part("grass", lambda: lumpy(bm_box((0, 0.05, 0.20), (2.22, 0.10, 0.94), 0.04), 0.02, 6.0, 33), "Grass", (3, 5), sec=False))
     stakes = [lambda x=x: bm_cyl((x, 0, 3.05), (x, 0.95, 3.05), 0.05, 0.045, 8) for x in (-1.3, 1.3)]
     logs = [lambda k=k: bm_cyl((-1.4, 0.13 + k * 0.23, 3.0 - (k % 2) * 0.02), (1.4, 0.13 + k * 0.23, 3.0 + (k % 2) * 0.02), 0.115, 0.11, 12) for k in range(4)]
-    parts.append(Part("reflector", merge(*stakes, *logs), "Wood", (4, 5)))
+    parts.append(Part("reflector", merge(*stakes, *logs), "Wood", (4, 5), sec=False))
     return parts
 
 def treewell():
@@ -677,7 +712,7 @@ def full_occluder(parts):
         kill(o)
     return bm_all
 
-def bake(objs, candle, occluder):
+def bake(objs, candle, occluder, open_front=False):
     """Per-corner colour = material colour x (sky AO + sun with shadow + candle). Godot draws it unshaded.
     Cut faces get a flat bright tone (a diagram's section fill) with a faint warm edge near the candle."""
     bm_all = occluder
@@ -725,6 +760,12 @@ def bake(objs, candle, occluder):
                     cam_fill = max(0.0, n.dot(Vector((0.80, 0.45, 0.38)).normalized())) * 0.36
                     eff_sky = sky + cam_fill
                     c = Vector((base.x * eff_sky, base.y * eff_sky, base.z * eff_sky)) + warm * (base + Vector((0.42, 0.31, 0.20))) * 0.55
+                # Open-front view sees the dark underside against bright snow.
+                # Lift shadow detail on wood and needles without tinting the sleeper.
+                if open_front and mname in ("Bough", "Wood"):
+                    c = Vector(tuple(value ** 0.59 for value in c))
+                    if mname == "Wood":
+                        c *= 1.15
                 col.data[li].color = (min(c.x, 1.0), min(c.y, 1.0), min(c.z, 1.0), 1.0)
         me.color_attributes.active_color = col
 
@@ -797,7 +838,7 @@ def build(preset):
             bm = p.make()
             candle = tuple(sum((v.co for v in bm.verts), Vector()) / len(bm.verts) + Vector((0.06, 0.08, 0.0)))
             bm.free()
-    bake(sec, candle, full_occluder(parts))
+    bake(sec, candle, full_occluder(parts), open_front=preset == "LeanTo")
     for o in sec:
         for poly in o.data.polygons:
             poly.use_smooth = True

@@ -2126,7 +2126,7 @@ func _update_section(focus_on: bool = true) -> void:
 	var normal := Vector3.ZERO
 	var back := 0.0
 	if site != null and _in_shelter:
-		normal = site.entrance_dir if is_instance_valid(site.windthrow_roof) else site.global_basis.x
+		normal = site.entrance_dir if site.preset_id == "LeanTo" or is_instance_valid(site.windthrow_roof) else site.global_basis.x
 		# The root pocket uses the world trunk as its roof. Cut only in front of the bed.
 		back = 0.0 if is_instance_valid(site.windthrow_roof) else tuning.section_cut_behind_m
 	elif focus_on and site != null and rig and site.preset_id == "TreeWell" and session.focused():

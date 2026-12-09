@@ -281,7 +281,7 @@ func _card_for(preset: String, pos: Vector3, rig: Node3D) -> void:
 	if preset == "TreeWell":
 		pass
 	else:
-		_aim(cam, box, door.rotated(Vector3.UP, deg_to_rad(22.0)), 24.0, 1.0)
+		_aim(cam, box, door.rotated(Vector3.UP, deg_to_rad(51.0 if preset == "LeanTo" else 22.0)), 24.0, 1.0)
 		key_light.global_basis = cam.global_basis
 		cam.make_current()
 		await _frames(25)

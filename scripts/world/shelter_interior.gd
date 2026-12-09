@@ -28,7 +28,7 @@ const MODEL_VIEW := {
 	"Quinzhee": [Vector3(-0.24, 0.92, 0.05), 5.05, true, 10.0],
 	"SnowTrench": [Vector3(-0.15, 0.55, -0.5), 3.65, true, 9.0],
 	"TreeWell": [Vector3(-0.25, 0.89, 0.05), 5.15, true, 8.0],
-	"LeanTo": [Vector3(0.0, 0.83, 0.52), 5.1, false, 12.0],
+	"LeanTo": [Vector3(0.0, 1.00, 0.25), 5.4, false, 9.0],
 	"RockOverhang": [Vector3(0.0, 0.89, -0.3), 5.0, false, 12.0],
 	"FallenLog": [Vector3(0.0, 0.81, 0.1), 5.25, false, 12.0],
 }
@@ -160,7 +160,9 @@ func build(preset: String, finished: bool, vents: int) -> void:
 	camera.far = 1400.0
 	var elev := deg_to_rad(elev_deg)
 	camera.position = aim + Vector3(cos(elev) * dist, sin(elev) * dist, -0.9)
-	if preset in ["RaisedCave", "BasicCave", "Quinzhee", "SnowTrench", "TreeWell", "RockOverhang", "FallenLog"]:
+	if preset == "LeanTo":
+		camera.position = aim + Vector3(0.32, sin(elev) * dist, cos(elev) * dist)
+	elif preset in ["RaisedCave", "BasicCave", "Quinzhee", "SnowTrench", "TreeWell", "RockOverhang", "FallenLog"]:
 		# Look straight through the cut below the snow roof and the lowest branches.
 		camera.position.z = aim.z
 	add_child(camera)
@@ -175,16 +177,6 @@ func _fit_occupied_bed(inst: Node3D) -> void:
 	if bed == null or bag == null or pillow == null:
 		return  # Procedural fallback anchors were set by _bed.
 	var surface: AABB = bed.transform * bed.get_aabb()
-	if _preset == "LeanTo":
-		# The roof drops to the snow at the rear. Slide bedding toward the open
-		# ridge and put the pillow at its high end so both boots and hood clear it.
-		for mesh: MeshInstance3D in [bag, pillow]:
-			mesh.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * mesh.transform
-			mesh.position += 2.0 * Vector3(surface.get_center().x, 0.0, surface.get_center().z)
-		for mesh: MeshInstance3D in [bed, bag, pillow, inst.find_child("sec_fringe", true, false)]:
-			if mesh == null: continue
-			mesh.position.z += 0.55
-		surface = bed.transform * bed.get_aabb()
 	for mesh: MeshInstance3D in [bag, pillow]:
 		var bounds := mesh.get_aabb()
 		mesh.scale.y *= 0.60

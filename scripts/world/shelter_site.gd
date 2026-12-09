@@ -654,10 +654,11 @@ func set_interior_view(on: bool) -> Camera3D:
 			# Seat the entire cutaway on the uphill edge of its bed footprint;
 			# the terrain is still drawn underneath the section on a slope.
 			var lift := 0.0
+			var across := _interior_view.foot_support.direction_to(_interior_view.head_support).cross(Vector3.UP).normalized()
 			for f in [0.0, 0.5, 1.0]:
 				var support := _interior_view.foot_support.lerp(_interior_view.head_support, f)
 				for x in [-0.30, 0.30]:
-					lift = maxf(lift, _site_ground_y(support + Vector3.RIGHT * x) - support.y)
+					lift = maxf(lift, _site_ground_y(support + across * x) - support.y)
 			_interior_view.position.y = lift
 	if _interior_view:
 		_interior_view.visible = on
