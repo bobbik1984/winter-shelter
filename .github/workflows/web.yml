@@ -1,0 +1,44 @@
+name: Web export
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Game commit to export
+        required: true
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - name: Prepare Godot 4.3
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/editor.zip"
+          unzip -qo "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          dest="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$dest"
+          unzip -joq "$RUNNER_TEMP/templates.tpz" 'templates/web*' 'templates/version.txt' -d "$dest"
+      - name: Verify game and export
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --import
+          "$GODOT" --headless --import
+          "$GODOT" --headless -s res://tests/run_all.gd
+          "$GODOT" --headless -s res://tools/touch_smoke_test.gd -- --touch --touch-css=390
+          WINTER_STAGE_ROOT="$RUNNER_TEMP/export" bash tools/deploy_web.sh --build-only
+          mkdir "$RUNNER_TEMP/site"
+          cp -a "$RUNNER_TEMP"/export/web-*/. "$RUNNER_TEMP/site/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-web
+          path: ${{ runner.temp }}/site/
+          retention-days: 7
