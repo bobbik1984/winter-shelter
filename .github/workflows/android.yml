@@ -5,6 +5,13 @@ name: Android APK
 on:
   workflow_dispatch:
     inputs:
+      revision:
+        description: Optional game commit to build
+        type: string
+      offline_signing:
+        description: Export an unsigned APK for the project's offline release signer
+        type: boolean
+        default: false
       test_key:
         description: "Sign with a throwaway key (pipeline check only: it can't update an install signed with the real key)"
         type: boolean
@@ -26,8 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - name: Require persistent signing configuration
+        if: ${{ !inputs.offline_signing }}
         env:
           SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SIGNING_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -72,28 +81,28 @@ jobs:
           cat ~/.config/godot/editor_settings-4.3.tres
       - name: Import and export unsigned APK
         run: |
-          echo "${GITHUB_SHA::7}-android" > build_info.txt
+          echo "$(git rev-parse --short HEAD)-android" > build_info.txt
           mkdir -p build/android
           ~/godot/godot --headless --path . --import > import.txt 2>&1 || true
           ~/godot/godot --headless --path . --export-release "Android" build/android/unsigned.apk 2>&1 | tee export.txt
           test -s build/android/unsigned.apk || { echo "export failed"; tail -50 import.txt; exit 1; }
           ls -la build/android
       - name: Align and sign with the persistent key
+        if: ${{ !inputs.offline_signing }}
         env:
           SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SIGNING_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          set -x
           umask 077
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           KEYSTORE="$RUNNER_TEMP/signing.p12"
           trap 'rm -f "$KEYSTORE"' EXIT
-          out="build/android/winter-shelter-${GITHUB_SHA::7}.apk"
+          out="build/android/winter-shelter-$(git rev-parse --short HEAD).apk"
           if [ "${{ inputs.test_key }}" = "true" ]; then
             SIGNING_ALIAS=test SIGNING_PASSWORD=testtest
             keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -alias test -storepass testtest -keypass testtest -dname "CN=Throwaway test key" -keyalg RSA -keysize 2048 -validity 30 >/dev/null
-            out="build/android/winter-shelter-${GITHUB_SHA::7}-TESTKEY.apk"
+            out="build/android/winter-shelter-$(git rev-parse --short HEAD)-TESTKEY.apk"
           else
             printf '%s' "$SIGNING_KEY" | base64 --decode > "$KEYSTORE"
           fi
@@ -105,6 +114,6 @@ jobs:
           rm build/android/unsigned.apk build/android/aligned.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: winter-shelter-apk-${{ github.sha }}
+          name: winter-shelter-${{ inputs.offline_signing && 'unsigned' || 'apk' }}-${{ github.sha }}
           path: build/android/*.apk
           retention-days: 30
