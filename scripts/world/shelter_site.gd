@@ -50,6 +50,42 @@ var _glow: StandardMaterial3D
 var _tent_mat: StandardMaterial3D
 var _bag_mat: StandardMaterial3D
 var _model_mats := {}
+var _roof_weather: WeatherController
+var _snow_at_completion := 0.0
+var roof_cover := 0.0
+var _caps: Array[MeshInstance3D] = []
+
+func _register_cap(part: MeshInstance3D) -> void:
+	part.set_meta("full_transform", part.transform)
+	_caps.append(part)
+	_shape_cap(part)
+
+func _shape_cap(part: MeshInstance3D) -> void:
+	part.visible = roof_cover > 0.0
+	if not part.visible:
+		return
+	var original: Transform3D = part.get_meta("full_transform")
+	var center := part.get_aabb().get_center()
+	var basis := original.basis.scaled(Vector3.ONE * sqrt(roof_cover))
+	part.transform = Transform3D(basis, original * center - basis * center)
+
+func update_roof_snow() -> void:
+	if not is_complete() or _roof_weather == null or _caps.is_empty():
+		return
+	var accumulated := _roof_weather.snowfall_minutes(_roof_weather.current_time_minutes) - _snow_at_completion
+	var fraction := clampf(accumulated / maxf(0.01, _roof_weather.tuning.roof_snow_minutes), 0.0, 1.0)
+	if is_equal_approx(fraction, roof_cover):
+		return
+	apply_roof_cover(fraction)
+
+func apply_roof_cover(fraction: float) -> void:
+	roof_cover = clampf(fraction, 0.0, 1.0)
+	for cap in _caps:
+		_shape_cap(cap)
+	var mat := _model_mats.get("RoofThatch") as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("snow_amount", roof_cover)
+
 var _has_model := false
 var _detail := EnvironmentDetails.settings()
 
@@ -62,6 +98,7 @@ func setup(p_preset: String, p_dir: Vector3, depth: float, slope: float, windbre
 
 func _ready() -> void:
 	add_to_group("shelter_sites")
+	_roof_weather = get_tree().get_first_node_in_group("weather") as WeatherController
 	builder = ShelterBuilder.new()
 	add_child(builder)
 	builder.begin_build(preset_id, snow_depth, slope_deg, near_windbreak)
@@ -207,7 +244,10 @@ func shelter_level() -> int:
 	return levels[mini(s - 1, levels.size() - 1)]
 
 func advance() -> Dictionary:
+	var was_finished := is_complete()
 	var r := builder.advance_stage()
+	if is_complete() and not was_finished and _roof_weather:
+		_snow_at_completion = _roof_weather.snowfall_minutes(_roof_weather.current_time_minutes)
 	_refresh()
 	return r
 
@@ -223,6 +263,7 @@ func _snow_mat(base: Color, amount: float) -> ShaderMaterial:
 	return m
 
 func _refresh() -> void:
+	_caps.clear()
 	_mound = null
 	_entrance_light = null
 	_interior = null
@@ -385,6 +426,8 @@ func _model_visual(s: int) -> void:
 		elif label == "vent2":
 			on = on and vent_count >= 2
 		mi.visible = on
+		if label.begins_with("snowload") and on:
+			_register_cap(mi)
 		if drift and on and label != "mound":
 			var contact := to_local(mi.to_global(mi.get_aabb().get_center()))
 			mi.global_position.y += _site_ground_y(contact)
@@ -437,7 +480,7 @@ func _model_material(name_: String) -> Material:
 		var rock := _snow_mat(Color(0.33, 0.34, 0.38), 0.45)
 		rock.set_shader_parameter("surface_kind", 1)
 		rock.set_shader_parameter("detail_strength", _detail.surface_detail_strength)
-		var brush := _snow_mat(EnvPalette.SPRUCE.lerp(EnvPalette.DEAD_WOOD, 0.32), 0.31)
+		var brush := _snow_mat(EnvPalette.SPRUCE.lerp(EnvPalette.DEAD_WOOD, 0.62), roof_cover)
 		brush.set_shader_parameter("thatched_roof", true)
 		brush.set_shader_parameter("noise_scale", 0.95)
 		brush.set_shader_parameter("snow_softness", 0.17)
@@ -651,6 +694,8 @@ func set_interior_view(on: bool) -> Camera3D:
 			_interior_view.build_windthrow_view(foot, head)
 		else:
 			_interior_view.build(preset_id, is_complete(), vent_count)
+			for part in _interior_view.find_children("sec_snowload*", "MeshInstance3D", true, false):
+				_register_cap(part)
 			# Seat the entire cutaway on the uphill edge of its bed footprint;
 			# the terrain is still drawn underneath the section on a slope.
 			var lift := 0.0
@@ -671,7 +716,7 @@ func interior_view() -> ShelterInterior:
 
 func interior_daylight(k: float) -> void:
 	if _interior_view:
-		_interior_view.set_daylight(k)
+		_interior_view.set_daylight(k, fire != null and fire.lit and preset_id == "LeanTo")
 
 ## 进洞 / 出洞：雪丘变半透明并显示洞内。
 func set_inside(on: bool) -> void:
@@ -728,6 +773,7 @@ func _leanto_visual(s: int) -> void:
 
 ## 洞口已有灯只透出柔和暖光；强度来自视觉资源，不代表可添柴的火源。
 func _process(_delta: float) -> void:
+	update_roof_snow()
 	if _entrance_light == null:
 		return
 	var w := get_tree().get_first_node_in_group("weather")

@@ -1,6 +1,10 @@
 class_name Tuning
 extends Resource
 
+@export_group("Shelter appearance")
+## [TUNE] Full-intensity snowfall minutes to fill the visual roof caps.
+@export var roof_snow_minutes: float = 90.0
+
 @export_group("Mobile Power")
 ## [TUNE] 手机游玩 / 静态菜单 / 后台的帧率预算，不改变物理步长或游戏时间倍率。
 @export var mobile_play_fps: int = 30

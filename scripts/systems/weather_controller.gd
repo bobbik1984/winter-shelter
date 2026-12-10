@@ -84,8 +84,7 @@ func _apply_sun() -> void:
 	sun_light.light_energy = SUN_ENERGY_DAY * day * (1.0 - 0.65 * cloud)
 	sun_light.light_color = SUN_COLOR_LOW.lerp(SUN_COLOR_HIGH, smoothstep(2.0, 22.0, p.x))
 	sun_light.shadow_enabled = day > 0.01
-	var snow_start := SNOW_START_MINUTES - (30.0 if weather_kind == "storm" else 0.0)
-	var snow := clampf((current_time_minutes - snow_start) / SNOW_RAMP_MINUTES, 0.0, 1.0) * (1.0 if weather_kind == "storm" else 0.9)
+	var snow := snowfall_at(current_time_minutes)
 	var wind := current_wind_kmh()
 	atmosphere.update(current_time_minutes, to_sun, p.x, p.y, snow, cloud, wind, weather_kind)
 	var temp := current_temp_c()
@@ -98,6 +97,18 @@ func _apply_sun() -> void:
 func advance_minutes(minutes: float) -> void:
 	current_time_minutes += maxf(minutes, 0.0)
 	_apply_sun()
+
+func _snow_start() -> float:
+	return SNOW_START_MINUTES - (30.0 if weather_kind == "storm" else 0.0)
+
+func snowfall_at(minutes: float) -> float:
+	return clampf((minutes - _snow_start()) / SNOW_RAMP_MINUTES, 0.0, 1.0) * (1.0 if weather_kind == "storm" else 0.9)
+
+## Area beneath the same linear intensity ramp used for particles, including skipped hours.
+func snowfall_minutes(at: float) -> float:
+	var elapsed := maxf(0.0, at - _snow_start())
+	var ramp := minf(elapsed, SNOW_RAMP_MINUTES)
+	return (0.5 * ramp * ramp / SNOW_RAMP_MINUTES + elapsed - ramp) * (1.0 if weather_kind == "storm" else 0.9)
 
 func minutes_to_sunset() -> float:
 	return sunset_minutes - current_time_minutes

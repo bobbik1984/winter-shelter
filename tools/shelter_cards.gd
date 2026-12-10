@@ -12,6 +12,7 @@ const SUBJECT_LAYER := 1 << 16
 var out_dir := "res://assets/ui/shelters"
 var only: PackedStringArray = []
 var d
+var snow_review := false
 var main_n: Node
 
 func _initialize() -> void:
@@ -19,6 +20,8 @@ func _initialize() -> void:
 	SessionLog.disabled = true
 	Loc.lang = "en"
 	for a in OS.get_cmdline_user_args():
+		if a == "--snow-review":
+			snow_review = true
 		if a.begins_with("--out="):
 			out_dir = a.substr(6)
 		elif a.begins_with("--only="):
@@ -285,6 +288,13 @@ func _card_for(preset: String, pos: Vector3, rig: Node3D) -> void:
 		key_light.global_basis = cam.global_basis
 		cam.make_current()
 		await _frames(25)
+		if snow_review and preset == "LeanTo":
+			await _shot("LeanTo_fresh")
+			# Isolate snow for this art comparison; the pose review drives the actual clock.
+			site.set_process(false)
+			site.apply_roof_cover(1.0)
+			await _frames(4)
+			await _shot("LeanTo_loaded")
 		await _shot(preset + "_out")
 	# 剖面：和游戏里进洞一样切开（切面法线 = 工地 +X），人真实躺在里面，展示比例与结构
 	if temp_fire != null:

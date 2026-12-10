@@ -131,6 +131,17 @@ func _case(kind: String, point: Vector3, terrain: String, roof: Node3D) -> void:
 				var axis := view.head_support.direction_to(view.foot_support)
 				check(absf(axis.x) > 0.99, tag + " bed parallel to ridge")
 				check(view.find_children("sec_thatchSide*", "MeshInstance3D", true, false).size() == 2, tag + " both wind screens")
+			if kind in ["LeanTo","TreeWell","SnowTrench","RockOverhang","FallenLog"] and roof == null:
+				var before := d.weather.current_time_minutes
+				var caps := view.find_children("sec_snowload*", "MeshInstance3D", true, false)
+				check(not caps.is_empty() and is_zero_approx(site.roof_cover),tag + " fresh caps")
+				d.weather.advance_minutes(maxf(0, WeatherController.SNOW_START_MINUTES-before) + WeatherController.SNOW_RAMP_MINUTES + 2*d.tuning.roof_snow_minutes)
+				site.update_roof_snow()
+				check(site.roof_cover == 1.0 and caps[0].visible,tag + " loaded after clock jump")
+				_check_clearance(view, tag+" loaded",roof)
+				d.weather.current_time_minutes = before
+				d.weather.advance_minutes(0.0)
+				site.update_roof_snow()
 			_check_clearance(view, tag, roof)
 			var start := fig.global_transform
 			check(start.is_equal_approx(view.rest_transform()), tag + " on support")

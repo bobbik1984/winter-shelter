@@ -242,7 +242,7 @@ func labels() -> Array:
 	return []
 
 ## 天黑后压暗，但洞里的烛光不熄（烛光已经画在顶点色里）。
-func set_daylight(k: float) -> void:
+func set_daylight(k: float, fire_lit := false) -> void:
 	if _mat == null: return  # The windthrow uses the live world lighting.
 	var d := clampf(k, 0.0, 1.0)
 	var v := lerpf(0.3, 1.0, d)
@@ -250,7 +250,10 @@ func set_daylight(k: float) -> void:
 		v = maxf(v, 0.6)
 	# 模型的颜色是烘好的线性值：游戏的色调映射对不受光材质也生效，会把暗部压下去，略提亮并保留雪壁明暗
 	var gain := 1.04 if _model else 1.0
-	_mat.albedo_color = Color(v * gain, v * gain, v * lerpf(1.3, 1.0, d) * gain)
+	var light_color := Color(v * gain, v * gain, v * lerpf(1.3, 1.0, d) * gain)
+	if fire_lit:
+		light_color += Color(0.30, 0.13, 0.035, 0.0) * (1.0 - d)
+	_mat.albedo_color = light_color
 
 func _process(_delta: float) -> void:
 	if camera == null or not camera.current:

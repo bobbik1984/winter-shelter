@@ -1,18 +1,18 @@
-POSE Quinzhee_flat slope=2.0 fps=10.0 gpu_ms=9.89299964904785
-POSE Quinzhee_slope slope=15.0 fps=14.0 gpu_ms=2.46499991416931
-POSE RockOverhang_flat slope=2.0 fps=22.0 gpu_ms=2.36500000953674
-POSE RockOverhang_slope slope=15.0 fps=22.0 gpu_ms=2.0789999961853
-POSE FallenLog_flat slope=2.0 fps=23.0 gpu_ms=1.85399997234344
-POSE FallenLog_slope slope=15.0 fps=21.0 gpu_ms=1.6599999666214
-POSE RaisedCave_flat slope=2.0 fps=8.0 gpu_ms=2.92600011825562
-POSE RaisedCave_slope slope=15.0 fps=17.0 gpu_ms=4.19199991226196
-POSE TreeWell_flat slope=2.0 fps=18.0 gpu_ms=2.28299999237061
-POSE TreeWell_slope slope=15.0 fps=19.0 gpu_ms=3.16799998283386
-POSE BasicCave_flat slope=2.0 fps=19.0 gpu_ms=1.72099995613098
-POSE BasicCave_slope slope=15.0 fps=18.0 gpu_ms=4.68599987030029
-POSE SnowTrench_flat slope=2.0 fps=19.0 gpu_ms=2.11999988555908
-POSE SnowTrench_slope slope=15.0 fps=19.0 gpu_ms=3.36400008201599
-POSE LeanTo_flat slope=2.0 fps=22.0 gpu_ms=2.72000002861023
-POSE LeanTo_slope slope=15.0 fps=23.0 gpu_ms=2.81599998474121
-POSE FallenLog_root slope=16.3 fps=21.0 gpu_ms=4.37599992752075
-POSE RESULT PASS checks=229
+POSE Quinzhee_flat slope=2.0 fps=10.0 gpu_ms=5.50299978256226
+POSE Quinzhee_slope slope=15.0 fps=10.0 gpu_ms=3.93099999427795
+POSE RockOverhang_flat slope=2.0 fps=21.0 gpu_ms=8.5310001373291
+POSE RockOverhang_slope slope=15.0 fps=20.0 gpu_ms=4.0770001411438
+POSE FallenLog_flat slope=2.0 fps=22.0 gpu_ms=7.27500009536743
+POSE FallenLog_slope slope=15.0 fps=20.0 gpu_ms=5.30999994277954
+POSE RaisedCave_flat slope=2.0 fps=7.0 gpu_ms=5.21600008010864
+POSE RaisedCave_slope slope=15.0 fps=7.0 gpu_ms=3.59299993515015
+POSE TreeWell_flat slope=2.0 fps=14.0 gpu_ms=4.74499988555908
+POSE TreeWell_slope slope=15.0 fps=15.0 gpu_ms=5.63800001144409
+POSE BasicCave_flat slope=2.0 fps=15.0 gpu_ms=4.34600019454956
+POSE BasicCave_slope slope=15.0 fps=14.0 gpu_ms=4.75799989700317
+POSE SnowTrench_flat slope=2.0 fps=1.0 gpu_ms=5.21500015258789
+POSE SnowTrench_slope slope=15.0 fps=15.0 gpu_ms=4.26599979400635
+POSE LeanTo_flat slope=2.0 fps=20.0 gpu_ms=6.38700008392334
+POSE LeanTo_slope slope=15.0 fps=18.0 gpu_ms=5.98600006103516
+POSE FallenLog_root slope=16.3 fps=20.0 gpu_ms=2.1800000667572
+POSE RESULT PASS checks=259

@@ -515,6 +515,16 @@ def leanto():
                              0.80+0.06*math.sin(row+k), (0,-1,-0.48), (side,0,0), rng.uniform(-34,34)))
         parts.append(Part(f"weave{side}", merge(*rails), "Wood", (3,5)))
         parts.append(Part(f"thatchSide{side}", merge(*brush), "Bough", (4,5)))
+    # Lashings visibly wrap the post/ridge joints at the two ends of the eave.
+    ties = []
+    for x in (-1.45,1.45):
+        for j in range(3):
+            z = ridge_z + (j-1)*0.038
+            corners = [(x-0.08,ridge_y-0.07,z-0.055),(x+0.08,ridge_y-0.06,z-0.045),
+                       (x+0.08,ridge_y+0.08,z+0.055),(x-0.08,ridge_y+0.08,z+0.045)]
+            for a,b in zip(corners,corners[1:]+corners[:1]):
+                ties.append(lambda a=a,b=b: bm_cyl(a,b,0.014,0.014,5))
+    parts.append(Part("lashings",merge(*ties),"Grass",(1,5),cut="none"))
     # The front section keeps both gables and removes the foreground reflector.
     for part in parts:
         part.cut = "none"
@@ -568,19 +578,20 @@ def treewell():
     # 剖面专用：自己的树（外面是世界里那棵真树）——树干 + 一层层圆锥形的枝条层，切开后是绿色的截面。
     # 最低一层就是庇护所的屋顶（第 4 阶段补过的枝条），低到雪墙上。
     parts.append(Part("trunk", lambda: bm_cyl((-1.46, -0.1, 0), (-1.28, 4.2, 0), 0.2, 0.08, 12), "Wood", None))   # 在切面后面：看到的是圆树干
-    def tier(y0, y1, r0, r1, thick, seed):
-        def mk():
-            o = to_obj("tmp_tier", lumpy(bm_cyl((0, y0, 0), (0, y1, 0), r0, r1, 24), 0.06, 2.2, seed), "Bough")
-            inner = to_obj("tmp_tier_in", bm_cyl((0, y0 - 0.01, 0), (0, y1 - thick, 0), r0 - thick * 1.6, max(r1 - thick, 0.02), 24), "Bough")
-            boolean(o, inner)
-            kill(inner)
-            bm = bmesh.new()
-            bm.from_mesh(o.data)
-            kill(o)
-            return bm
-        return mk
-    for i, (y0, y1, r0, r1) in enumerate([(1.25, 2.55, 2.25, 0.35), (2.1, 3.1, 1.6, 0.25), (2.85, 3.75, 1.05, 0.15), (3.5, 4.4, 0.6, 0.04)]):
-        parts.append(Part(f"tier{i}", tier(y0, y1, r0, r1, 0.28, 70 + i), "Bough", None))
+    # Live limbs radiate from the trunk. Drooping ends frame the darker bed pocket.
+    for tier, (height, reach) in enumerate(((2.15,1.97),(2.86,1.62),(3.50,1.16),(4.0,0.78))):
+        sprays, stems = [], []
+        for k in range(9):
+            a = math.tau*(k+0.36*tier)/9
+            direction = Vector((math.sin(a),-0.27,math.cos(a))).normalized()
+            root = Vector((-1.4,height,0))
+            end = root + direction*reach
+            stems.append(lambda a=root,b=end: bm_cyl(a,b,0.045,0.012,7))
+            for fraction in (0.42,0.71,0.98):
+                sprays.append(bough_clump(tuple(root.lerp(end,fraction)),reach*0.55,
+                                          direction+Vector((0,-fraction*0.32,0))))
+        parts.append(Part(f"limbs{tier}",merge(*stems),"Wood",None,cut="drop"))
+        parts.append(Part(f"needles{tier}",merge(*sprays),"Bough",None,cut="drop"))
     parts += bed_parts(-0.85, 0.06, -0.3, 0.34, 1.8)
     parts += candle_parts((-0.35, 0.06, -1.15))
     parts.append(Part("glow", lambda: bm_box((0, 0.4, 1.55), (0.7, 0.6, 0.04)), "Glow", (5, 5), sec=False, cut="none"))
@@ -622,13 +633,13 @@ def rock_overhang():
         return bm
     parts.append(Part("rock", rock, "Rock", (1, 5), cut="drop"))   # 石块彼此相交，不能布尔；整体在切面后面
     parts.append(Part("cleared", lambda: bm_box((0.0, 0.012, -0.3), (2.4, 0.024, 4.0)), "Dark", (1, 2), sec=False, cut="none"))
-    poles = [lambda zz=zz: bm_cyl((-0.75, 1.95, zz), (1.45, -0.05, zz), 0.045, 0.04, 8) for zz in (-2.1, -1.2, -0.3, 0.6, 1.5)]
+    poles = [lambda zz=zz: bm_cyl((-0.75, 1.95, zz), (1.45, -0.05, zz), 0.045, 0.04, 8) for zz in (-0.45, 0.15, 0.85, 1.5)]
     parts.append(Part("poles", merge(*poles), "Wood", (2, 5)))
     parts += bed_parts(-0.55, 0.0, -0.35, 0.4, 2.0)
     parts.append(Part("bedthick", lambda: lumpy(bm_box((-0.55, 0.03, -0.35), (0.95, 0.06, 2.1), 0.03), 0.015, 6.0, 52), "Bough", (3, 5)))
-    parts.append(Part("roofmat", roof_slab((-0.75, 2.02, 1.75), (0, 0, -4.1), (2.25, -2.07, 0), 0.13), "Bough", (4, 5)))
-    parts.append(Part("thatch", thatch((-0.7, 2.04, 1.7), (0, 0, -4.0), (2.2, -2.0, 0), 8, 5, 0.78, jitter=0.16, seed=53), "Bough", (4, 5), cut="drop"))
-    parts.append(Part("thatchCap", thatch((-0.62,2.19,1.72), (0,0,-4.0), (2.2,-2.0,0),
+    parts.append(Part("roofmat", roof_slab((-0.75, 2.02, 1.75), (0, 0, -2.25), (2.25, -2.07, 0), 0.13), "Bough", (4, 5)))
+    parts.append(Part("thatch", thatch((-0.7, 2.04, 1.7), (0, 0, -2.20), (2.2, -2.0, 0), 8, 5, 0.78, jitter=0.16, seed=53), "Bough", (4, 5), cut="drop"))
+    parts.append(Part("thatchCap", thatch((-0.62,2.19,1.72), (0,0,-2.20), (2.2,-2.0,0),
                       8,5,1.06,jitter=0.20,seed=97), "Bough", (4,5), cut="drop"))
     parts.append(Part("endlog", lambda: bm_cyl((-1.1, 0.16, -2.35), (1.5, 0.16, -2.35), 0.16, 0.15, 12), "Wood", (5, 5)))
     parts.append(Part("endlog2", lambda: bm_cyl((-0.8, 0.46, -2.35), (1.0, 0.46, -2.35), 0.14, 0.13, 12), "Wood", (5, 5)))
@@ -683,7 +694,10 @@ def section_objects(parts):
             continue
         if p.stages is not None and p.stages[1] < 5:
             continue
-        o = build_obj(p, "sec_" + p.label, half=(p.cut == "bool"))
+        if p.label.startswith("snowload") and p.cut == "bool":
+            o = _build_once(p, "sec_" + p.label, True, 0.0123)
+        else:
+            o = build_obj(p, "sec_" + p.label, half=(p.cut == "bool"))
         if p.cut == "drop":
             # 散件（枝条、木棍）：整件留下或整件去掉，不切
             bm = bmesh.new()
@@ -725,7 +739,7 @@ def full_occluder(parts):
     is dim and the candle carries it, the way it really is, even though we look in through the cut."""
     bm_all = bmesh.new()
     for p in parts:
-        if not p.sec or (p.stages is not None and p.stages[1] < 5):
+        if p.label.startswith("snowload") or not p.sec or (p.stages is not None and p.stages[1] < 5):
             continue
         o = build_obj(p, "occ_" + p.label)
         bm_all.from_mesh(o.data)
@@ -782,7 +796,11 @@ def bake(objs, candle, occluder, open_front=False):
                     c = Vector((base.x * eff_sky, base.y * eff_sky, base.z * eff_sky)) + warm * (base + Vector((0.42, 0.31, 0.20))) * 0.55
                 # Open-front view sees the dark underside against bright snow.
                 # Lift shadow detail on wood and needles without tinting the sleeper.
-                if open_front and mname in ("Bough", "BoughCut", "Wood"):
+                if open_front and mname in ("Bough", "BoughCut"):
+                    luminance = c.dot(Vector((0.21,0.72,0.07)))
+                    c = Vector((luminance*0.85, luminance, luminance*0.91)).lerp(c,0.23)
+                    c = Vector(tuple(value ** 0.81 for value in c))
+                if open_front and mname == "Wood":
                     c = Vector(tuple(value ** 0.59 for value in c))
                     if mname == "Wood":
                         c *= 1.15
@@ -833,17 +851,48 @@ def stage_name(p):
     a, b = p.stages
     return f"s{a}_{b}__{p.label}"
 
+def roof_snow(preset):
+    # Geometry in shelter space. Each lobe follows its supporting roof plane.
+    patches = []
+    def patch(c, radii, pitch=0, roll=0):
+        index = len(patches)
+        matrix = Matrix.Translation(c) @ rot_x(pitch) @ rot_z(roll)
+        def shape():
+            return transform(lumpy(bm_ell((0,0,0), radii, 18, 10), 0.035, 2.1, 17+index), matrix)
+        patches.append(Part(f"snowload{index}", shape, "Snow", (5,5),
+                            cut="none" if preset == "LeanTo" else "bool"))
+    if preset == "LeanTo":
+        for x,z,w,l in [(-0.79,-0.33,0.98,1.58),(0.57,-0.23,1.16,1.66),
+                        (-0.65,0.78,1.02,0.78),(0.68,0.71,0.95,0.86)]:
+            patch((x,1.82+(z-1)*0.66+0.68,z),(w,0.28,l),-34)
+    elif preset == "RockOverhang":
+        patch((-1.52,2.14,-0.32),(1.16,0.25,2.15))
+        for z in (0.58,):
+            patch((0.54,1.35,z),(1.57,0.23,1.23),roll=-42)
+    elif preset == "FallenLog":
+        for side in (-1,1):
+            for z in (-1.23,0.84):
+                patch((-0.27+side*0.82,1.11,z),(1.12,0.22,1.37),roll=-side*55)
+    elif preset == "TreeWell":
+        for i in range(7):
+            a = i*math.tau/7
+            patch((1.34*math.sin(a),1.67,1.34*math.cos(a)),(0.59,0.21,0.69))
+    elif preset == "SnowTrench":
+        for x,z in [(-0.24,-1.45),(0.20,-0.55),(-0.13,0.32)]:
+            patch((x,1.20,z),(0.95,0.16,0.84))
+    return patches
+
 def build(preset):
     os.makedirs(OUT_DIR, exist_ok=True)
     reset()
-    parts = PRESETS[preset]()
+    parts = PRESETS[preset]() + roof_snow(preset)
     if preset in ("RaisedCave", "BasicCave", "Quinzhee"):
         # Low irregular spoil at both jambs, leaving the tunnel clear.
         rng = random.Random(87)
         for side in (-1, 1):
             chunks = []
-            for i in range(8):
-                center = (side*rng.uniform(0.63,1.06), 0.025, 1.94+i*0.13)
+            for i in range(7 if side == -1 else 2):
+                center = (side*rng.uniform(0.75,1.44), 0.02, rng.uniform(2.0,2.86))
                 radii = (rng.uniform(0.15,0.31), rng.uniform(0.10,0.25), rng.uniform(0.16,0.34))
                 chunks.append(lambda c=center, r=radii, k=i: lumpy(bm_ell(c,r,9,5),0.035,4,k))
             parts.append(Part(f"jamb{side}", merge(*chunks), "Snow", (3,5), sec=False))
