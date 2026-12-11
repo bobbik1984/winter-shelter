@@ -1,8 +1,8 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-> **当前开发基线（2026-12-11）** 0.9.4 游戏提交 `0f1c587` 已推送至 master。线上 Web 已从该提交构建，公网浏览器进入游玩场景且游戏包 SHA-256 与构建产物一致。Android 同提交的离线签名产物已核对包名、版本号 13 和构建标记。正式签名待完成，下载页仍提供 0.9.3（`06db898`）。[Web 构建记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48601875857) · [Android 导出记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48603302751)
+> **当前开发基线（2026-12-11）** 0.9.4 游戏提交 `0f1c587` 已推送至 master。线上 Web 已从该提交构建，公网浏览器进入游玩场景且游戏包 SHA-256 与构建产物一致。X1T 已使用与 0.9.3 相同的正式证书签署 Android 0.9.4（versionCode 13），v2、v3 均验签通过。已从[公网下载页](https://test.bobbik.org/winter/download/)完整取回 35,111,488 字节，SHA-256 为 `784bac20181986a0465d4f649b983c9e85ced220ede93c9f9e8de6b0a2137f84`，与签名产物一致。包名为 `org.bobbik.wintershelter`，构建标记为 `0f1c587-android`。Android 真机覆盖安装和试玩待验证。[Web 构建记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48601875857) · [Android 导出记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48603302751)
 > **2026-12-09 本地视觉升级 [GAME]** 八类庇护所的剖面、床铺、入睡姿势与图鉴已更新，未修改工期、保温或关卡。Windows Godot 4.7.2 兼容渲染下，18 套逻辑测试共 5,208 条断言通过，390 宽触屏流程通过，更新松枝分叉与堆叠、枝墙、雪洞入口碎雪和雪沟砖缝后，姿势与结构检查 229 项通过。[17 组入睡实拍](playtests/shelter_space/index.html) · [逐场性能](playtests/shelter_space/results.txt)。启动时系统证书读取失败，退出有资源释放告警。尚未进行 Android 真机验证或更新线上版本。
-> **0.9.4 候选（2026-12-11）** 完工后的受雪时间驱动屋顶雪盖，外景与剖面共享状态。更新枝材阴影、树井低枝、岩檐补顶、洞口碎雪和横梁绑扎。[同机位预览](playtests/shelter_space/index.html)。本地 259 项场景检查及 5,208 条逻辑断言通过。
+> **0.9.4 视觉更新（2026-12-11）** 完工后的受雪时间驱动屋顶雪盖，外景与剖面共享状态。更新枝材阴影、树井低枝、岩檐补顶、洞口碎雪和横梁绑扎。[同机位预览](playtests/shelter_space/index.html)。本地 259 项场景检查及 5,208 条逻辑断言通过。
 > **上游**：任务定义与闸门见 [`PRODUCTION_PLAN.md`](PRODUCTION_PLAN.md) §4.U（D18）；规则归并见 [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) §14；视觉红线见 [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md) §3.1；提案原稿归档于 `references/historical-plans/2026-11-20_rethink_proposal.md`；协作与诚实验证规则见 [`AGENTS.md`](AGENTS.md) §5–§7；状态投影见 [`progress.yaml`](progress.yaml)。
 > 本文件只回答"**现在做什么、谁来做、按什么顺序、做到什么算完**"。
 
