@@ -1,0 +1,25 @@
+config_version=5
+
+[application]
+config/name="Winter Shelter - Across the Ridge"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="WinterShelterRidgePlaytest"
+run/main_scene="res://camp.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1152
+window/size/window_height_override=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false

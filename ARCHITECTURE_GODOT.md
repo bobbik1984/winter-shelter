@@ -1,5 +1,11 @@
 # ARCHITECTURE_GODOT.md — Godot 4 技术架构与实现图景
 
+## 《隔脊》独立候选
+
+[组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。候选不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
+
+本局状态依次经过野外、可撤销预览、野外施工、铺位、睡眠、事件和结算。每次重试重建本局，保留上一局摘要。睡前和夜里共用同一散热计算，晨报优先读首次冷醒时的快照，否则读最低点对应的散热。独立运行及测试方法见[试玩说明](rebuild/README.md)。
+
 ## 0.9.4 运行路径与重构边界
 
 归档工程使用 Godot 4.3 Compatibility。以下文件是定位运行行为的入口。后文早期节点草图与命名如有差异，沿实际调用查证。

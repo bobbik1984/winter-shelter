@@ -1,0 +1,153 @@
+extends SceneTree
+const Sim = preload("res://episode.gd")
+const Phase = Sim.Phase
+var game
+var errors := 0
+var checks := 0
+var count := 0
+var route := ""
+var dt := 0.08
+
+func _initialize():
+	run.call_deferred()
+
+func expect(ok:bool,why:String):
+	checks+=1
+	if not ok:
+		printerr("FAIL ",route,": ",why," pos ",game.s.pos," state ",game.s.phase," options ",game.hud.buttons.keys())
+		errors += 1
+
+func frame(steps:=1):
+	for i in steps: game._process(dt)
+	await process_frame
+	await RenderingServer.frame_post_draw
+
+func tap(p:Vector2):
+	for down in [true,false]:
+		var e := InputEventScreenTouch.new()
+		e.index=2
+		e.position=p
+		e.pressed=down
+		root.push_input(e,true)
+	count+=1
+
+func click(key:String):
+	var matching:bool=game.hud.buttons.has(key)
+	expect(matching,"missing "+key)
+	if not matching: return
+	tap(game.hud.buttons[key].get_center())
+	await frame(17 if game.task else 1)
+
+func walk(point:Vector2):
+	var p:Vector2=game.valley.camera.unproject_position(game.valley.world(point))
+	expect(Rect2(Vector2.ZERO,game.hud.size).has_point(p),"offscreen "+str(p))
+	tap(p)
+	for i in 100:
+		game._process(dt)
+		if not game.target.is_finite(): break
+	await frame(2)
+	expect(game.s.pos.distance_to(point)<=Sim.cfg.range_m or (game.s.site>=0 and point==Sim.cfg.camps[game.s.site] and game.s.nearby()==game.s.site),"missed destination "+str(point))
+
+func capture(tag:String):
+	await frame(2)
+	var path := ProjectSettings.globalize_path("res://../"+route+"_"+tag+".png")
+	root.get_texture().get_image().save_png(path)
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
+	print("FRAME ",tag," fps ",Engine.get_frames_per_second()," GPU ms ",gpu)
+
+func harvest(i:int,n:int):
+	await walk(Sim.cfg.resources[i][0])
+	for j in n: await click("collect")
+
+func play(site:int):
+	route = ["near","far"][site]
+	var p:Vector2=Sim.cfg.camps[site]
+	var s=game.s
+	await walk(p)
+	await click("survey")
+	await click("preview")
+	await click("turn")
+	await capture("preview")
+	await click("confirm")
+	await click("build")
+	await click("build")
+	expect(s.stage==(1 if not site else 2),"missing materials")
+	await harvest(0 if not site else 5,2)
+	await harvest(1 if not site else 7,1)
+	await harvest(3,1)
+	await walk(p)
+	await click("unload")
+	for i in range(s.stage,5): await click("build")
+	await capture("built")
+	if s.stage!=5: return
+	await click("fire")
+	if not site:
+		expect(not game.hud.buttons.has("fire") and not game.hud.disabled.is_empty(),"no fuel")
+		tap(game.hud.disabled.front().get_center())
+		await frame()
+		expect(not game.target.is_finite() and s.pile.x==0,"disabled fire consumed tap")
+	if site==1:
+		await click("pad")
+		await click("dry")
+	await click("bed")
+	await capture("bed")
+	expect(game.valley.inside and absf(game.valley.bed_axis.length()-1)<0.01,"bed direction")
+	expect(absf(game.valley.hiker.position.y-game.valley.section.position.y-game.valley.bed_top-0.16)<0.005,"rest contact")
+	await click("back")
+	expect(not game.valley.inside,"bed exit")
+	expect(game.valley.hiker.basis.y.is_equal_approx(Vector3.UP),"stand after inspection")
+	await click("bed")
+	await click("sleep")
+	expect(not game.valley.lantern.visible,"lamp out during sleep")
+	for i in 15:
+		for j in 300:
+			if s.phase!=Phase.SLEEP: break
+			game._process(dt)
+		await frame()
+		if s.phase==Phase.REPORT: break
+		if i==0:
+			expect(game.valley.lantern.visible,"lamp on when awake")
+			await capture("wake")
+		if s.blocked: await click("clear")
+		elif game.hud.buttons.has("wood") and s.efforts>0: await click("wood")
+		else: await click("warm")
+	await capture("report")
+	print("RESULT ",route," ",s.events," low=",s.low," finish=",Sim.clock(s.finished)," distance=",s.walked)
+	expect(s.phase==Phase.REPORT and s.minute==Sim.cfg.dawn,"survived")
+	var file := ConfigFile.new()
+	file.load(game.record_file)
+	var runs:int = file.get_value("ridge","runs",0)
+	game.record()
+	await click("details")
+	file.load(game.record_file)
+	expect(runs>0 and file.get_value("ridge","runs",0)==runs,"one result per run")
+	await click("retry")
+	expect(game.valley.hiker.basis.y.is_equal_approx(Vector3.UP),"stand after retry")
+	expect(game.s.site==-1 and game.s.probes.is_empty() and game.s.pack==Vector3i.ZERO and game.previous.result==s.result,"retry")
+
+func run():
+	game=load("res://camp.tscn").instantiate()
+	game.record_file = "user://ridge-test.cfg"
+	root.add_child(game)
+	game.set_process(false)
+	await frame()
+	for i in 45: await frame()
+	await capture("start")
+	await play(0)
+	if not errors: await play(1)
+	if not errors:
+		route = "scout"
+		for i in 2:
+			await walk(Sim.cfg.camps[i])
+			await click("survey")
+		expect(game.s.probes.size()==2 and game.s.probes[1]>game.s.probes[0],"recall both soundings")
+		await click("preview")
+		await click("back")
+		expect(game.s.site==-1 and game.s.probes.size()==2,"preview leaves readings intact")
+		await capture("both")
+	expect(count>=56 and checks>=78,"complete both routes")
+	print("TOUCH checks=",checks," taps=",count," failures=",errors)
+	game.queue_free()
+	await process_frame
+	await process_frame
+	quit(1 if errors else 0)

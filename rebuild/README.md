@@ -1,0 +1,37 @@
+# 隔脊 · 一晚与两处营址
+
+在林边挖一条雪沟，还是走到坡脚挖高床洞？天黑前省下的时间，可以多带一捆草、多备几根柴，或在门外把湿衣服烘干。次晨再试一次，看看哪件事最值得做。
+
+![走过两面旗后留下的探雪读数](../playtests/ridge/scout_both.png)
+
+## 开始试玩
+
+Windows x64 便携包需完整解压，双击 `Play.cmd`。包内附 Godot 4.7.2 和已导入的项目。首次建立渲染缓存可能有短暂停顿。退出关窗口即可。只记录局数与各营址最佳最低保暖值，中途退出无法续局。
+
+1. 点地面行走，横拖环绕，滚轮缩放。触屏可在左下角滑动控制方向。键盘支持 WASD 移动、Q/E 环绕、空格执行主动作、P 探雪、F 生火、Esc 返回或暂停。
+2. 去橙旗边探雪。先看两处，再回任一处预览。可转动入口或退出预览，确认后本局固定营址。风箭头随视角变，世界里的风从西边来。
+3. 在柴堆、草穗和白桦旁停下采集。背包满就回营地卸料。按五道工序依次施工，缺料时能去取，已完成的部分会保留。背包和营地是两份库存。
+4. 完工后还能加铺、点门火、烘衣、添柴。查看铺位时可展开热量明细，也可回营继续准备。点入睡才开始快进。遇到事件游戏会停表，选择补救或继续睡。
+5. 晨报可展开整夜记录。选「同图再试」保留上局对比，地图、风雪和物资回到初态。先试试只改床垫，观察第一次冷醒时刻。
+
+## 从源码运行
+
+从仓库根目录执行。需要 Python 3 和 Godot，本次在 Windows x64、Godot 4.7.2 stable、Compatibility 下验证。用单独的空目录作为输出，避免将两套工程放在同一资源树中。
+
+```powershell
+$game = Join-Path $env:TEMP 'shelter-ridge/game'
+python -X utf8 rebuild/prepare.py $game
+godot --headless --path $game --import
+godot --path $game
+```
+
+[组装脚本](prepare.py)会复制候选源码和所需的旧版美术、角色表现、音频与字体。编辑仓库内的源文件后重新执行组装和导入。切换版本时用新的空目录，脚本不会删除已有文件。仓库根目录的 `project.godot` 仍启动旧游戏。
+
+```powershell
+godot --headless --path $game -s res://tests/run_all.gd
+godot --path $game --resolution 844x390 -s res://tests/touch.gd
+```
+
+第二条需要可渲染的窗口，截图写到组装目录的上一级。测试存档是 `user://ridge-test.cfg`，试玩使用 `user://ridge.cfg`，Windows 下位于 `%APPDATA%/WinterShelterRidgePlaytest`。旧版记录保持独立。
+
+[实测记录和截图](../playtests/ridge/README.md) · [设计与试玩观察卡](../雪中庇护所_完整游戏策划案.md) · [工程边界](../ARCHITECTURE_GODOT.md)

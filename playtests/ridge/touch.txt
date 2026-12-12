@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME start fps 3.0 GPU ms 8.14999961853027
+FRAME preview fps 3.0 GPU ms 8.9370002746582
+FRAME built fps 55.0 GPU ms 8.08199977874756
+FRAME bed fps 55.0 GPU ms 8.31400012969971
+FRAME wake fps 55.0 GPU ms 1.04900002479553
+FRAME report fps 55.0 GPU ms 1.19700002670288
+RESULT near ["14:00  入睡", "18:55  门火熄灭", "01:06  冷醒", "01:06  起身活动", "04:06  冷醒", "04:06  起身活动", "07:00  寒冷生还"] low=39.4652666666674 finish=13:55 distance=25.1702806800604
+FRAME preview fps 55.0 GPU ms 1.38800001144409
+FRAME built fps 55.0 GPU ms 9.21700000762939
+FRAME bed fps 55.0 GPU ms 9.16499996185303
+FRAME wake fps 53.0 GPU ms 1.25100004673004
+FRAME report fps 53.0 GPU ms 9.83699989318848
+RESULT far ["15:44  入睡", "20:00  门火熄灭", "02:10  风雪压住通风口", "02:10  清理通风口", "07:00  安稳过夜"] low=77.2999999999948 finish=15:00 distance=40.5523414760828
+FRAME both fps 53.0 GPU ms 10.1540002822876
+TOUCH checks=103 taps=65 failures=0
