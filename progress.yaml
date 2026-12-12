@@ -4,14 +4,18 @@
 project:
   name: Winter Shelter (Snow Shelter Challenge)
   code: wild
-  version: "0.2-alpha"
+  version: "0.9.4"
   status: dev
-  tech: [Godot 4.3 stable, GDScript, Tilt-shift perspective (ortho fallback), SunModel real solar arc, NightSimulator 6-axis]
-  current_milestone: "M2 Playable：完整循环已可玩（scripted 验证）→ D12 关卡阶梯（L 轨道）→ 关卡版 PT01/PT02"
-  branch: "claude/visual-pass-1（未合并、未推送）"
-  blocker: "人工 F5 试玩（V1 / T0.3）与 PT01/PT02 试玩；分支未合并"
-  updated: "2026-11-01"
-  playable: "简报（含最好记录）→ 探测 / 采集 / 建造（4 路线 + 顶厚 / 通风选项）/ 生火融雪 → 入夜（雪洞小场景）→ 6 维报告 → 重开；目标行；野外手册 [H]；罗盘太阳；失温倒下；暂停；头灯；降雪；Blender 角色；天气多样性；进洞视图；中英双语 [L]；手柄；静音 / 全屏"
+  tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
+  current_milestone: "0.9.4 双端交付与重构准备；首轮双营址方案待验证"
+  branch: master
+  blocker: "Android 0.9.4 真机覆盖安装与 U5 新玩家独立试玩待验证"
+  updated: "2026-12-12"
+  playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
+  game_revision: "0f1c587"
+  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md]
+
+# 以下保留原里程碑任务记录，重构实验尚未实施。
 
 phases:
   - id: PRE

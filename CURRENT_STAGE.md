@@ -1,5 +1,9 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 0.9.4 归档与重构准备 · 2026-12-12
+
+本轮交付为[版本总结与复现入口](HANDOVER_CODEX.md)、[重构策划案](雪中庇护所_完整游戏策划案.md)和[工程边界](ARCHITECTURE_GODOT.md)。旧版标签锁定游戏提交，后续文档沿 master 维护。下一项候选 R1 是验证玩家能否自行发现林边和隔脊两个营址，验收读[生产计划](PRODUCTION_PLAN.md)。五晚编排、第二天加固和存档迁移处于提案阶段。下方各日期的任务状态保留当时口径。
+
 > **当前开发基线（2026-12-11）** 0.9.4 游戏提交 `0f1c587` 已推送至 master。线上 Web 已从该提交构建，公网浏览器进入游玩场景且游戏包 SHA-256 与构建产物一致。X1T 已使用与 0.9.3 相同的正式证书签署 Android 0.9.4（versionCode 13），v2、v3 均验签通过。已从[公网下载页](https://test.bobbik.org/winter/download/)完整取回 35,111,488 字节，SHA-256 为 `784bac20181986a0465d4f649b983c9e85ced220ede93c9f9e8de6b0a2137f84`，与签名产物一致。包名为 `org.bobbik.wintershelter`，构建标记为 `0f1c587-android`。Android 真机覆盖安装和试玩待验证。[Web 构建记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48601875857) · [Android 导出记录](https://github.com/bobbik1984/winter-shelter/actions/runs/48603302751)
 > **2026-12-09 本地视觉升级 [GAME]** 八类庇护所的剖面、床铺、入睡姿势与图鉴已更新，未修改工期、保温或关卡。Windows Godot 4.7.2 兼容渲染下，18 套逻辑测试共 5,208 条断言通过，390 宽触屏流程通过，更新松枝分叉与堆叠、枝墙、雪洞入口碎雪和雪沟砖缝后，姿势与结构检查 229 项通过。[17 组入睡实拍](playtests/shelter_space/index.html) · [逐场性能](playtests/shelter_space/results.txt)。启动时系统证书读取失败，退出有资源释放告警。尚未进行 Android 真机验证或更新线上版本。
 > **0.9.4 视觉更新（2026-12-11）** 完工后的受雪时间驱动屋顶雪盖，外景与剖面共享状态。更新枝材阴影、树井低枝、岩檐补顶、洞口碎雪和横梁绑扎。[同机位预览](playtests/shelter_space/index.html)。本地 259 项场景检查及 5,208 条逻辑断言通过。
@@ -8,7 +12,7 @@
 
 ---
 
-## 当前任务：0.7 体验聚焦 — U 轨道（D18，2026-11-21 更新）
+## 历史任务：0.7 体验聚焦 — U 轨道（D18，2026-11-21 更新）
 
 用户批准归并《开发文档_重新思考》提案至权威文档，率先完成 **U1（HUD 减法与三意图触屏重构）** 并授权编译正式签名 **0.7 Android APK（versionCode 7）** 供原手机同屏实测阴影与新触屏界面。在 U5 真人试玩闸门通过之前，暂停新增章节与庇护所种类。
 
@@ -165,7 +169,7 @@ Evidence:
 
 已发布 [GitHub Release v0.6](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.6)，Android 构建 `514ef9b`，versionCode 6，与 0.5 同签名。GitHub APK 与本地 SHA-256 一致，4281 项逻辑断言、触屏流程与 APK 内容校验通过。原手机的阴影效果待复测。
 
-## 当前任务：CAMP-DETAIL（2026-11-19）
+## 历史任务：CAMP-DETAIL（2026-11-19）
 
 用户认可将视觉投入转向岩脚积雪、营地生活痕迹和雪面层次，不再比较细微树形。实施一块真实世界内庇护所样板并接入已有施工刷新：连贯旧树回归；静态入口踩实雪与侧边弃雪；真实材料堆的网格与批绘；岩面覆雪融合与抑制均匀雪晶噪点。材料显示必须来自 SitePile，装饰不成为虚假可采资源，不改变雪深、地形、碰撞、火、保暖或太阳方位。树丛重排与新增灌木延后，避免改变可读路线。
 
@@ -199,7 +203,7 @@ X1T UHD 620 / 1920×1080：手机低档（480 3D 高度，UI 原分辨率）0/A/
 
 回执：`playtests/tree_samples_20261119_results.json`；`snapshots/tree_samples_20261119_{gallery,mobile_gallery,forest_A,forest_B,forest_C}.png`；原始桌面 / 手机图和日志在 `~/work/local/stage/winter-shelter/tree-candidates-20261118/`。当时建议 A 作主树候选，B/C 少量混入；用户随后认为四版差异不足以继续比较，已转 CAMP-DETAIL 并采用连贯旧树。此段保留样树轮次的历史事实；线上 / APK 仍为 0.3。公共进度投影仍须通过 aligner 的注册路径修复后对齐。
 
-## 当前任务：TREE-LOOK（2026-11-18，用户视觉退回）
+## 历史任务：TREE-LOOK（2026-11-18，用户视觉退回）
 
 用户明确反馈 ENV-DETAIL 新树冠过于零散，效果不如修改前，要求研究合理表现。该反馈覆盖上一轮树形候选的正向评价；工程测试 PASS 不能作为树木美术通过的依据。此次只研究和对照，未修改游戏树模型或发布。
 
@@ -209,7 +213,7 @@ X1T UHD 620 / 1920×1080：手机低档（480 3D 高度，UI 原分辨率）0/A/
 
 下一候选建议（研究建议，尚未实现或获视觉确认）：以饱满、连续、略不规则的锥形树冠为主；枝层重叠、枝梢下垂，局部露干；积雪贴附枝叶上侧，保持灰绿叶层的连续体积。优先试不透明叶团 + 少量轮廓细节，局部裁切面片为候选增强；先做 2–3 棵样树，在正常机位、建造近景和手机低档对比，通过视觉审阅后再替换整片森林。研究来源与细则见 VISUAL_LANGUAGE §2.3b。
 
-## 当前任务：ENV-DETAIL（2026-11-18）
+## 历史任务：ENV-DETAIL（2026-11-18）
 
 用户要求参照 `references/frost_punk_ref.png` 增加当前环境细节，并兼顾手机持续性能。范围：近景云杉的分枝与积雪轮廓、岩脚贴地积雪与碎石组合、脚印压痕及施工区细节，校准日夜环境补光以保留阴影细节；复用不透明材质、单 surface 和分块批绘，不增加实时灯光/全屏效果。树干、岩体位置及碰撞、可采资源、雪深、风向、夜间规则保持现有契约；远景仍用简化树。
 
@@ -221,7 +225,7 @@ X1T UHD 620 / 1920×1080：手机低档（480 3D 高度，UI 原分辨率）0/A/
 
 近景审查发现新增面的绕序使鞋印与部分表面朝下，已按 Godot 顺时针正面规则修正，并补上鞋底 / 雪沿向上、树皮向外的测试；最终截图已确认可见。洞口旧 GLB 自发光矩形隐藏，既有灯内移并降低强度，没有新灯或加温规则。证据 `playtests/env_detail_20261118_results.json`、`snapshots/env_detail_20261118_{before,after,entrance,night}.png`；原始日志与完整桌面/手机截图在 `~/work/local/stage/winter-shelter/env-detail-20261118/`。已通过公共 aligner 对本轮 todo 投影执行 reviewed-patch dry-run，仍因注册相对路径 `wild/todo.md` 不存在而终止；未直接改写进度投影。
 
-## 当前任务：C1-COMPACT / RELEASE-03（2026-11-17）
+## 历史任务：C1-COMPACT / RELEASE-03（2026-11-17）
 
 用户已同意第一章精简为三个主线课题，并明确授权更新线上与 APK。范围：第一章三个资源化教学配置、第三关开放第二章、旧 4–10 关转可选挑战、存档兼容、双语 UI、回归与 0.3/code 3 发布；包含已提交但未发布的 MENU-DEFERRED / NIGHT-RECOVERY 修复。其他章节的十关结构保持当前设计。
 
@@ -231,7 +235,7 @@ X1T UHD 620 / 1920×1080：手机低档（480 3D 高度，UI 原分辨率）0/A/
 
 发布完成：0.3 / versionCode 3，发布代码 `9547f4ea8803dd1696636fd67ce7f05df060c24d` 已推送 master，GitHub Release `v0.3` 已附正式签名 APK 与校验清单。Web 标记 `9547f4e`，PCK `index-4c02213836.pck`；595 项导出资源属性与源码一致。APK 31,475,824 bytes，SHA-256 `e7c9b1c3efa05fe36098cf5f07bf5b584af818075756f28d03102bf00c8fc6b9`；版本、arm64 架构、与旧版相同的正式签名及包内三关/翻译/手机配置检查 PASS。下载页已切换 0.3；从公网重新下载 APK 与 PCK 后全文件哈希均与本地产物一致，GitHub 资产 digest 同样一致。旧 APK 保留。证据 `playtests/v03_20261117_delivery.json`；入口见 HANDOVER_CODEX §6。未连接 Android 真机，安装及手机温度实测仍待用户验证。`project_aligner.py` 的公共注册相对路径仍指向不存在的 `wild`，因此不直接改 `progress.yaml` / `todo.md`；待公共映射修正后对齐。
 
-## 当前任务：MENU-DEFERRED / NIGHT-RECOVERY（2026-11-16）
+## 历史任务：MENU-DEFERRED / NIGHT-RECOVERY（2026-11-16）
 
 来源：用户实机反馈选章/选关延迟、天黑强制睡眠形成死循环、夜间添柴位置与外出操作不清楚。
 

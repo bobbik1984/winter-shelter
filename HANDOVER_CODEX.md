@@ -1,303 +1,83 @@
-# HANDOVER — Winter Shelter / Snow Shelter Challenge
+# 雪中庇护所 · 0.9.4 归档与重构交接
 
-> 交接给同一台设备上的 Codex。  
-> 交接基线更新于 2026-11-29。唯一持续开发分支为 `master`，版本与交付边界见 §5。
+2026-12-12　[版本归档](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.9.4) · [完整游戏策划案](雪中庇护所_完整游戏策划案.md) · [现行规则](CORE_GAMEPLAY.md) · [旧版交接记录](https://github.com/bobbik1984/winter-shelter/blob/a1af799/HANDOVER_CODEX.md)
 
----
+## 1. 这款游戏最值得留下的一段体验
 
-## 1. 先读什么
+同一座山谷，林边有柴，隔脊有深雪。走近路的人能早些完工，把天光花在铺垫和备柴上。走远路的人多挖一阵，能把床放到低入口上方。夜里火灭时，两张床的差别才真正显出来。次晨，一张有具体时刻的报告让玩家有理由回到原地再试。
 
-按顺序读：
+这是单人、短局、横屏的冬季扎营游戏。玩家获得的是对风、雪、地物与工时的判断力。最有辨识度的画面是同一块荒地被自己改造成能睡一晚的地方。重构时优先保住这段因果关系。
 
-1. [`AGENTS.md`](AGENTS.md) —— 工程红线、测试、UTF-8、零硬编码、验证诚实
-2. [`CURRENT_STAGE.md`](CURRENT_STAGE.md) —— 当前阶段、任务卡、未完成项
-3. [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) —— 玩法规则；帐篷见 §13（D17）
-4. [`ARCHITECTURE_GODOT.md`](ARCHITECTURE_GODOT.md) —— 节点 / 脚本 / 资源边界
-5. [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md) —— 相机、光照、UI 与建造特写
-6. [`PRODUCTION_PLAN.md`](PRODUCTION_PLAN.md) —— 决策与里程碑
-7. [`todo.md`](todo.md) / [`progress.yaml`](progress.yaml) —— 需求池与进度投影
+| 近址 · 省下工时 | 远址 · 留住热量 |
+|---|---|
+| ![林边雪沟的晨报](playtests/balance_dec/u2_686950_morning_near.png) | ![隔脊高床的晨报](playtests/balance_dec/u2_686950_morning_far.png) |
+| 施工 55 分钟。火在 17:29 熄灭，次日 05:39 冷醒，最低保暖 51 | 施工 105 分钟。封闭铺位没有门火收益，最低保暖 90，一夜未冷醒 |
 
-不要新建平行规则文档；规则改动写回 `CORE_GAMEPLAY.md`。
+两条路线均生还。以上为开发期种子 686950 的自动操作记录，移动按路程折算。数字适合复现和查错，玩家是否愿意主动比较仍须观察。[完整记录](playtests/balance_dec/README.md)
 
----
+## 2. 一局怎么运作
 
-## 2. 项目位置
+| 阶段 | 玩家能做什么 | 容易在重写时遗漏的行为 |
+|---|---|---|
+| 简报 | 选章、阶段、地图及装备，查看天气和地物提示 | 确认后生成本局。地图编号与种子可复现，背景只作示意 |
+| 探索 | 相对镜头移动，环绕、探雪、读风，辨认干枯立木、桦皮、干草和低枝 | 旋转镜头不能旋转世界风向。手机走动时收起操作，停步再出现，缺料能看见生火条件 |
+| 选址 | 从已学和本关引入的屋型中选择，预览落点、入口与工时 | 推荐、是否可选、现场能否放下和能否及时完工是四个问题。帐篷局有单独限制 |
+| 营建 | 取料、卸货、分五道工序施工，缺料离开再回来 | 材料在背包、工地与已消耗状态之间移动。只有挖雪工序受工具影响，凝结等待可穿插取料 |
+| 睡前 | 查衣物、垫层、通风、余柴和火的作用位置，决定何时睡 | 湿衣会继续散热。能看到门火的光，也可能完全借不到热 |
+| 夜间 | 平稳段快进，冷醒、积雪或通风风险时停下来，可补救、起身和再睡 | 保留本夜最低值、已经过去的时间、消耗和事件。一次冷醒不等于危险结局 |
+| 黎明 | 看结果与当夜原因，展开细项，重来或继续 | 首章第二关有专门的三时刻晨报与直达同图重试。保留成绩，重置本局营地和物资 |
 
-```text
-项目根目录：
-  /home/bobbik/dsh_projects/winter-shelter
+## 3. 旧关卡的规模与重玩价值
 
-Godot 主场景：
-  scenes/main.tscn
+[GAME] 五章各保留十个阶段位置，共 50 个。首章只把前三关计入主线编号，因此编号总数为 43。顺序新档每关一次生还，开放自由模式最少需要 **3 + 5 × 4 = 23 晚**。首章七个可选挑战和后四章各五个后段阶段都可以留到以后再玩。SAFE 和 COLD 都能推进。详见[关卡配置](resources/levels)、[推进逻辑](scripts/systems/level_state.gd)和[记录](scripts/systems/records.gd)。
 
-核心代码：
-  scripts/systems/      GameDirector、NightCurve/NightSimulator、LevelState、Inventory、Records
-  scripts/world/        ShelterSite、ShelterInterior、Campfire、地形 / 森林 / 资源
-  scripts/ui/           GameUI、HUD、WorldCallouts、NightReportText、TouchControls
-  scripts/resources/    Tuning、LevelDef、ChapterStage、ShelterPreset
-  resources/            tuning.tres、levels/*.tres、default_wind.tres
-  assets/               UI / 模型 / 音效
-  tests/                headless 逻辑测试；入口 tests/run_all.gd
-  tools/                导出、部署、触屏、输入、截图、机器人
-  web/                  Web 页面注入片段
-  snapshots/            截图证据（大量未跟踪文件）
-  playtests/            试玩日志 / 报告（大量未跟踪文件）
-  build/                历史构建产物（忽略）；新包输出至 ~/work/local/stage/winter-shelter/
-```
+| 章 | 旧版安排 | 重构值得保留的区别 |
+|---|---|---|
+| 深雪坡 | 读风与基础洞、双营址高床、睡前准备 | 走远一点能换来什么 |
+| 老林 | 无铲，有锅，利用低枝云杉和周边积雪 | 天然空间可以替代哪些工序 |
+| 风倒区 | 根盘挡风、横干撑顶，两条路线的柴和垫料需求不同 | 同一棵树能怎么用 |
+| 开阔平地 | 可堆雪等凝结，亦可挖沟。首阶中午到达 | 怎样把等待时间用掉 |
+| 暴风雪 | 混合地形、缺保暖层，需在恶劣天气选址 | 收到预报后，哪些投入值得做 |
 
-**不要**把 `references/`、`snapshots/`、`playtests/`、`build/` 当成生产源码；它们通常是证据或历史材料。
+**设计判断。** 后四章经常沿用“空手抵达、找料、建完、入睡”。改变风速和开局钟点会改变余量，却未必改变最先做的事。新版建议先验证双营址、倒木迁移和已有营地三种开局。五个精选夜晚的编排及第二天加固方案见[策划案第五节](雪中庇护所_完整游戏策划案.md)。旧版第五章从选址开始。
 
----
+## 4. 复现和验收
 
-## 3. 开发环境（本机）
+| 用例 | 操作与检查 | 原始依据 |
+|---|---|---|
+| 首章第二关 686950 | 近远各跑一夜，展开评分，点同图重试。核对地图、风、营址相同，探针和库存重置，解锁保留 | [界面与重试](playtests/ui_morning_guide/README.md) |
+| 第二章首阶 496431 | 无铲建树井，五段共 40 游戏分钟。另换成挖雪工序对比锅和铲 | [施工与暖床](playtests/balance_dec/README.md) |
+| 第三章同树 | 根盘倒棚与横干棚分别试。旧记录中后者早完工 27 分钟，能多带两捆垫料 | [同树比较](playtests/campaign_design_review.md) |
+| 第四、五章 | 对比凝结与采集重叠，暴风雪试岩檐、雪沟和帐篷。旧记录中三种风暴路线均可生还 | [路线结果与假设](playtests/campaign_design_review.md) |
+| 八类外形 | 平地与坡面、外景与剖面、刚完工与受雪后同机位检查。帐篷走独立外观流程 | [实拍目录](playtests/shelter_space/) · [逐场测量](playtests/shelter_space/results.txt) |
 
-| 项 | 值 |
-| :--- | :--- |
-| OS / 桌面 | Linux，X11 `DISPLAY=:0` |
-| Xauthority | `/run/user/1000/gdm/Xauthority` |
-| Godot | `/home/bobbik/.local/bin/godot`，`4.3.stable.official` |
-| Java | OpenJDK 21 |
-| Android SDK | `/usr/lib/android-sdk` |
-| Build tools | `/usr/lib/android-sdk/build-tools/debian` |
-| Web / Android 导出模板 | `/home/bobbik/.local/share/godot/export_templates/4.3.stable` |
-| GitHub CLI | `gh` 已登录 `bobbik1984` |
-| Git 远端 | `git@github.com:bobbik1984/winter-shelter.git` |
-
-Godot 截图必须窗口模式；headless 不能渲染。  
-新增带 `class_name` 的脚本后，先跑一次 `--import`。
-
----
-
-## 4. 运行 / 测试
-
-在项目根目录执行：
-
-```bash
-# 导入
-/home/bobbik/.local/bin/godot --headless --path . --import
-
-# 全量逻辑测试（必须 0 失败）
-/home/bobbik/.local/bin/godot --headless --path . -s res://tests/run_all.gd
-
-# 触屏全流程
-/home/bobbik/.local/bin/godot --headless --path . \
-  -s res://tools/touch_smoke_test.gd -- --touch --touch-css=390
-
-# 键盘全流程
-/home/bobbik/.local/bin/godot --headless --path . \
-  -s res://tools/input_smoke_test.gd
-
-# 真实窗口试玩（1280×720）
-DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority \
-  /home/bobbik/.local/bin/godot --path . \
-  --resolution 1280x720 --audio-driver Dummy
-```
-
-当前基线（2026-11-15）：
-
-```text
-15 suites, 0 failed
-4,061 assertions passed
-touch smoke: PASS
-input smoke: PASS
-```
-
-如果在这台设备的受限沙箱里运行，`XDG_*` 可能不能写 `$HOME`。用临时目录：
-
-```bash
-export XDG_DATA_HOME=/tmp/godot_data
-export XDG_CONFIG_HOME=/tmp/godot_cfg
-export XDG_CACHE_HOME=/tmp/godot_cache
-mkdir -p "$XDG_DATA_HOME/godot/export_templates" "$XDG_CONFIG_HOME/godot" "$XDG_CACHE_HOME"
-ln -sfn /home/bobbik/.local/share/godot/export_templates/4.3.stable \
-  "$XDG_DATA_HOME/godot/export_templates/4.3.stable"
-```
-
----
-
-## 当前营地细节：CAMP-DETAIL
-
-2026-11-19 用户认为四版树差别不值得继续比较，批准改进营地 / 地面组合。当前实施入口踩实雪、侧边弃雪、真实库存材料批绘、岩面与岩脚覆雪、降低雪晶噪点；默认近树回到连贯旧版，样树仍保留为独立研究资源。规则、碰撞、库存扣除与雪深不改。已通过 18 suites / 4281 assertions 和窗口验证，截图与实测见 `playtests/camp_detail_20261119_results.json`；整体视觉待用户审阅。施工及验收入口 CURRENT_STAGE CAMP-DETAIL；本轮没有打包、部署或 GitHub 推送，正式发布仍为 0.3。
-
-## 样树候选记录：已停止选择（由 CAMP-DETAIL 取代）
-
-用户已批准按 TREE-LOOK 推进样树测试。2026-11-19 完成 0 原版 / A 饱满 / B 略疏 / C 下垂枝的资源化候选、单树与临时成林对照；17 suites / 4250 assertions PASS，手机低档在 X1T 模拟短时约 30 FPS，非真机温度或持续性能验证。建议 A 主树、B/C 变体，尚未视觉确认；游戏默认树尚未替换，也未打包部署。入口 CURRENT_STAGE TREE-SAMPLES、证据 `playtests/tree_samples_20261119_results.json`。
-
-## 最新反馈：树形未通过视觉审阅
-
-用户认为 c6b19ec 的树冠零散、效果不如旧版。同光照 / 同机位临时网格对照确认整体轮廓变碎；技术测试与 30 FPS 不代表美术通过。下一候选建议为连续饱满的锥形树冠、重叠枝层与下垂枝梢，先做样树审阅。研究结果见 CURRENT_STAGE TREE-LOOK 和 VISUAL_LANGUAGE §2.3b。本轮没有把临时旧树对照替换写回游戏，也未打包发布；不要把下面的工程通过误当作用户认可树形。
-
-## 当前源码增量：ENV-DETAIL（尚未发布）
-
-2026-11-18 已实现近景分枝云杉、岩脚 / 树根贴地积雪与碎石、坡面鞋印和施工区脚印、中性日夜补光；隐藏洞口发光矩形代理，既有灯低强度向内照明。远景简化树、真实太阳、雪深与地物/资源/碰撞位置保持原契约。视觉配置见 `resources/environment_detail.tres`；规则与结构已归并 VISUAL_LANGUAGE §2.3b、ARCHITECTURE_GODOT 的环境细节。
-
-最终 16 suites / 4196 assertions，触屏/键盘/地物回归与桌面/手机配置窗口检查通过。手机配置在 X1T 模拟约 30 FPS，不是 Android 真机温度实测。证据与截图见 CURRENT_STAGE 的 ENV-DETAIL 验收及 `playtests/env_detail_20261118_results.json`。本轮只改源码和验证，没有打包或部署；正式版本仍是以下 0.3，后续发布需升 versionCode。
-
-## 0.4 发布
-
-发布源码 `014d907`，Android `versionName=0.4`、`versionCode=4`，应用 ID 与正式签名沿用 0.3。雪洞外壳、弃雪和入口压雪复用地面雪色及日照参数，洞内保留独立阴影。
-
-- [网页版](https://test.bobbik.org/winter/) 使用 `index-b7219e3e1d.pck`。
-- [Android 下载页](https://test.bobbik.org/winter/download/) 与 [GitHub Release v0.4](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.4) 提供 `winter-shelter-014d907.apk`。
-- 触屏整局、原生窗口、Web 666 项资源值、APK 内容与正式签名核验通过。Android 真机安装与温升待实测。证据见 `playtests/v04_20261119_delivery.json`。
-
-## 0.3 历史交付
-
-第一章为三关主线（读风探雪 → 高床结构 → 完整过夜准备），旧 4–10 阶为七个可选挑战；通过第三关进入第二章。旧存档迁移前备份，保留旧阶段 ID 和记录。选关只更新简报，确认开始才生成地图；天黑可继续行动，夜间能主动起床外出，实际睡点决定庇护。规则见 CORE_GAMEPLAY §9.1，结构见 ARCHITECTURE_GODOT 的第一章教学配置。
-
-15 suites / 4160 assertions、触屏整局、输入整局、地物回归、第一章窗口专项均 PASS；三条默认图准备路线模拟均 SAFE。Web 595 项资源属性与源一致；APK 的版本 / 正式签名 / 三关资源 / 双语 / 手机限帧配置通过检查。未做 Android 真机安装及温度实测。发布证据见 `playtests/v03_20261117_delivery.json`。全局 aligner 登记路径仍无法定位本项目，未直接改进度投影。
+归档前已记录 18 组逻辑测试、5,208 条断言和 259 项场景检查。Web 公网浏览器能从简报进入游玩。正式 APK 已核验签名、包名和完整下载。Android 0.9.4 真机覆盖安装、持续帧率以及陌生玩家能否独立解释冷醒仍待验证。旧路线的数值来自各自记录日期，重构可比较行为和取舍，调参后需重新采样。
 
 ## 5. Git / GitHub 状态
 
-```text
-开发基线：0.8，666ab67
-唯一持续开发分支：master（跟踪 origin/master）
-其他设备：git switch master，然后 git pull --ff-only origin master
+归档标签 `v0.9.4` 对应游戏源码 `0f1c587a68f074128431eeccfacb5a79187c38b5`。后续的构建流程和交付记录在 `master`，截至 [a1af799](https://github.com/bobbik1984/winter-shelter/commit/a1af799) 仅改变工作流与当前阶段文档。Release 附件保留可运行产物和本轮设计资料。下载源码时按标签，查重构交接时按 Release 所列的文档提交。
+
+| 文件 | SHA-256 |
+|---|---|
+| 正式 APK · org.bobbik.wintershelter · 0.9.4 (13) | `784bac20181986a0465d4f649b983c9e85ced220ede93c9f9e8de6b0a2137f84` |
+| Web ZIP | `7413be23c1845d31c1d739babf8604290fea4cc18bc58c7d2278fbce9da821c8` |
+| Web 包内 index-bc30066946.pck | `bc30066946cff4519b8010e957ed2c654158eea26750bb6fcfd1f7df7f77ef4d` |
+
+[线上 Web](https://test.bobbik.org/winter/) · [下载页](https://test.bobbik.org/winter/download/) · [Web 构建](https://github.com/bobbik1984/winter-shelter/actions/runs/48601875857) · [Android 导出](https://github.com/bobbik1984/winter-shelter/actions/runs/48603302751)。线上地址随发布更新。签名在 X1T 完成，密钥和密码由原环境保管。
+
+### 如何复查旧版
+
+将源码解压到独立目录，用 Godot 4.3 stable 的 Compatibility 渲染器打开。测试使用独立系统用户或隔离的用户数据目录，以免改动玩家记录。在项目根目录执行以下命令。
+
+```sh
+godot --headless --path . --import
+godot --headless --path . -s res://tests/run_all.gd
+godot --headless --path . -s res://tools/touch_smoke_test.gd -- --touch --touch-css=390
+godot --path . -- --level=1 --stage=2 --seed=686950 --unlock-all
 ```
 
-2026-11-29 核对时，远端 `claude/visual-pass-1` 与 `master` 同指上述提交。后续开发及设备同步统一以 `origin/master` 为准。交接方报告完整逻辑测试 18 套通过、4,400 项断言通过。
+Web ZIP 解压后在该目录运行 `python -m http.server 8000 --bind 127.0.0.1`，浏览器访问 `http://127.0.0.1:8000/`。关卡解锁与首次进入测试需另开干净存档，去掉开发解锁参数。
 
-0.8 的 Android 导出配置在 `9ba2061` 更新。交接方报告 0.8 尚待重新打包和部署。GitHub 公开 Release 列表可见 v0.1 至 v0.6，v0.1 对应 `6a0c85a`。后续交付 0.8 时使用新 Release `v0.8`。线上 Web 与 APK 的实际版本应以各自交付证据核对。
+## 6. 交给重构者的判断
 
-本地有未跟踪的 `snapshots/`、`playtests/` 文件；它们不是当前代码状态的一部分，不要误提交。
-
----
-
-## 6. 0.3 历史线上测试页 / APK
-
-| 项 | 地址 |
-| :--- | :--- |
-| Web | https://test.bobbik.org/winter/ |
-| APK 下载页 | https://test.bobbik.org/winter/download/ |
-| APK 直链 | https://test.bobbik.org/winter/download/winter-shelter-9547f4e.apk |
-| GitHub Release | https://github.com/bobbik1984/winter-shelter/releases/tag/v0.3 |
-
-线上 Web build 标记为 `9547f4e`（`index-4c02213836.pck`）；APK 内标记为 `9547f4e-android`。下载页已指向 0.3；服务器保留 0.2 与更早 APK 供对比。
-
----
-
-## 7. 部署环境
-
-VPS1：
-
-```text
-用户：ubuntu
-公网：115.190.248.194（当前可用）
-Tailscale：100.64.0.1（可能超时，优先用公网）
-SSH key：~/.ssh/vps1_deploy_ed25519
-目标：/opt/test/winter/（Web）
-      /opt/test/winter/download/（APK）
-```
-
-**不要 sudo。** `/opt/test` 已归 `ubuntu:ubuntu`。Caddy 是静态 file_server，上传即生效；不要重启 Caddy 或机器。
-
-两个部署脚本默认写 `ubuntu@100.64.0.1`：
-
-```bash
-tools/deploy_web.sh
-tools/deploy_apk.sh <apk>
-```
-
-如果 Tailscale 不通，在这台机器加 SSH 别名（不要改仓库）：
-
-```sshconfig
-Host 100.64.0.1
-  HostName 115.190.248.194
-  User ubuntu
-  IdentityFile ~/.ssh/vps1_deploy_ed25519
-  IdentitiesOnly yes
-```
-
-APK 签名材料（只在本机，不提交）：
-
-```text
-~/credentials/bobbik-release.p12
-~/.config/winter-shelter/keystore-pass
-```
-
----
-
-## 8. 打包
-
-### Web
-
-```bash
-export GODOT=/home/bobbik/.local/bin/godot
-tools/deploy_web.sh
-```
-
-该脚本会：
-
-- 要求工作区已提交（否则拒绝）；
-- 重新导出 Web；
-- 按内容哈希命名 pck；
-- 注入手机 `<head>`；
-- 上传到 `/opt/test/winter/`；
-- 验证线上 build 标记和 pck。
-
-### Android APK
-
-```bash
-export GODOT=/home/bobbik/.local/bin/godot
-tools/build_apk_local.sh
-# → ~/work/local/stage/winter-shelter/android/winter-shelter-<sha>.apk
-tools/deploy_apk.sh ~/work/local/stage/winter-shelter/android/winter-shelter-<sha>.apk
-```
-
-当前 Android 配置：
-
-```text
-package: org.bobbik.wintershelter
-version: 0.3 (code 3)
-arch: arm64-v8a
-signing: release key
-```
-
-0.3 APK 未在本机连接的真机安装验证；正式签名与 v0.2 一致、版本号、包结构、导出资源及公开下载均已核验。
-
----
-
-## 9. 当前功能状态（不要从旧记录猜测）
-
-### 已完成并在线
-
-- 2026-11-15：690 条译文迁入 Godot i18n（CSV→TranslationServer）；手机 30/15 FPS、后台暂停、阴影与隐藏重绘优化；庇护所火源/柴耗与重复 UI 修复。见 CURRENT_STAGE 与 CORE_GAMEPLAY。
-
-- D14 可玩夜晚、D16 建造特写 / 材料往返；
-- S5 其余庇护所、S7 章节平衡；
-- 更细的雪面 / 积雪 / 枯木着色，无额外贴图或 draw call；
-- 庇护所 Intel 双图卡片、简报 / 暂停 / 报告 / HUD 精修；
-- **D17 帐篷套装**：
-  - 简报 `[T]` / 触屏 Tent kit；
-  - 背帐篷：木材上限 0、速度 ×0.72、只能搭 Tent；
-  - 第 2 阶后恢复木材 4 / 速度 1；
-  - 5 阶：草甸 → 帐篷 → 火盆/烟囱 → 睡袋 → 压边/柴堆；
-  - 帐篷内柴堆供火盆；
-  - NightSimulator Tent：无火 DANGEROUS，有火 + 睡袋 COLD；
-  - `tests/test_tent.gd` 覆盖。
-
-### 已知限制
-
-- Tent 外观是程序化简单模型，没有专用 Intel 图鉴卡片；
-- Tent / TreeWell 在密林里的相机遮挡和树冠可读性仍需继续改；
-- 帐篷火盆的平衡（柴耗、最低体温）只做过逻辑/夜间模拟，没有真人长时间试玩；
-- APK 未在真机安装；
-- 线上 Web、APK 下载页和 GitHub Release v0.3 已更新为 `9547f4e`；后续改动发布新版本，不覆盖历史 Release。
-
----
-
-## 10. 交接约定
-
-Codex 接手后：
-
-1. `git pull origin master`，确认 `HEAD == origin/master`（当前 0.8）；
-2. 先跑 `tests/run_all.gd`、touch、input，先建立基线；
-3. 改规则前读 `CORE_GAMEPLAY.md` 对应章节；参数进 `Tuning` / `ShelterPreset` / `LevelDef`，不要硬编码；
-4. 新功能先写逻辑测试；UI / 构建改动附真实窗口截图；
-5. 只改自己任务需要的文件；`scenes/main.tscn` 串行修改；
-6. 提交到 `master`，不要留长期分叉；提交信息 `[wild] ...`；
-7. 更新 `CURRENT_STAGE.md` / `progress.yaml` / `todo.md`（只写事实）；
-8. 打包前确认工作区已提交；Web 和 APK 上传后验证线上；
-9. 不把私钥、keystore 密码、APK、build 产物提交进 Git。
-
-**交接文件就是本文件：`HANDOVER_CODEX.md`。**
+先读[玩法基线](CORE_GAMEPLAY.md)与[策划案第十节](雪中庇护所_完整游戏策划案.md)，看一遍上面的双营址记录，再按[工程边界](ARCHITECTURE_GODOT.md)搭最小闭环。优先复用测试场景、素材源文件与参数依据。旧版画面和夜间报告可以作对照，代码结构和历史排期不必照搬。新旧存档是否互通、引擎选择、正式关数均待决定。

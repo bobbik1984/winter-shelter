@@ -1,7 +1,17 @@
 # VISUAL_LANGUAGE.md — 视觉与摄像机规则
 
+## 0.9.4 视觉复现与重构对照
+
+[GAME] 固定天气、时间和镜头先看三种距离。远处认出根盘、横干、岩檐和可走的坡口。走近能看出入口与来风的关系，辨认干草、低枝和柴。躺下时看清头脚净空、垫层与低入口。关掉声音仍要看得出遮挡侧，转动镜头仍能找回工地。
+
+| 施工中 | 刚完工 | 受雪后 | 同一空间的剖面 |
+|---|---|---|---|
+| ![枝棚施工](playtests/shelter_space/LeanTo_step_3.webp) | ![完工](playtests/shelter_space/LeanTo_fresh.webp) | ![积雪](playtests/shelter_space/LeanTo_loaded.webp) | ![剖面](playtests/shelter_space/LeanTo_cut.webp) |
+
+重构样板优先对照[坡面高床](playtests/shelter_space/RaisedCave_slope_rest.jpg)和[横干根窝](playtests/shelter_space/FallenLog_root_rest.jpg)。积雪向外长，枝条低饱和且厚薄不齐，内外共享覆雪状态。睡姿检查覆盖头、肩、脚、床面、退出路径。触屏检查同时看行走、停步缺料和可操作三态。[原始测量](playtests/shelter_space/results.txt)
+
 > **视觉北极星 (Visual North Star v0.1)**  
-> 详见概念设计资产：[`snapshots/snapshot_00_visual_north_star.png`](file:///d:/OneDrive/Learning/Code/Gemini/wild/snapshots/snapshot_00_visual_north_star.png)（原稿：[`design_assets/Codex Image Sep 12, 2026, 03_30_15 PM.png`](file:///d:/OneDrive/Learning/Code/Gemini/wild/design_assets/Codex%20Image%20Sep%2012,%202026,%2003_30_15%20PM.png)）
+> 详见概念设计资产：[`snapshots/snapshot_00_visual_north_star.png`](snapshots/snapshot_00_visual_north_star.png)（原稿：[`design_assets/Codex Image Sep 12, 2026, 03_30_15 PM.png`](design_assets/Codex%20Image%20Sep%2012,%202026,%2003_30_15%20PM.png)）
 
 ---
 

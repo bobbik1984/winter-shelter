@@ -1,44 +1,29 @@
-# Winter Shelter Project
+# 雪中庇护所 · Snow Shelter Challenge
 
-> **"Read the Land. Make a Plan. Survive the Night."**  ·  English quick start: [`README_EN.md`](README_EN.md)
+在天黑之前，选一片有把握过夜的雪地。林边的柴近，脊后的雪深。你愿意多走一趟，换一张高出洞口的床吗？
 
-一款聚焦于**环境阅读、雪地工程与严寒过夜**的硬核冬季生存实验游戏。
+[在线游玩](https://test.bobbik.org/winter/) · [Android 下载](https://test.bobbik.org/winter/download/) · [0.9.4 版本归档](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.9.4) · [English](README_EN.md)
 
----
+## 从这里接手
 
-## 核心设计与工程文档 (Lean Design & Technical Docs)
+**0.9.4 是重构前的可玩基线。** Web 和正式签名 APK 都来自 `0f1c587`。旧版有五章、八种常规庇护所及独立帐篷套装。下一轮的五晚方案仍处于设计阶段。
 
-本项目在立项初期**严格拒绝“大而全的 GDD 膨胀”**，仅通过 4 份设计基准文档与 1 份引擎技术规格文档锁定边界与实现路径：
+| 想了解什么 | 阅读入口 |
+|---|---|
+| 旧版做到了什么，哪些体验还存疑 | [归档总结、同图案例与复现方法](HANDOVER_CODEX.md) |
+| 从空工程开始，第一晚做什么 | [完整游戏策划案](雪中庇护所_完整游戏策划案.md) 第三、五、十节 |
+| 为什么玩，选址与过夜如何判定 | [愿景](VISION.md) · [核心规则](CORE_GAMEPLAY.md) |
+| 画面与输入怎样服务判断 | [视觉规范](VISUAL_LANGUAGE.md) · [八类实拍](playtests/shelter_space/) |
+| 如何拆分工程、验证和安排先后 | [技术架构](ARCHITECTURE_GODOT.md) · [生产计划](PRODUCTION_PLAN.md) · [当前阶段](CURRENT_STAGE.md) |
+| 历史验收、进度与协作 | [初版 MVP](MVP_SNOW_SHELTER.md) · [进度](progress.yaml) · [需求池](todo.md) · [协作规则](AGENTS.md) |
 
-1. [**`VISION.md`**](file:///d:/OneDrive/Learning/Code/Gemini/wild/VISION.md)  
-   项目愿景与情绪基调（*Brutal Outside, Cozy Inside*），明确非目标（Non-Goals）与决策过滤器。
-2. [**`CORE_GAMEPLAY.md`**](file:///d:/OneDrive/Learning/Code/Gemini/wild/CORE_GAMEPLAY.md)  
-   核心循环（9 步法则）、参数身份规范（`[REAL]` / `[GAME]` / `[TUNE]`）、自然衰减、Telescopic Vent、雪洞内禁用明火规则，以及 6 维可解释结算模型。
-3. [**`MVP_SNOW_SHELTER.md`**](file:///d:/OneDrive/Learning/Code/Gemini/wild/MVP_SNOW_SHELTER.md)  
-   MVP 01 开发范围、连续暮光抉择、12 项具体验收清单，以及 Blockout 唯三验证标准。
-4. [**`VISUAL_LANGUAGE.md`**](VISUAL_LANGUAGE.md)  
-   移轴透视相机（D8）、太阳就是时钟（D9）、冷暖对比色彩、自动积雪资产规则、极简 UI 与 4 阶递进交付模型。
-5. [**`ARCHITECTURE_GODOT.md`**](ARCHITECTURE_GODOT.md)  
-   Godot 4.3 实现图景：节点树、相机 / 太阳 / 天空子系统、程序化植被与性能约定、已知引擎坑、6 维可解释 `NightSimulator`。
+| 刚搭好的枝棚 | 受雪后的屋顶 | 躺下时的空间 |
+|---|---|---|
+| ![新棚](playtests/shelter_space/LeanTo_fresh.webp) | ![积雪](playtests/shelter_space/LeanTo_loaded.webp) | ![剖面](playtests/shelter_space/LeanTo_cut.webp) |
 
-> **路线**：[**`PRODUCTION_PLAN.md`**](PRODUCTION_PLAN.md) —— M0–M4 + 视觉先行轨道 V、完成标准、退出闸门与决策记录（D1–D11）。
+## 运行归档版
 
----
-
-## 现在在做什么
-
-| 想知道 | 看这里 |
-| :--- | :--- |
-| 当前里程碑、可派发任务、依赖与任务卡 | [`CURRENT_STAGE.md`](file:///d:/OneDrive/Learning/Code/Gemini/wild/CURRENT_STAGE.md) |
-| 各任务状态 | [`progress.yaml`](file:///d:/OneDrive/Learning/Code/Gemini/wild/progress.yaml) |
-| 需要人来做的事、待判断事项 | [`todo.md`](file:///d:/OneDrive/Learning/Code/Gemini/wild/todo.md) |
-| Agent 工作规则 | [`AGENTS.md`](file:///d:/OneDrive/Learning/Code/Gemini/wild/AGENTS.md) |
-
-路线：M0 对齐与能跑 → M1 Blockout → M2 Playable → M3 Systems + UI → M4 Target Look；视觉先行轨道 V 并行（2026-11）。
-
-**开发入口**：本项目只在 `master` 上持续开发。各设备切到 `master` 后运行 `git pull --ff-only origin master`。当前开发基线与发布记录见 [交接文档 §5](HANDOVER_CODEX.md#5-git--github-状态)。
-
-**Godot 版本**：4.3 stable（Forward+ / Vulkan）。
+Godot 4.3 stable，Compatibility 渲染器。获取原游戏源码用 `v0.9.4`，持续开发与设计文档在 `master`。
 
 **常用命令**（工程根目录）：
 
@@ -59,11 +44,11 @@ godot --path . -s res://tools/playtest_bot.gd -- --s=deep --valley=13  # 策略�
 
 **手柄**：左摇杆移动 · A 交互 / 放置 · X 探针 · Y 建造 · B 生火（建造中 = 取消）· Start 开始 / 暂停 / 重开 · Back 手册 · LB / RB 旋转入口 / 换类型 · 十字键 ↑ 顶厚 ↓ 通风管 → 睡觉 ← 语言。
 
-**章节 × 阶（D12 / D13）**：5 章 × 10 阶（第 1 阶易 → 第 10 阶难），通关后开放自由模式。每章一个课题、一类地形（脊线山谷 / 平坦盆地 / 湖岸 / 悬崖带）和一套装备——1 读风向挖雪洞（深雪、全套装备）· 2 深雪藏在少数地方，先探再挖 · 3 风倒区、天光少：树根盘是半个庇护所（倒棚 + 火）· 4 开阔平地 / 湖岸、雪浅：挖雪沟 · 5 暴风雪、无保暖层：自己判断。每阶默认固定一张图，简报按 **N** 换新图；**←/→** 选章、**↑/↓** 选阶；结局 COLD / SAFE 开放下一阶，通过第 5 阶开放下一章；报告页 **Enter** = 下一阶、**R** = 同一个地方再来。用某种庇护所熬过一夜即学会它（新玩家只会雪沟）。开发参数（`--` 之后）：`--level=章|free`、`--stage=阶`、`--seed=S`、`--unlock-all`、`--shape=basin|lakeshore|cliff_band`。
+**章节与进度**　首章三关主线及七个可选挑战，其余四章各十阶。SAFE 或 COLD 可推进。首章第三关开放下一章，后四章第五阶开放下一章或自由模式。报告页按 **R** 同图重试。新玩家会雪沟，常规屋型用它过夜生还后可跨章使用。
 
-**一局怎么玩**：简报页按 Enter 开始；自由模式里按 2 = 全天模式（10:00 开局，看影子先变短再变长）。自由模式每次重开换一个山谷（4 个：同样的迎风坡—脊线—背风坡结构，起伏与深雪分布不同）。标准模式 14:20 开局，16:18 日落（看影子长度判断剩余日照），17:50 强制入夜。探测深雪 → 收集干柴 / 桦树皮 / 垫层 → 选址建庇护所（高床雪洞 / 基础雪洞 / 雪沟 / 树根倒棚）→ 入夜后得到 6 维报告与"要记住的一件事"。
+**第一局**　从简报确认天气与工具。看风和积雪，扎探针，再比较柴源、铺床材料和工时。完工后到床边查湿衣与火能否暖到床。夜里醒来可花费时间或材料补救。晨报结合实际经历解释六项条件。
 
----
+开发参数放在 `--` 之后，例如 `--level=1 --stage=2 --seed=686950 --unlock-all`。详细复现见[交接文档](HANDOVER_CODEX.md)。
 
 ## 工程目录结构
 

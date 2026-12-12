@@ -6,20 +6,20 @@
 
 ## Run it
 
-Requires **Godot 4.3 stable** (Forward+, Vulkan).
+Requires **Godot 4.3 stable** (Compatibility renderer).
 
 ```bash
 godot --path .            # play (or open the project in the Godot editor and press F5)
 ```
 
-The game starts on a briefing screen. There are **5 chapters × 10 stages** (stage 1 easy → stage 10 hard), then free play. Each chapter teaches one thing and uses its own kind of terrain (ridge valley, flat basin, lakeshore, cliff band) and gear; each stage keeps the same map until you ask for a new one. **←/→** = chapter, **↑/↓** = stage (gamepad LB/RB, d-pad), **N** = new map for this stage (gamepad Y), **Enter** = begin, **L** = English / 中文; in free play, **2** = full day. A night that ends **COLD** or **SAFE** opens the next stage; passing stage 5 opens the next chapter. On the report, **Enter** = next stage, **R** = same place again. Surviving a night in a shelter teaches it for every chapter (new players know the trench).
+The game starts on a briefing screen. Chapter one has three core stages and seven optional challenges. Each later chapter has ten stages. Each chapter teaches one thing and uses its own kind of terrain (ridge valley, flat basin, lakeshore, cliff band) and gear; each stage keeps the same map until you ask for a new one. **←/→** = chapter, **↑/↓** = stage (gamepad LB/RB, d-pad), **N** = new map for this stage (gamepad Y), **Enter** = begin, **L** = English / 中文; in free play, **2** = full day. A night that ends **COLD** or **SAFE** opens the next stage; finish stage 3 of chapter one, then stage 5 of each later chapter to advance. Chapter five opens free play. On the report, **Enter** = next stage, **R** = same place again. Surviving a night in a shelter teaches it for every chapter (new players know the trench).
 
 | Chapter | Lesson |
 | :-- | :-- |
 | 1 | Read the wind and dig a snow cave (deep drifts, full kit, starts 10:00 at stage 1) |
-| 2 | Deep snow hides in a few pockets: probe before you dig |
+| 2 | Compare the snow under and beyond an old spruce without a shovel |
 | 3 | Blowdown, little light: a root plate is half a shelter (lean-to + fire) |
-| 4 | Open flat ground or a lakeshore, shallow snow: dig a trench |
+| 4 | Open flat ground or a lakeshore, shallow snow. Compare a quick trench with a mound that needs time to set |
 | 5 | A storm, no extra layer: read the land and pick the shelter it allows |
 
 Developer flags (after `--`): `--level=N|free` (chapter), `--stage=S`, `--seed=S`, `--unlock-all`, `--shape=basin|lakeshore|cliff_band`.
@@ -28,11 +28,11 @@ Developer flags (after `--`): `--level=N|free` (chapter), `--stage=S`, `--seed=S
 
 It is January 14, −17 °C (free play and most levels: 14:20 start, wind from the west in the base layout — levels turn the whole map so the wind can come from any side); the sun sets at 16:18 and night is forced at 17:50.
 
-1. **Find deep snow.** Hold **Space** to probe. Leeward (east) slopes collect the deepest snow; wind-shaped snow tongues mark the deepest spots. "Deeper snow" labels appear only where you have probed.
+1. **Find deep snow.** Hold **Space** to probe. Leeward slopes collect the deepest snow; wind-shaped snow tongues mark the deepest spots. "Deeper snow" labels appear only where you have probed.
 2. **Gather.** Hold **E** near: standing dead trees (dry wood), birches (bark = tinder), dry grass and low spruce boughs (bedding). Fallen logs are wet and won't burn.
-3. **Build.** Press **B** for build mode: **Tab** shelter type (raised snow cave / basic cave / snow trench / rootball lean-to), **R** rotate the entrance (keep it leeward), **T** roof thickness, **2** one or two vents, **E** place. Then hold **E** at the site to dig five visible stages.
+3. **Build.** Press **B** for build mode: **Tab** shelter type (learned shelters plus the ones introduced here, or just the tent with the tent kit), **R** rotate the entrance (keep it leeward), **T** roof thickness, **2** one or two vents, **E** place. Then hold **E** at the site to dig five visible stages.
 4. **Fire.** Hold **F** to light a fire (needs bark + wood, out of the wind, not under a snowy tree, never inside a snow shelter). Hold **E** at a fire to melt snow for a hot drink. Fires also dry damp clothing.
-5. **Sleep.** Press **N** (twice to confirm). You get a six-axis night report — site & wind, structure, insulation, cold-air isolation, air, heat — each with a one-line reason, plus one lesson. **R** tries again in the next of four valleys.
+5. **Sleep.** Press **N** (twice to confirm). You get a six-axis night report — site & wind, structure, insulation, cold-air isolation, air, heat — each with a one-line reason, plus one lesson. **R** retries the same campaign map.
 
 **Read the land:** trees have short branches on the windward side; drifts show where snow is deep; standing dead trees mean fuel; rootballs and thick forest break the wind; **shadows tell time** — the sun follows its real January path, so long shadows mean less than an hour of light.
 
@@ -79,6 +79,6 @@ python3 tools/playtest_report.py      # gate metrics: first probe leeward?, time
 
 Fill in `playtests/PT_TEMPLATE.md` (copy to `PT01.md` / `PT02.md`) with the questions the logs can't answer — wind direction at 30 s, "why did that happen?", "play again?".
 
-## Status (November 2026)
+## Archived baseline
 
-The full loop is playable and covered by automated tests, bots and screenshots, but **has not yet been playtested by people**. Open items and decisions are in `todo.md`; the roadmap is `PRODUCTION_PLAN.md` (§4.V for the recent visual/gameplay track). Known issue: a rare engine-level crash (~3 % of random-input fuzz runs) that needs a debug build of Godot to diagnose.
+[Version 0.9.4](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.9.4) preserves the Web build and signed Android APK from `0f1c587`. The [handover](HANDOVER_CODEX.md) covers reproducible scenarios and open device tests. The [design proposal](雪中庇护所_完整游戏策划案.md) explores a five-night rebuild, including a storm at an existing camp.

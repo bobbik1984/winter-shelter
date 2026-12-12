@@ -18,6 +18,7 @@
 
 | 标准角色 | 本项目文件 | 何时读 |
 | :--- | :--- | :--- |
+| 版本归档与重构提案 | [归档交接](HANDOVER_CODEX.md) · [游戏策划案](雪中庇护所_完整游戏策划案.md) | 查看可复现基线及候选实验；已生效规则以 CORE_GAMEPLAY 为准 |
 | PROJECT_VISION | [`VISION.md`](VISION.md) | 想新增功能 / 判断是否越界时 |
 | FEATURES（规则） | [`CORE_GAMEPLAY.md`](CORE_GAMEPLAY.md) | 改任何玩法规则、结算、资源、火、庇护所 |
 | FEATURES（MVP 验收） | [`MVP_SNOW_SHELTER.md`](MVP_SNOW_SHELTER.md) | 判断某项是否属于 MVP |

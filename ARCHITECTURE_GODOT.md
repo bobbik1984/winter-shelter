@@ -1,5 +1,29 @@
 # ARCHITECTURE_GODOT.md — Godot 4 技术架构与实现图景
 
+## 0.9.4 运行路径与重构边界
+
+归档工程使用 Godot 4.3 Compatibility。以下文件是定位运行行为的入口。后文早期节点草图与命名如有差异，沿实际调用查证。
+
+| 边界 | 现有实现 | 从零实现时建议先固定的输入与输出 |
+|---|---|---|
+| 本局和世界 | [Main](scripts/main.gd)、[LevelState](scripts/systems/level_state.gd)、[TerrainHeight](scripts/world/terrain_height.gd) | 章、阶、地图编号、种子、装备、规则版本 → 地形、风向、天气、起始时间。重试复用初态 |
+| 营址 | [BuildMode](scripts/systems/build_mode.gd)、[ShelterPreset](scripts/resources/shelter_preset.gd) | 地形采样与地物 → 最终锚点、床位、朝向、允许条件和拒绝原因。预览、放置与结算共享落点 |
+| 营建 | [GameDirector](scripts/systems/game_director.gd)、[GameRules](scripts/systems/game_rules.gd) | 工序、工具、时刻、体力与库存 → 耗时、扣料、完成部分、等待截止时刻。取消、缺料和重入都要可重放 |
+| 过夜 | [NightCurve](scripts/systems/night_curve.gd)、[NightSimulator](scripts/systems/night_simulator.gd) | 铺位快照、天气、燃料及行动序列 → 逐时状态、等待输入的事件、结局、诊断。预览读取同一计算结果 |
+| 复盘与存档 | [NightReportText](scripts/ui/night_report_text.gd)、[Records](scripts/systems/records.gd) | 事件时刻、当时库存与铺位事实 → 晨报、一次性记分、下一局初态 |
+| 表现与交互 | [TouchControls](scripts/ui/touch_controls.gd)、[营地](scripts/world/shelter_site.gd)、[剖面](scripts/world/shelter_interior.gd) | 操作意图进入游戏逻辑。相机、音效、模型和文字订阅同一状态 |
+
+### 候选实现顺序
+
+旧版 GameDirector 同时管理放置、时间推进、睡眠切换、报告和重开。首轮建议从一张固定世界快照和一串有时间戳的操作开始，先在没有场景树时跑通两条路线。保留一份输入，分别用自动回放和触屏走完，比较每次扣料、时间、最低保暖与解锁结果。界面负责展示、确认及取消。场景只根据已有状态画出工程进度。
+
+- **本局数据**包括世界、已探点、玩家、背包、工地、已装材料、火、当前时钟、夜间事件和待回应动作。等待输入时停止推进。起身再睡延续整夜最低值与消耗，同图重试从初始快照重建。
+- **长期数据**包括设置、各章开放进度、地图次数、已学屋型、最好成绩与上次选择。旧版入口为 `user://settings.cfg` 和 `user://records.cfg`。原型用独立存储。若沿用旧档，先只读导入副本，以旧章阶标识映射新场景，保留未映射成绩。失败可退回旧版，重复导入不重复奖励。
+- **跨版本复现**同时保存生成器版本与关键地形采样，尤其是种子 686950 两个落点。换引擎或随机算法后先比坡度、雪深、风与步行距离，种子相同也可能生成不同地形。
+- **旧营开局**建议在基本重试通过后增加预置初态，显式记录已有结构、破损位置、库存归属与天气转折。避免把第二天的初态写成一串隐式首夜奖励。
+
+脚本对照见 [tests](tests/) 与 [tools](tools/)。重构方案仍待试验，归档版规则、数值与回放口径见[核心玩法](CORE_GAMEPLAY.md)。
+
 > **引擎版本定位**：Godot 4.x（2026-11-04 起桌面和网页都默认 Compatibility，用户决定：弱集显上比 Forward+ 流畅约 50%，也让各平台画面一致）  
 > **核心渲染模型**：移轴透视 3D（默认，D8；正交等距为 V 键备用）+ 2D CanvasLayer HUD · Godot **4.3 stable** · Forward+（Vulkan）
 > **修订**：2026-11-01（§1–§4 按实际代码更新；标 *规划* 的条目尚未实现）  
