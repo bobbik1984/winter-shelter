@@ -1,5 +1,18 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.2.0-ridge · 2026-12-13
+
+[下载页](https://test.bobbik.org/winter/download/)已切换到[体感与营火 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-d0e4c30.apk)。游戏提交 `d0e4c30`，ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 3。X1T 上 Godot 4.3 stable 构建，v2、v3 验签通过，证书与 0.1.1 一致。公网按钮指向的 27,563,690 字节文件与签名产物逐字节一致，SHA-256 为 `58ac89985ddd97a6b34a60fc5c913f21c5e85b19649c6237c2181d821c2b5782`。原版 0.9.4 保留独立下载入口。
+
+[玩法](CORE_GAMEPLAY.md)与[试玩](rebuild/README.md)已更新。逻辑 118 项通过。Windows Godot 4.7.2 源工程与 X1T 上由签名包提取的资源均在 844×390 窗口完成 85 次触控点按、136 项检查，失败 0。两局均先主动起身再回铺，随后按事件照料营地并同图重试。
+
+| 营地 | 夜间事件和操作 | 次晨 |
+|---|---|---|
+| 林边雪沟 | 01:46 冷醒，出门取柴、复燃、烤火、加铺、烘衣，03:01 回铺 | 07:00 寒冷生还，最低 49.6 |
+| 坡脚高床洞 | 02:10 堵口，起身疏通、复燃、烤火，02:38 回铺 | 07:00 安稳过夜，最低 90.0 |
+
+[TUNE] 固定背风条件，稳燃时添柴的前五个游戏分钟，雪沟模拟铺位约升 0.75°C，高床洞约升 0.29°C。两种结构均检查余温衰减、复燃及极冷时添柴烤火。Windows Iris Xe 加速脚本中铺位与冷醒采样 22–26 FPS，GPU 约 4.6–10.5 毫秒。X1T 为软件渲染。仍待 Android 实机检查升级安装、帧耗与长时间游玩温升。带烟囱的帐篷炉属于后续内容。
+
 ## 《隔脊》Android 试玩 · 2026-12-13
 
 用户确定[日常交付优先 Android APK](rebuild/README.md#开始试玩)。视觉版游戏提交 `c43bfe6` 已在 X1T 用 Godot 4.3 stable 构建 ARM64 包，61 项逻辑检查通过。包名 `org.bobbik.wintershelter.ridge`，版本 `0.1.1-ridge`（versionCode 2）。v2、v3 验签通过，证书与 0.1.0 一致。文件 `winter-shelter-ridge-c43bfe6.apk` 共 27,551,402 字节，SHA-256 为 `339e041eea334d428baaab0f6734464e75c9cc6bad0eb23b99ccab55510cd3fe`。
