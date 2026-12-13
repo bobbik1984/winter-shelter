@@ -4,6 +4,10 @@
 
 [组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。候选不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
 
+浅谷与深谷共享地形采样、营址和资源索引。`Episode` 按所选范围初始化库存，`path_to` 以 AStarGrid2D 绕开岩堆核心、指定林缘树干和营地占地。只对地图选路与回营规划路线，直接点地和摇杆保持自由控制。摄像机、探雪、雪面网格和等高线图共用 `elevation`。远景网格仅在活动区之外拉伸。
+
+[随身手记与山谷图](rebuild/game/trail_hud.gd)是 HUD 的绘制基类，按挑战缓存等高线纹理。场景控制器处理暂停、切换挑战、路线取消与解锁写入。[声音脚本](rebuild/game/foley.gd)按固定种子合成短 PCM，使用独立的脚步与交互声道。
+
 野外与睡眠共用天亮时刻，首次入睡仅用于睡眠统计与照料。野外过入夜时刻不切场景。`shelter_at` 使用与 [地貌生成器](rebuild/game/winter_land.gd) 共用的林缘、岩堆、枯树和坡面坐标，缓存最近的采样点，伐树时清空。远景树不参与。事件和主动离床保留同一份地图、火势和库存。重试才创建新局并保留摘要。[episode.gd](rebuild/game/episode.gd) 的 `power` 给出火势，`target_heat` 负责热源到铺位的传热，`next_heat` 供实际时钟与睡前预测复用。后续烟囱炉需要独立的设备与室内热源规则。当前仅实现两种门外营火场景。独立运行及测试方法见[试玩说明](rebuild/README.md)。
 
 ## 0.9.4 运行路径与重构边界

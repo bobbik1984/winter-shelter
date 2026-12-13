@@ -1,5 +1,15 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.4.0-ridge · 2026-12-14 · 本地签名候选
+
+游戏提交 `cdc8a34`。X1T Godot 4.3 构建 ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 6。首个内部构建 `3219549` 没有通过静音检查，已改用游戏总线并重新打包。修正版[验签和包内回归](playtests/ridge/040/apk-checks.txt)通过，v2/v3 与正式证书一致，包内资源在虚拟显示器通过 283 项触控断言。取回 27,600,820 字节，SHA-256 `36221513bd7ade2e1fcbbef47a4ad8f1cbaac67e5ea48afb07fba0e856612890`。本轮未切换公网下载页。
+
+[GAME] [浅谷开局](playtests/ridge/040/start.png)与[山谷图](playtests/ridge/040/map.png)。野外点左上打开[随身手记](playtests/ridge/040/deep_notes.png)。浅谷生还后晨报可进深谷。新挑战换起点、外围和库存，营址仍为林边和坡脚。选路和返营会实际行走，可中断。点地和摇杆保留自由模式，路线只绕主要岩堆、固定林缘树和已选工地，不做每棵装饰树的碰撞。
+
+[TUNE] 浅谷 40 × 28 米，深谷 52 × 36 米。浅谷林边 13:52 完工，[冷醒后获救](playtests/ridge/040/near_report.png)。坡脚 14:58 完工，[清理堵口后生还](playtests/ridge/040/far_report.png)。[深谷西岭](playtests/ridge/040/deep_chart.png)取柴和桦皮后回林边，行程 53.35 米，14:17 完工，[两次冷醒并生还](playtests/ridge/040/deep_report.png)。另一次重试走至[风折林](playtests/ridge/040/deep_edge.png)。脚本覆盖所有外围地名，验证选路时停表、中途停下、开局切换、同图重试及按朝向返营。
+
+本地 Godot 4.7.2 Iris Xe [逻辑 278 项](playtests/ridge/040/logic.txt)，[844×390](playtests/ridge/040/touch.txt)和[1280×720](playtests/ridge/040/wide.txt)各通过 283 项触控断言。844×390 开局采样 7 FPS、GPU 10.93 ms，浅谷地图 46 FPS、GPU 12.94 ms，深谷地图采样 27 FPS、GPU 7.83 ms。以上为单点采样，含加载期，无法推断稳态帧率。短音效仅自动检查生成、静音与恢复，听感、图标初读和 Android 真机安装及帧率待验证。
+
 ## 《隔脊》0.3.0-ridge · 2026-12-13 · 本地签名候选
 
 游戏提交 `f421e52`。ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 5。在 X1T 用 Godot 4.3 构建，APK 的 v2、v3 验证通过，证书和前版相同。取回文件 27,575,978 字节，SHA-256 `24c86bb7df3f6622e6786f4e8cec7bc4d3b832421326d579b45ac8b8feb22fa9`。本轮未切换公网下载页。Android 真机覆盖安装、帧率与首次玩家理解度待验证。
