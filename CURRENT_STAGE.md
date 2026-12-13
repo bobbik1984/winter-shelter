@@ -1,5 +1,11 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》Android 试玩 · 2026-12-13
+
+用户确定[日常交付优先 Android APK](rebuild/README.md#开始试玩)。视觉版游戏提交 `c43bfe6` 已在 X1T 用 Godot 4.3 stable 构建 ARM64 包，61 项逻辑检查通过。包名 `org.bobbik.wintershelter.ridge`，版本 `0.1.1-ridge`（versionCode 2）。v2、v3 验签通过，证书与 0.1.0 一致。文件 `winter-shelter-ridge-c43bfe6.apk` 共 27,551,402 字节，SHA-256 为 `339e041eea334d428baaab0f6734464e75c9cc6bad0eb23b99ccab55510cd3fe`。
+
+取回的完整文件通过 SHA-256 与 ZIP 完整性检查。X1T 上用 Godot 4.3 载入包内资源，844×390 窗口注入 65 次点按，覆盖两个营址和同图再试，103 项检查通过。此次交付为本地签名 APK，未替换公开下载页。Android 真机的覆盖安装、小屏读图与剖面性能待验。
+
 ## 《隔脊》雪林与营地视觉回归 · 2026-12-13
 
 [本地视觉版](playtests/ridge/visual.md)以 `8aac713` 为对照，更新雪面、林线、日照、火光与两处庇护所内外景。Windows 窗口完成 18 组同机位对照、61 项逻辑检查和 103 项触控检查，便携包解压后能启动。此次未替换线上包。下一步在 Android 实机检查夜间剖面的帧耗和小屏读图，保留新玩家观察任务。
