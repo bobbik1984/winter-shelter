@@ -4,7 +4,7 @@
 
 用户确定[日常交付优先 Android APK](rebuild/README.md#开始试玩)。视觉版游戏提交 `c43bfe6` 已在 X1T 用 Godot 4.3 stable 构建 ARM64 包，61 项逻辑检查通过。包名 `org.bobbik.wintershelter.ridge`，版本 `0.1.1-ridge`（versionCode 2）。v2、v3 验签通过，证书与 0.1.0 一致。文件 `winter-shelter-ridge-c43bfe6.apk` 共 27,551,402 字节，SHA-256 为 `339e041eea334d428baaab0f6734464e75c9cc6bad0eb23b99ccab55510cd3fe`。
 
-取回的完整文件通过 SHA-256 与 ZIP 完整性检查。X1T 上用 Godot 4.3 载入包内资源，844×390 窗口注入 65 次点按，覆盖两个营址和同图再试，103 项检查通过。此次交付为本地签名 APK，未替换公开下载页。Android 真机的覆盖安装、小屏读图与剖面性能待验。
+取回的完整文件通过 SHA-256 与 ZIP 完整性检查。X1T 上用 Godot 4.3 载入包内资源，844×390 窗口注入 65 次点按，覆盖两个营址和同图再试，103 项检查通过。[公开下载页](https://test.bobbik.org/winter/download/)已更新到 0.1.1-ridge，保留原版 0.9.4 入口。沿页面按钮链接取回的[完整 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-c43bfe6.apk)与签名产物逐字节一致。Android 真机的覆盖安装、小屏读图与剖面性能待验。
 
 ## 《隔脊》雪林与营地视觉回归 · 2026-12-13
 
