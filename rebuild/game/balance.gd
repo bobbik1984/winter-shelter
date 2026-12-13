@@ -7,7 +7,24 @@ extends Resource
 @export var field_distance := 23.5
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
 @export var spawn := Vector2(0, 4)
-@export var boundary := Vector2(13, 9)
+## [TUNE] Playable half extents. Deeper valley is a separate, optional run.
+@export var valley_sizes := [Vector2(20,14), Vector2(26,18)]
+@export var pass_spawn := Vector2(0,14)
+@export var sparse_stock := {0:2,1:1,2:0,3:0,4:1,5:0,6:0,7:1,8:0,9:0,10:0}
+@export var rich_yields := {11:4,13:3,14:2,15:4,16:2,17:4,18:3}
+@export var groves := {11:"西岭倒木",13:"东滩草甸",15:"北坳桦林",17:"风折林",18:"南坡草甸"}
+@export var discovery_radius := 3.2
+@export var route_cell := 0.5
+@export var crag_clearance := 1.5
+@export var tree_clearance := 0.49
+@export var return_hint := 6.0
+@export var boundary_warning := 0.6
+@export var relief_start := 10.0
+@export var relief_end := 22.0
+@export var ridge_profile := Vector3(1.3,1.2,1.1)
+@export var ridge_frequency := Vector3(0.36,0.58,0.15)
+@export var camera_follow_start := 7.0
+@export var camera_follow_full := 17.0
 @export var range_m := 2.15
 @export var camp_reach := [2.3, 3.25]
 @export var clearance := [1.5, 2.58]
@@ -65,7 +82,11 @@ extends Resource
 	[Vector2(-7,3),0,8], [Vector2(-3.5,3),1,5], [Vector2(-9,-2),2,3],
 	[Vector2(1.6,1.2),2,3], [Vector2(3.5,3.8),1,5], [Vector2(9,1),0,6],
 	[Vector2(-3,-4),0,2], [Vector2(10,-5.4),1,5], [Vector2(3,-6),2,2],
-	[Vector2(-8,-0.22),0,6], [Vector2(-1.3,5.9),0,2]]
+	[Vector2(-8,-0.22),0,6], [Vector2(-1.3,5.9),0,2],
+	[Vector2(-16,1),0,8], [Vector2(-16,-1.8),2,3],
+	[Vector2(16,2),1,6], [Vector2(16,-0.8),2,4],
+	[Vector2(0,-11),0,8], [Vector2(2.8,-11),2,4],
+	[Vector2(-23,-10),0,12], [Vector2(17,15),1,9]]
 
 ## [TUNE] Body reserve, outdoor rates per hour, fire and recovery.
 @export var daytime_loss := 6.0
@@ -107,9 +128,13 @@ extends Resource
 @export var night_start_speed := 18.0
 @export var slow_seconds := 1.6
 
-@export var forest := [Vector2(-9,0.8),Vector2(-8,-4.7),Vector2(-6.2,-4.3),Vector2(-4.9,-6.2),Vector2(-10,5),Vector2(11,-2),Vector2(10.7,3),Vector2(1,-6),Vector2(0,-6.3),Vector2(-1.2,-7),Vector2(5.8,-6.2),Vector2(9.1,-7.2),Vector2(-10.8,-2.0)]
+@export var forest := [Vector2(-9,0.8),Vector2(-8,-4.7),Vector2(-6.2,-4.3),Vector2(-4.9,-6.2),Vector2(-10,5),Vector2(11,-2),Vector2(10.7,3),Vector2(1,-6),Vector2(0,-6.3),Vector2(-1.2,-7),Vector2(3.9,-7.8),Vector2(9.1,-7.2),Vector2(-10.8,-2.0),
+	Vector2(-18,0),Vector2(-17,3),Vector2(-18,-3),Vector2(14,4),
+	Vector2(18,1),Vector2(-2,-12),Vector2(3,-13),Vector2(-24,-12),
+	Vector2(15,16),Vector2(10,10),Vector2(-10,11),Vector2(-4,12)]
 
-@export var rocks := [Vector2(0.55,-3.85),Vector2(7,-6.65),Vector2(-10,4.8),Vector2(10,4),Vector2(-6,-5),Vector2(-13,-6),Vector2(13,-1)]
+@export var rocks := [Vector2(0.55,-3.85),Vector2(8.8,-7.1),Vector2(-10,4.8),Vector2(10,4),Vector2(-6,-5),Vector2(-13,-6),Vector2(13,-1),Vector2(-17,6),Vector2(14,-8),Vector2(6,-13),
+	Vector2(-22,-13),Vector2(-13,14),Vector2(20,13)]
 
 ## [GAME] Stocked wood comes from deadwood only. A snag loses its wind shadow on felling.
 ## [GAME] Clear fall lines for each snag in this valley.
@@ -141,3 +166,4 @@ extends Resource
 @export var pickup_distance := 0.88
 @export var wall_shelter := 0.62
 @export var wall_stage := 2
+@export var step_sound_distance := 0.92

@@ -21,9 +21,10 @@ func snowfield():
 	for z in SIDE:
 		for x in SIDE:
 			var p:=Vector2(x-SIDE/2,z-SIDE/2)*STEP
+			# Stretch only the apron outside the largest route to cover low sightlines.
+			var skirt:Vector2=(p.abs()-cfg.valley_sizes.back()-Vector2.ONE*2).max(Vector2.ZERO)
+			p+=p.sign()*skirt*skirt
 			var pos:Vector3=v.world(p)
-			var dist:=smoothstep(10,22,p.length())
-			pos.y+=dist*(1.3+1.2*sin(p.x*0.36)+1.1*sin(p.y*0.58+0.15*p.x))
 			var i:=pts.size()
 			pts.append(pos)
 			colors.append(Color(occlusion[i],1,1))
@@ -116,21 +117,25 @@ func grove():
 		v.surface=SurfaceTool.new()
 		v.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var edge:=cfg.forest
-	for i in 200:
-		var p:=Vector2(rand(-25,25),rand(-25,25))
+	for i in 254:
+		var p:=Vector2(rand(-36,36),rand(-29,29))
 		if i<edge.size(): p=edge[i]
 		elif absf(p.x)<11.5 and p.y>-8 and p.y<10: continue
+		elif i>=edge.size():
+			var clear:=false
+			for item in cfg.resources:
+				if p.distance_to(item[0])<2.25: clear=true
+			if clear or (absf(p.x)<2.0 and p.y>0 and p.y<18): continue
 		var tree:=MeshInstance3D.new()
 		tree.mesh=v.tree_meshes[i%6 if p.length()<13.0 else (6+i%3)]
 		tree.material_override=v.vertex_mat
 		tree.position=v.world(p)
-		tree.position.y+=smoothstep(10,22,p.length())*(1.3+1.2*sin(p.x*0.36)+1.1*sin(p.y*0.58+0.15*p.x))
 		tree.rotation.y=rand(0,TAU)
 		var size:=rand(0.65,1.37) if i>=edge.size() else rand(0.51,0.93)
 		tree.scale=Vector3.ONE*size
 		v.add_child(tree)
 		v.trees.append(tree)
-		if p.length()>15:
+		if p.length()>cfg.valley_sizes.back().length():
 			tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
 		shade(tree.position,1.9*size,1.54*size,0.82)
@@ -208,16 +213,22 @@ func gatherables():
 					var a:=point(p-X*1.2+Z*0.38)+U*0.13
 					var b:=point(p+X*1.38-Z*0.45)+U*0.17
 					log_piece(a,b,0.19,true)
+					if index in cfg.rich_yields:
+						var root:=point(p+Z*0.87+X*0.56)
+						var end:=point(p-X*1.47-Z*0.83)
+						log_piece(root+U*0.32,end+U*0.24,0.17,true)
+						for k in 8:
+							v.limb(root,root+dir(k)*0.55+U*rand(0.3,0.76),0.07,0.018,BARK)
 					for j in 12:
 						var base:=a.lerp(b,rand(0.05,0.92))
 						var end:=base+dir(j*2.4)*rand(0.28,0.8)+U*rand(0.12,0.43)
 						v.limb(base,end,0.056,0.017,BARK,true)
 						v.limb(base.lerp(end,0.62),end+Z*0.2+U*0.08,0.026,0.007,BARK)
 			1:
-				for j in 44:
+				for j in (78 if index in cfg.rich_yields else 44):
 					var d:=dir(j*2.4)
 					var height:=rand(0.36,1.04)
-					var tip:=p+d*rand(0.15,0.63)+U*height
+					var tip:=p+d*rand(0.15,1.24 if index in cfg.rich_yields else 0.63)+U*height
 					var mid:=p.lerp(tip,0.51)+U*0.12
 					var hue:=Color("ae6228").lerp(Color("f7ca65"),rand(0.0,0.96))
 					v.limb(p+d*0.18-U*0.09,mid,0.019,0.013,hue,false,3)

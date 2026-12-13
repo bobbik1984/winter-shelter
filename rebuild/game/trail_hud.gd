@@ -1,0 +1,302 @@
+extends Control
+const Sim = preload("res://episode.gd")
+const cfg = Sim.cfg
+const Phase = Sim.Phase
+const ink := Color("142633f4")
+const muted := Color("c1d1d8")
+const gold := Color("ffd18a")
+const paper := Color("f3f5ec")
+const glass := Color("142b39d8")
+const accent := Color("f7bd6a")
+var game
+var s
+var buttons := {}
+var disabled: Array[Rect2] = []
+var landmarks := []
+var font := FontVariation.new()
+var boxes := {}
+var width := 0.0
+var height := 0.0
+var middle := 0.0
+
+func _ready():
+	font.base_font = load("res://assets/fonts/DejaVuSans.ttf")
+	font.fallbacks = [load("res://assets/fonts/DroidSansFallbackFull.ttf")]
+
+func label(at:Vector2, value:String, px:=22, color:=paper, centered:=false):
+	if centered: at.x -= font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x/2
+	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+func panel(rect:Rect2,color:=ink,r:=12):
+	var key := str([color,r])
+	if not boxes.has(key):
+		var box := StyleBoxFlat.new()
+		box.bg_color = color
+		box.set_corner_radius_all(r)
+		boxes[key] = box
+	draw_style_box(boxes[key],rect)
+
+func button(id:String,txt:String,x:float,y:float,w:float,primary:=false,disabled:=false):
+	var rect := Rect2(x,y,w,62)
+	panel(rect,Color("31424be6") if disabled else (accent if primary else glass),14)
+	label(Vector2(x+w/2,y+39),txt,22,muted if disabled else (ink if primary else paper),true)
+	if disabled: self.disabled.append(rect)
+	else: buttons[id] = rect
+
+const frost:=Color("91d6ff")
+const moss:=Color("a6e4bc")
+const rim:=Color("516875")
+const shade:=Color("0b202ded")
+const alert:=Color("ff9875")
+const veil:=Color("07192385")
+const chart_low:=Color("28444c")
+const chart_high:=Color("5b7875")
+const chart_line:=Color("9db8a960")
+const MATERIAL_ICONS:=["log","reed","bark"]
+var charts:={}
+
+# Vector symbols use a 32-unit square so they remain legible at phone density.
+func stroke(points:Array,c:Color,w:=2.6):
+	var line:=PackedVector2Array()
+	for i in range(0,points.size(),2): line.append(Vector2(points[i],points[i+1]))
+	draw_polyline(line,c,w,true)
+
+func glyph(name:String,at:Vector2,c:Color,scale_factor:=1.0):
+	draw_set_transform(at,0,Vector2.ONE*scale_factor)
+	match name:
+		"sun":
+			draw_circle(Vector2.ZERO,7,c,true,-1,true)
+			for i in 8:
+				var d:=Vector2.RIGHT.rotated(i*PI/4)
+				draw_line(d*10,d*15,c,2.5,true)
+		"moon":
+			draw_circle(Vector2.ZERO,11,c,true,-1,true)
+			draw_circle(Vector2(5,-4),10,shade,true,-1,true)
+			stroke([8,-9,8,-3],c,2)
+			stroke([5,-6,11,-6],c,2)
+		"warm":
+			stroke([-4,4,-4,-9,-2,-12,2,-12,4,-9,4,4],c)
+			draw_circle(Vector2(0,7),6,c,true,-1,true)
+			stroke([0,6,0,-4],c,3)
+			stroke([7,-6,12,-6],c)
+			stroke([7,-1,10,-1],c)
+		"water":
+			stroke([0,-12,-7,-1,-8,5,-5,10,0,12,5,10,8,5,7,-1,0,-12],c)
+			stroke([-4,3,-3,6,0,8],c,1.8)
+		"energy":
+			draw_colored_polygon(PackedVector2Array([Vector2(5,-14),Vector2(-10,2),Vector2(-2,2),Vector2(-5,14),Vector2(10,-3),Vector2(2,-3)]),c)
+		"pack":
+			stroke([-11,10,-11,-4,-7,-10,7,-10,11,-4,11,10,8,12,-8,12,-11,10],c)
+			stroke([-4,-10,-4,-14,4,-14,4,-10],c)
+			stroke([-7,9,-7,2,7,2,7,9],c)
+			stroke([-6,-4,6,-4],c)
+		"log":
+			draw_circle(Vector2(-7,6),6,c,false,2.6,true)
+			draw_circle(Vector2(-7,6),2,c)
+			stroke([-11,1,4,-11,9,-11,13,-7,13,-2,-3,11],c)
+			stroke([0,0,7,-6],c,1.8)
+		"reed":
+			stroke([-5,13,4,-11],c)
+			stroke([-3,6,-9,1,-10,-5,-4,-1,-3,6,4,5,10,0,5,0,0,2],c,2)
+			stroke([0,-1,-4,-8,0,-6,1,-4,7,-6,10,-10,5,-9],c,2)
+		"bark":
+			stroke([-10,10,-6,-9,10,-12,7,8,-10,11,-12,8,-10,5,-4,4],c)
+			stroke([-6,-3,1,-4],c)
+			stroke([4,2,8,1],c)
+		"fire":
+			stroke([-2,13,-9,9,-11,3,-8,-5,-5,-1,0,-8,0,-14,7,-6,11,3,9,9,3,13,-2,13],c)
+			stroke([-3,11,-3,7,1,2,4,8,3,11],c)
+		"tent":
+			stroke([-15,11,0,-11,15,11,-15,11],c)
+			stroke([-5,10,0,0,5,10],c)
+		"map":
+			stroke([-14,-8,-5,-12,5,-8,14,-12,14,8,5,12,-5,8,-14,12,-14,-8],c)
+			stroke([-5,-12,-5,8],c,2)
+			stroke([5,-8,5,12],c,2)
+		"pause":
+			for x in [-5,5]: draw_line(Vector2(x,-10),Vector2(x,10),c,5,true)
+		"sound","quiet":
+			stroke([-13,-4,-8,-4,-1,-10,-1,10,-8,4,-13,4,-13,-4],c)
+			if name=="sound":
+				for r in [7,13]: draw_arc(Vector2.ZERO,r,-0.8,0.8,12,c,2.5,true)
+			else:
+				stroke([4,-4,12,4],c)
+				stroke([4,4,12,-4],c)
+		"pine":
+			stroke([-8,7,0,-10,8,7,-8,7],c,2)
+			stroke([0,7,0,12],c,2)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+func gauge(at:Vector2,key:String,ratio:float,color:Color):
+	draw_arc(at,22,-PI/2,1.5*PI,44,rim,3.6,true)
+	if ratio>0: draw_arc(at,22,-PI/2,ratio*TAU-PI/2,44,color,3.6,true)
+	glyph(key,at,color,0.9)
+
+func icon_key(id:String,name:String,x:float):
+	var at:=Vector2(x,54)
+	buttons[id]=Rect2(x-32,22,64,64)
+	draw_circle(at,30,glass,true,-1,true)
+	glyph(name,at,paper)
+
+func header():
+	var day:bool=s.minute<cfg.sunset
+	panel(Rect2(24,21,170,66),shade,34)
+	var part:float=float(s.minute-cfg.start)/(cfg.sunset-cfg.start) if day else float(s.minute-cfg.sunset)/(cfg.dawn-cfg.sunset)
+	gauge(Vector2(58,54),"sun" if day else "moon",1.0-part,gold if day else frost)
+	label(Vector2(92,65),Sim.clock(s.minute),30)
+	icon_key("mute","quiet" if game.muted else "sound",width-128)
+	icon_key("pause","pause",width-55)
+
+func body(rate:float):
+	var cold:bool=s.warmth<=cfg.wake_at
+	var heat_color:=frost if cold else gold
+	var at:=Vector2(55,125)
+	panel(Rect2(24,95,268,60),shade,32)
+	gauge(at,"warm",s.warmth/100.0,heat_color)
+	label(Vector2(89,133),s.state_name(),22,heat_color)
+	var sign_y:=1 if rate>0 else -1
+	var tip:=Vector2(150,125)
+	if absf(rate)>0.05 and (rate>0 or s.warmth<100):
+		draw_line(tip+Vector2(0,-8*sign_y),tip+Vector2(0,8*sign_y),heat_color,2.8,true)
+		for side in [-1,1]: draw_line(tip+Vector2(6*side,2*sign_y),tip+Vector2(0,8*sign_y),heat_color,2.8,true)
+	else: draw_line(tip-Vector2(6,0),tip+Vector2(6,0),heat_color,2.6)
+	gauge(Vector2(196,125),"water",s.wet,frost)
+	gauge(Vector2(257,125),"energy",s.stamina/100.0,moss if s.stamina>=cfg.tired_at else alert)
+	if s.phase!=Phase.FIELD: return
+	var load_count:int=s.pack.x+s.pack.y+s.pack.z
+	panel(Rect2(24,164,268,58),shade,30)
+	glyph("pack",Vector2(55,193),alert if load_count==cfg.capacity else paper,0.91)
+	for i in 3:
+		var left:=100+64*i
+		glyph(MATERIAL_ICONS[i],Vector2(left,193),[gold,moss,paper][i],0.8)
+		label(Vector2(left+17,201),str(s.pack[i]),21)
+	if not game.task:
+		buttons["status"]=Rect2(24,21,268,264 if s.fire_end else 201)
+	if s.fire_end:
+		panel(Rect2(24,231,227,54),shade,28)
+		glyph("fire",Vector2(54,258),gold if s.flame() else muted,0.88)
+		label(Vector2(80,266),"燃至 "+Sim.clock(s.fire_end) if s.flame() else s.fire_name(),20)
+	if s.warmth<=cfg.critical:
+		draw_rect(Rect2(Vector2.ZERO,size),Color(frost,0.48),false,10)
+
+func status_sheet():
+	draw_rect(Rect2(Vector2.ZERO,size),veil)
+	var x:=middle-368
+	var y:=height/2-258
+	panel(Rect2(x,y,736,516),ink,30)
+	label(Vector2(x+42,y+62),"随身手记",31,gold)
+	label(Vector2(x+236,y+59),("日落 " + Sim.clock(cfg.sunset)) if s.minute<cfg.sunset else ("黎明 "+Sim.clock(cfg.dawn)),21)
+	button("close","收起",x+570,y+23,130)
+	var a:=x+44
+	var b:=x+382
+	var rate:float=s.outside_rate()
+	var notes:=["保暖已满" if s.warmth>=100 and rate<=0 else "保暖 %d   每小时 %+.1f" % [roundi(s.warmth),-rate],"衣湿 %d%%   %s" % [roundi(s.wet*100),"可烘衣" if s.wet>0 else "干燥"],"体力 %d   %s" % [roundi(s.stamina),"疲惫" if s.stamina<cfg.tired_at else "充足"]]
+	for i in 3:
+		var row:=y+128+i*55
+		glyph(["warm","water","energy"][i],Vector2(a+14,row),[gold,frost,moss][i])
+		label(Vector2(a+46,row+8),notes[i],22)
+		glyph(MATERIAL_ICONS[i],Vector2(b+16,row),[gold,moss,paper][i])
+		label(Vector2(b+46,row+8),"%s   随身 %d   营地 %d" % [Sim.MATERIAL[i],s.pack[i],s.pile[i]],21)
+	draw_line(Vector2(a,y+281),Vector2(x+692,y+281),rim,1.8)
+	label(Vector2(a,y+326),"背包  %d / %d      %s" % [s.pack.x+s.pack.y+s.pack.z,cfg.capacity,s.wind_label(s.pos)],23,gold)
+	label(Vector2(a,y+381),s.fire_name()+("    "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("    铺位 %+.1f°C" % s.bed_c() if s.stage==5 else ""),23)
+	var hint:="打开山谷图选路，探雪后可比较两处营址。"
+	if s.site>=0:
+		hint="回工地卸料，带上干柴和桦皮就能生火。"
+		if s.stage==5: hint="门火帮助铺位升温，烘干衣物能减少散热。"
+	label(Vector2(a,y+457),hint,21,muted)
+
+func terrain_chart() -> Texture2D:
+	if not charts.has(s.deep):
+		var img:=Image.create(480,336,false,Image.FORMAT_RGB8)
+		for y in img.get_height():
+			for x in img.get_width():
+				var p:Vector2=(Vector2(x,y)/Vector2(img.get_size())*2-Vector2.ONE)*s.boundary
+				var height_m:=Sim.elevation(p)
+				var hue:=chart_low.lerp(chart_high,smoothstep(-0.6,3.2,height_m))
+				var contour:=absf(fposmod(height_m+0.145,0.29)-0.145)
+				hue=hue.lerp(chart_line,0.24*(1-smoothstep(0.005,0.026,contour)))
+				img.set_pixel(x,y,hue)
+		charts[s.deep]=ImageTexture.create_from_image(img)
+	return charts[s.deep]
+
+func atlas():
+	draw_rect(Rect2(Vector2.ZERO,size),veil)
+	var x:=middle-585
+	var y:=height/2-312
+	panel(Rect2(x,y,1170,624),shade,27)
+	var chart:=Rect2(x+25,y+54,748,524)
+	var center:=chart.get_center()
+	var unit:Vector2=chart.size/(s.boundary*2.0)
+	label(Vector2(x+31,y+36),"深谷   /   深入山谷" if s.deep else "浅谷   /   初探林线",21,gold)
+	label(Vector2(x+553,y+36),"北 ↑      西风 →",20,muted)
+	draw_texture_rect(terrain_chart(),chart,false)
+	for t in cfg.forest:
+		if s.in_bounds(t): glyph("pine",center+t*unit,moss,0.74)
+	for r in cfg.rocks:
+		if s.in_bounds(r):
+			var at:Vector2=center+r*unit
+			draw_circle(at,10,rim)
+			draw_circle(at+Vector2(9,3),7,muted)
+			draw_circle(at-Vector2(6,2),8,muted)
+	var pos:Vector2=center+s.pos*unit
+	var last:=pos
+	for point in game.plan:
+		var step:Vector2=center+point*unit
+		draw_line(last,step,gold,4,true)
+		last=step
+	for i in s.stock.size():
+		if s.stock[i]>0:
+			var item:Array=cfg.resources[i]
+			var dot:Vector2=center+item[0]*unit
+			draw_circle(dot,5,[gold,moss,paper][item[1]],true,-1,true)
+	var targets:Dictionary=game.chart_points()
+	for key in targets:
+		var place:Array=targets[key]
+		var at:Vector2=center+place[0]*unit
+		var title:String=place[1]
+		var rich:int=place[2]
+		var active:bool=key==game.choice
+		if rich>=0 and s.discovered.has(rich): title="已探 · "+title
+		var span:=maxf(100,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+32)
+		var left:=clampf(at.x-span/2,chart.position.x+5,chart.end.x-span-5)
+		var top:=at.y-56 if at.y>chart.position.y+63 else at.y+12
+		var rect:=Rect2(left,top,span,44)
+		panel(rect,gold if active else ink,15)
+		label(rect.get_center()+Vector2(0,7),title,20,ink if active else paper,true)
+		draw_circle(at,9,ink)
+		draw_circle(at,6,gold if active else paper)
+		buttons[key]=rect.expand(at).grow(6)
+	draw_circle(pos,13,ink)
+	draw_circle(pos,9,frost)
+	draw_circle(pos,4,paper)
+	label(Vector2(x+31,y+607),"蓝圈是你   ·   点地名选路",18,muted)
+	for i in 3:
+		draw_circle(Vector2(x+462+i*102,y+600),5,[gold,moss,paper][i])
+		label(Vector2(x+475+i*102,y+607),Sim.MATERIAL[i],18,muted)
+	var col:=x+806
+	label(Vector2(col,y+73),"山谷图",34,paper)
+	button("close","收起",x+1014,y+29,128)
+	var sel:Array=targets[game.choice]
+	var index:int=sel[2]
+	label(Vector2(col,y+149),sel[1],29,gold)
+	if index<0:
+		var camp_id:=int(game.choice.right(1))
+		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "到达后探雪"),22)
+		label(Vector2(col,y+234),s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
+	else:
+		var kind:int=cfg.resources[index][1]
+		label(Vector2(col,y+195),"每次 %d %s   ·   余 %d" % [mini(s.stock[index],cfg.rich_yields[index]),Sim.MATERIAL[kind],s.stock[index]],22)
+		var birch:=false
+		for i in s.stock.size():
+			if cfg.resources[i][1]==2 and s.stock[i] and sel[0].distance_to(cfg.resources[i][0])<=cfg.discovery_radius: birch=true
+		label(Vector2(col,y+234),"附近还有白桦可取皮" if birch else "附近未见白桦",21,muted)
+	draw_line(Vector2(col,y+269),Vector2(x+1136,y+269),rim,2)
+	var duration:int=s.path_minutes(game.plan,s.pos)
+	label(Vector2(col,y+320),"步行约 %d 分  ·  %s 到达" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻",22)
+	if game.home_time>=0:
+		label(Vector2(col,y+363),"返营另需约 %d 分" % game.home_time,21,muted)
+	var late:bool=s.minute<cfg.sunset and s.minute+duration+maxi(0,game.home_time)>=cfg.sunset
+	label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration+maxi(0,game.home_time)>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
+	label(Vector2(col,y+471),"行走时耗时，可随时停下",19,muted)
+	button("go","出发",col,y+516,332,true,game.plan.is_empty())

@@ -131,6 +131,7 @@ func thermal_checks():
 
 func _initialize():
 	thermal_checks()
+	route_checks()
 	var s = Sim.new()
 	s.move(Sim.cfg.camps[0])
 	check(s.preview()!="","probe requirement")
@@ -243,3 +244,32 @@ func field_checks():
 	var lost=Sim.new()
 	lost.pass_day(Sim.cfg.dawn-lost.minute)
 	check(lost.result=="严重失温" and lost.minute<Sim.cfg.dawn,"cold outdoors")
+
+func route_checks():
+	for deep in [false,true]:
+		var s=Sim.new(deep)
+		check(s.boundary==Sim.cfg.valley_sizes[int(deep)] and s.in_bounds(s.pos),"start within valley")
+		var total:=0
+		for i in s.stock.size():
+			if s.stock[i]: check(s.in_bounds(Sim.cfg.resources[i][0]),"reachable stock")
+		for key in Sim.cfg.groves:
+			var here:Vector2=Sim.cfg.resources[key][0]
+			if not s.in_bounds(here): continue
+			total+=1
+			var path:PackedVector2Array=s.path_to(here)
+			check(not path.is_empty() and path[-1]==here,"map destination "+str(key))
+			check(s.path_minutes(path,s.pos)>0,"nonzero travel")
+			for i in 2:
+				for face in 4:
+					var back=Sim.new(deep)
+					back.site=i
+					back.facing=face
+					back.pos=here
+					var way:PackedVector2Array=back.path_to(back.approach())
+					check(not way.is_empty(),"return to "+str([i,face,key]))
+		check(total==(5 if deep else 3),"distinct exploration ranges")
+		for rock in Sim.cfg.rocks:
+			if s.in_bounds(rock):
+				check(s.path_to(Sim.cfg.camps[0],rock).size()>0,"can route from uneven ground")
+		s.move(Vector2(50,50))
+		check(s.pos==s.boundary,"movement stays within route")

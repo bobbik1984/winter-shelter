@@ -184,6 +184,92 @@ func check_view():
 			if marker[1]==site: visible=true
 		expect(visible,"visible camp marker "+str(site))
 
+func arrive():
+	for i in 320:
+		game._process(dt)
+		if not game.target.is_finite(): break
+	await frame(2)
+	expect(not game.target.is_finite(),"route reached end")
+
+func select_place(id:String):
+	await click("map")
+	await click(id)
+	expect(game.choice==id and not game.plan.is_empty(),"route selected "+id)
+
+func explore():
+	route="deep"
+	await click("pause")
+	await click("switch")
+	expect(game.s.deep and game.s.site<0 and game.previous.is_empty(),"enter deep valley")
+	var s=game.s
+	await capture("start")
+	await select_place("camp0")
+	await click("go")
+	await frame(4)
+	await click("stop")
+	expect(not game.target.is_finite() and game.trail.is_empty(),"interrupt route")
+	await select_place("camp0")
+	await click("go")
+	await arrive()
+	await click("survey")
+	await click("preview")
+	await click("turn")
+	await click("confirm")
+	await select_place("grove11")
+	await capture("chart")
+	var eta:int=s.path_minutes(game.plan,s.pos)
+	var start:int=s.minute
+	await click("go")
+	await arrive()
+	expect(s.discovered.has(11) and absi(s.minute-start-eta)<=1,"discover west and verify ETA")
+	await capture("timber")
+	await click("collect")
+	expect(s.pack.x==4,"bonus wood")
+	await harvest(12,1)
+	await click("home")
+	await arrive()
+	await click("unload")
+	expect(s.pile.x==4 and s.pile.z==1,"return from west")
+	await harvest(1,1)
+	await click("map")
+	await click("camp0")
+	await click("go")
+	await arrive()
+	await click("unload")
+	for i in 5: await click("build")
+	await click("fire")
+	await click("dry")
+	await click("status")
+	await capture("notes")
+	await click("close")
+	expect(s.stage==5 and s.flame()>0,"deep site complete")
+	if errors: return
+	await click("bed")
+	await click("sleep")
+	for i in 12:
+		for j in 350:
+			if s.phase!=Phase.SLEEP: break
+			game._process(dt)
+		await frame()
+		if s.phase==Phase.REPORT: break
+		await click("warm" if game.hud.buttons.has("warm") else "rest")
+	print("DEEP ",s.events," finish=",Sim.clock(s.finished)," distance=",s.walked)
+	expect(s.survived(),"deep survival")
+	await capture("report")
+	await click("retry")
+	expect(game.s.deep and game.s.discovered.is_empty() and game.s.stock[11]==Sim.cfg.resources[11][2],"deep retry")
+	for index in [18,13,15,17]:
+		await select_place("grove"+str(index))
+		await click("go")
+		await arrive()
+		expect(game.s.resource()==index and game.s.discovered.has(index),"arrived at "+str(index))
+	await capture("edge")
+	game.retry()
+	await frame(2)
+	await click("pause")
+	await click("switch")
+	expect(not game.s.deep and not game.s.stock[17],"back to shallows")
+
 func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file = "user://ridge-test.cfg"
@@ -193,8 +279,21 @@ func run():
 	for i in 45: await frame()
 	await capture("start")
 	check_view()
+	for key in ["snow","brush","wood","ready"]:
+		expect(game.sounds.samples[key].get_length()>0,"audio cue "+key)
+	await click("mute")
+	expect(game.sounds.quiet and game.valley.wind.stream_paused,"mute all")
+	await click("mute")
+	await click("status")
+	await frame(8)
+	await click("close")
+	await select_place("grove13")
+	await capture("map")
+	expect(not game.hud.buttons.has("grove17") and game.s.minute==Sim.cfg.start,"no cost to inspect")
+	await click("close")
 	await play(0)
 	if not errors: await play(1)
+	if not errors: await explore()
 	if not errors:
 		route = "scout"
 		for i in 2:

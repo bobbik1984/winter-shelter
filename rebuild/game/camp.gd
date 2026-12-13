@@ -9,6 +9,15 @@ var valley = Valley.new()
 var hud = Hud.new()
 var direction := Vector2.ZERO
 var target := Vector2.INF
+var trail:=PackedVector2Array()
+var plan:=PackedVector2Array()
+var navigating:=false
+var arrival:=0
+var home_time:=-1
+var choice:=""
+var map_open:=false
+var stats:=false
+var unlocked:=false
 var stick := -1
 var stick_start := Vector2.ZERO
 var stick_axis := Vector2.ZERO
@@ -20,6 +29,8 @@ var left := 0.0
 var task_span := 0.0
 var night_fraction := 0.0
 var muted := false
+var sounds:=preload("res://foley.gd").new()
+var step_at:=0.0
 var paused := false
 var previous := {}
 var saved := false
@@ -31,6 +42,9 @@ var message := ""
 var message_time := 0.0
 
 func _ready():
+	var file:=ConfigFile.new()
+	if file.load(record_file)==OK: unlocked=file.get_value("ridge","deep",false)
+	add_child(sounds)
 	add_child(valley)
 	valley.prepare()
 	var canvas := CanvasLayer.new()
@@ -61,9 +75,65 @@ func context() -> String:
 	if s.pack != Vector3i.ZERO: return "unload"
 	return "build" if s.stage<5 else "bed"
 
+func chart_points() -> Dictionary:
+	var points:={}
+	for i in 2:
+		if s.site>=0 and s.site!=i: continue
+		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else ["林边","坡脚"][i],-1]
+	for index in cfg.groves:
+		if s.in_bounds(cfg.resources[index][0]):
+			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
+	return points
+
+func choose(id:String):
+	choice=id
+	var place:Array=chart_points()[id]
+	var dest:Vector2=place[0]
+	if place[2]>=0:
+		dest+=Vector2.DOWN*cfg.pickup_distance
+	plan=s.path_to(dest)
+	home_time=-1
+	if s.site>=0 and place[2]>=0:
+		var home:PackedVector2Array=s.path_to(s.approach(),dest)
+		if not home.is_empty(): home_time=s.path_minutes(home,dest)
+
+func depart(points:PackedVector2Array):
+	reset_input()
+	map_open=false
+	if points.is_empty():
+		tell("路被挡住了，换个落脚点")
+		return
+	navigating=true
+	arrival=s.minute+s.path_minutes(points,s.pos)
+	trail=points.duplicate()
+	target=trail[0]
+	trail.remove_at(0)
+	message_time=0
+
 func activate(id:String):
+	if id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and s.minute==cfg.start and not task)):
+		paused=false
+		retry(true)
+		return
+	if map_open or stats:
+		if id in ["close","pause","map","status"]:
+			map_open=false
+			stats=false
+		elif map_open and id in chart_points(): choose(id)
+		elif map_open and id=="go": depart(plan)
+		return
+	if s.phase==Phase.FIELD and not task and not paused:
+		if id in ["map","status","stop","home"]:
+			reset_input()
+			if id=="status": stats=true
+			if id=="map":
+				map_open=true
+				choose("camp"+str(maxi(s.site,0)))
+			if id=="home" and s.site>=0: depart(s.path_to(s.approach()))
+			return
 	if id=="mute":
 		muted = not muted
+		sounds.silence(muted)
 		valley.wind.stream_paused = muted
 		return
 	if id=="pause":
@@ -106,6 +176,7 @@ func activate(id:String):
 			elif id=="preview": tell(s.preview())
 			elif id=="unload":
 				s.unload()
+				sounds.cue("brush")
 				tell("材料已放在营地")
 			elif id=="fire": tell(s.kindle())
 			else: tell(s.prepare(id))
@@ -138,18 +209,22 @@ func activate(id:String):
 	valley.wind.stream_paused = muted
 
 func reset_input():
+	navigating=false
+	trail.clear()
 	target = Vector2.INF
 	stick = -1
 	drag = -1
 	stick_axis = Vector2.ZERO
 	direction = Vector2.ZERO
 
-func retry():
-	if saved:
+func retry(switch_valley:=false):
+	if switch_valley: previous={}
+	elif saved:
 		previous = {"site":s.site,"low":s.low,"wakes":s.wakes,"result":s.result,"stage":s.stage,
 			"facing":s.facing,"pad":s.padded,"wet":s.wet,"finished":s.finished}
-	s = Sim.new()
+	s = Sim.new(not s.deep if switch_valley else s.deep)
 	saved = false
+	step_at=0.0
 	details = false
 	night_fraction = 0.0
 	reset_input()
@@ -159,7 +234,8 @@ func retry():
 	valley.last_step = Vector2.INF
 	valley.update(s,0,direction,"")
 	valley.wind.stream_paused = muted
-	tell("回到同一片山谷  ·  风和物资与上次相同")
+	if switch_valley: tell("深入山谷  ·  这次从南坡出发" if s.deep else "回到浅谷")
+	else: tell("回到同一片山谷  ·  风和物资与上次相同")
 
 func record():
 	if saved: return
@@ -168,14 +244,18 @@ func record():
 	var path := record_file
 	record.load(path)
 	record.set_value("ridge","runs",int(record.get_value("ridge","runs",0))+1)
+	if s.survived():
+		sounds.cue("ready")
+		unlocked=true
+		record.set_value("ridge","deep",true)
 	if s.rest_minutes>0:
-		var key:String = Sim.NAMES[s.site]
+		var key:String = ("深谷" if s.deep else "")+Sim.NAMES[s.site]
 		record.set_value("best",key,maxf(s.low,record.get_value("best",key,0.0)))
 	if record.save(path)!=OK: tell("本机记录写入失败")
 
 func _process(dt):
 	message_time -= dt
-	if not paused:
+	if not paused and not map_open and not stats:
 		if s.phase==Phase.FIELD:
 			var prior:int=s.minute
 			field(dt)
@@ -202,8 +282,14 @@ func field(dt:float):
 		if left <= 0:
 			match task:
 				"survey": tell(s.survey())
-				"build": tell(s.build())
-				"collect": tell(s.collect())
+				"build":
+					var prior:int=s.stage
+					tell(s.build())
+					if s.stage>prior: sounds.cue("ready" if s.stage==5 else "brush")
+				"collect":
+					var chop:bool=s.chopping(s.resource())
+					tell(s.collect())
+					sounds.cue("wood" if chop else "brush")
 				"bask","dry","shield","watch": tell(s.prepare(task))
 			task = ""
 		return
@@ -211,10 +297,17 @@ func field(dt:float):
 			float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
 	if stick>=0: axis = stick_axis
 	if axis.length()>0.1:
+		navigating=false
+		trail.clear()
 		target = Vector2.INF
 		direction = axis.limit_length().rotated(-valley.yaw)
 	elif target.is_finite():
-		if s.pos.distance_to(target)<0.08: target=Vector2.INF
+		while s.pos.distance_to(target)<0.08 and not trail.is_empty():
+			target=trail[0]
+			trail.remove_at(0)
+		if s.pos.distance_to(target)<0.08:
+			target=Vector2.INF
+			navigating=false
 		else: direction = s.pos.direction_to(target)
 	if Input.is_key_pressed(KEY_Q): valley.yaw += dt*1.8
 	if Input.is_key_pressed(KEY_E): valley.yaw -= dt*1.8
@@ -231,15 +324,32 @@ func field(dt:float):
 				if direction.dot(tangent)<0: tangent = -tangent
 				var stride := step if target.is_finite() else step * absf(direction.dot(tangent))
 				to = center+(normal*radius+tangent*stride).normalized()*(radius+0.01)
+		var prior:Vector2=s.pos
+		var reserve:float=s.warmth
 		s.move(to)
+		if s.walked>=step_at and not prior.is_equal_approx(s.pos):
+			sounds.cue("snow")
+			step_at=s.walked+cfg.step_sound_distance
+		if navigating and reserve>cfg.critical and s.warmth<=cfg.critical:
+			reset_input()
+			tell("极冷，已停下  ·  尽快回火边")
+		if prior.is_equal_approx(s.pos):
+			reset_input()
+			tell("已到谷边，打开地图选路")
+		var found:String=s.discover()
+		if found:
+			tell("发现  "+found)
+			sounds.cue("ready")
 
 func aim(p:Vector2):
+	navigating=false
 	var ray:Vector3 = valley.camera.project_ray_normal(p)
 	var origin:Vector3 = valley.camera.project_ray_origin(p)
 	if ray.y>=-0.01: return
 	var point := origin
 	for i in 6: point = origin+ray*((Sim.elevation(Vector2(point.x,point.z))-origin.y)/ray.y)
-	target = Vector2(point.x,point.z).clamp(-cfg.boundary,cfg.boundary)
+	trail.clear()
+	target = Vector2(point.x,point.z).clamp(-s.boundary,s.boundary)
 	for entry in hud.landmarks:
 		if p.distance_to(entry[0]) < 40:
 			target = entry[1]
@@ -259,9 +369,11 @@ func pointer(id:int, p:Vector2, pressed:bool):
 				return
 		for rect in hud.disabled:
 			if rect.has_point(p): return
-		if paused or s.phase!=Phase.FIELD or task: return
+		if paused or map_open or stats or s.phase!=Phase.FIELD or task: return
 		if p.x<hud.size.x*0.32 and p.y>hud.size.y*0.58 and id!=99:
 			stick=id
+			navigating=false
+			trail.clear()
 			stick_start=p
 			stick_axis=Vector2.ZERO
 			target=Vector2.INF
@@ -286,11 +398,13 @@ func motion(id:int,p:Vector2,relative:Vector2):
 
 func _input(event):
 	if not is_node_ready(): return
+	if (map_open or stats) and event is InputEventMouseButton and event.button_index!=MOUSE_BUTTON_LEFT: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
 				if s.phase in [Phase.BED,Phase.PREVIEW] and not paused: activate("back")
 				else: activate("pause")
+			KEY_TAB: activate("map")
 			KEY_M: activate("mute")
 			KEY_SPACE,KEY_ENTER:
 				if s.phase==Phase.SLEEP: activate("up")

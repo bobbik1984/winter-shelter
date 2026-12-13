@@ -50,9 +50,103 @@ var cold_pending := false
 var rest_minutes := 0
 var walked := 0.0
 
-func _init():
-	for point in cfg.resources:
-		stock.append(point[2])
+var deep := false
+var boundary:Vector2
+var discovered := {}
+var trail_grid := AStarGrid2D.new()
+var grid_site := -2
+
+func _init(far:=false):
+	deep=far
+	boundary=cfg.valley_sizes[int(deep)]
+	if deep: pos=cfg.pass_spawn
+	for i in cfg.resources.size():
+		var point:Array=cfg.resources[i]
+		var count:int=cfg.sparse_stock.get(i,point[2]) if deep else point[2]
+		stock.append(count if in_bounds(point[0]) else 0)
+
+func in_bounds(p:Vector2) -> bool:
+	return absf(p.x)<=boundary.x and absf(p.y)<=boundary.y
+
+func survived() -> bool:
+	return phase==Phase.REPORT and minute==cfg.dawn and warmth>cfg.critical
+
+func discover() -> String:
+	for i in cfg.groves:
+		if not discovered.has(i) and in_bounds(cfg.resources[i][0]) and pos.distance_to(cfg.resources[i][0])<=cfg.discovery_radius:
+			discovered[i]=minute
+			note("发现"+cfg.groves[i])
+			return cfg.groves[i]+"  ·  每次可取 "+str(cfg.rich_yields[i])+MATERIAL[cfg.resources[i][1]]
+	return ""
+
+# A grid is built once per camp placement. Only solid cores block automatic walking.
+func _prepare_grid():
+	if grid_site==site: return
+	grid_site=site
+	var extent:=Vector2i(boundary/cfg.route_cell)
+	trail_grid.region=Rect2i(-extent,extent*2+Vector2i.ONE)
+	trail_grid.cell_size=Vector2.ONE*cfg.route_cell
+	trail_grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	trail_grid.update()
+	trail_grid.fill_solid_region(trail_grid.region,false)
+	for rock in cfg.rocks: _block(rock,cfg.crag_clearance)
+	for tree in cfg.forest: _block(tree,cfg.tree_clearance)
+	if site>=0: _block(cfg.camps[site],cfg.clearance[site]+cfg.route_cell*0.3)
+
+func _block(center:Vector2,radius:float):
+	var mid:=Vector2i((center/cfg.route_cell).round())
+	var n:=ceili(radius/cfg.route_cell)
+	for x in range(-n,n+1):
+		for y in range(-n,n+1):
+			var cell:=mid+Vector2i(x,y)
+			if trail_grid.is_in_boundsv(cell) and center.distance_to(Vector2(cell)*cfg.route_cell)<radius:
+				trail_grid.set_point_solid(cell)
+
+func path_to(destination:Vector2,from:Vector2=Vector2.INF) -> PackedVector2Array:
+	_prepare_grid()
+	var origin:=pos if not from.is_finite() else from
+	var start:=Vector2i((origin/cfg.route_cell).round())
+	var goal:=Vector2i((destination/cfg.route_cell).round())
+	if not trail_grid.is_in_boundsv(goal): return PackedVector2Array()
+	if site>=0 and destination.is_equal_approx(approach()):
+		# Round the landing outward so the route never ends inside the wall.
+		var normal:Vector2=cfg.camps[site].direction_to(destination)
+		goal=Vector2i((cfg.camps[site]/cfg.route_cell).round())+Vector2i(normal.round())*ceili(cfg.clearance[site]/cfg.route_cell+0.3)
+	# A direct tap or joystick can stop inside a decorative rock. Exit at the nearest open cell.
+	var path:=PackedVector2Array()
+	if site>=0 and destination.is_equal_approx(approach()) and origin.distance_to(destination)<0.08: return PackedVector2Array([origin])
+	if trail_grid.is_point_solid(start):
+		var best:=INF
+		var exit_cell:=start
+		var reach:=ceili((cfg.crag_clearance+cfg.route_cell)/cfg.route_cell)
+		for x in range(-reach,reach+1):
+			for y in range(-reach,reach+1):
+				var cell:=start+Vector2i(x,y)
+				if not trail_grid.is_in_boundsv(cell) or trail_grid.is_point_solid(cell): continue
+				var distance:=Vector2(cell-start).length_squared()
+				if distance<best:
+					best=distance
+					exit_cell=cell
+		path=trail_grid.get_point_path(exit_cell,goal)
+		if path.size()>1: path.insert(0,origin)
+	else: path=trail_grid.get_point_path(start,goal)
+	if path.is_empty(): return path
+	if path.size()>1: path.remove_at(0)
+	# Skip intermediate cells on straight stretches so walking speed stays constant.
+	for j in range(path.size()-2,0,-1):
+		if (path[j]-path[j-1]).is_equal_approx(path[j+1]-path[j]): path.remove_at(j)
+	if site>=0 and destination.is_equal_approx(approach()):
+		path.append(destination)
+	else: path[-1]=destination
+	return path
+
+func path_minutes(path:PackedVector2Array,origin:Vector2) -> int:
+	var distance:=0.0
+	for point in path:
+		distance+=origin.distance_to(point)
+		origin=point
+	return ceili(distance*cfg.travel_minutes)
+
 
 static func clock(value:int) -> String:
 	return "%02d:%02d" % [floori(value / 60.0) % 24, value % 60]
@@ -67,7 +161,10 @@ static func items(count:Vector3i) -> String:
 static func elevation(p:Vector2) -> float:
 	# Analytic ridge and drift surface shared by survey and mesh sampling.
 	var ridge := 1.5 * exp(-pow((p.x - 7.0) / 5.2, 2) - pow((p.y + 5.3) / 3.6, 2))
-	return ridge + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
+	var shape:Vector3=cfg.ridge_profile
+	var freq:Vector3=cfg.ridge_frequency
+	var hills:=smoothstep(cfg.relief_start,cfg.relief_end,p.length())*(shape.x+shape.y*sin(p.x*freq.x)+shape.z*sin(p.y*freq.y+freq.z*p.x))
+	return ridge + hills + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
 
 static func depth(p:Vector2) -> float:
 	return cfg.base_depth + cfg.drift_depth * exp(-p.distance_squared_to(cfg.camps[1]) / cfg.drift_extent_squared) + cfg.depth_variation * cos(p.y)
@@ -96,7 +193,7 @@ func resource() -> int:
 
 func move(to:Vector2):
 	if phase != Phase.FIELD: return
-	to = to.clamp(-cfg.boundary,cfg.boundary)
+	to = to.clamp(-boundary,boundary)
 	var length := pos.distance_to(to)
 	walked += length
 	fraction += length * cfg.travel_minutes
@@ -133,7 +230,7 @@ func shelter_at(p:Vector2) -> Dictionary:
 		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow))
 	for i in stock.size():
 		var item:Array=cfg.resources[i]
-		if item[1]==2:
+		if item[1]==2 and in_bounds(item[0]) and not (deep and cfg.sparse_stock.get(i,-1)==0):
 			cover["林木"]=maxf(cover["林木"],shadow(p,item[0],cfg.birch_shadow))
 		elif standing(i):
 			cover["枯树"]=maxf(cover["枯树"],shadow(p,item[0],cfg.snag_shadow))
@@ -299,7 +396,7 @@ func collect() -> String:
 	if i < 0 or phase != Phase.FIELD: return "走近枯木、干草或白桦"
 	var kind:int = cfg.resources[i][1]
 	var room:int = cfg.capacity - pack.x - pack.y - pack.z
-	var amount := mini(room, mini(stock[i], cfg.bundles[kind]))
+	var amount := mini(room, mini(stock[i], cfg.rich_yields.get(i,cfg.bundles[kind])))
 	if amount <= 0: return "背包满了，回营地卸料"
 	var spent:=harvest_time(i)
 	var felled:=standing(i)

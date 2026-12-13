@@ -260,7 +260,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 		markers[i].visible = s.probes.has(i) and (s.site<0 or (s.site==i and not s.stage and s.phase!=Sim.Phase.PREVIEW))
 	for i in supplies.size():
 		var tree:MeshInstance3D=supplies[i]
-		tree.visible=s.stock[i]>0 or cfg.resources[i][1]==2
+		tree.visible=s.stock[i]>0 or (cfg.resources[i][1]==2 and s.in_bounds(cfg.resources[i][0]) and not (s.deep and cfg.sparse_stock.get(i,-1)==0))
 		if i in cfg.snags and tree.visible:
 			if s.standing(i):
 				tree.rotation=Vector3.ZERO
@@ -351,6 +351,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 	snow.direction=Vector3(-cfg.wind_from.x*gust,-0.79,-cfg.wind_from.y*gust).normalized()
 	snow.position = p+Vector3(-6,6,0)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
+	follow=lerpf(follow,1.0,smoothstep(cfg.camera_follow_start,cfg.camera_follow_full,s.pos.length()))
 	var aim := p*follow+Vector3(0,0.45,-0.85)
 	if s.phase == Sim.Phase.PREVIEW: aim = shelter.position + Vector3.UP*0.6
 	var pitch := deg_to_rad(cfg.field_pitch_deg)
