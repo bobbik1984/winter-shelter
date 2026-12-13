@@ -118,7 +118,7 @@ func prepare():
 	land.build()
 	for i in 2:
 		var p:Vector3 = world(cfg.camps[i])
-		# A short survey pennant marks a possible camp, never the measured depth.
+		# A survey pennant is placed only by a completed sounding.
 		limb(p,p+Vector3.UP*1.55,0.035,0.027,Color("634739"))
 		triangle(p+Vector3.UP*1.52,p+Vector3(0.56,1.39,0.08),p+Vector3.UP*1.25,Color("d64c1e"))
 		markers.append(finish(self))
@@ -216,7 +216,6 @@ func refresh(s):
 	seen = key
 	if shelter: shelter.queue_free()
 	shelter = null
-	for i in 2: markers[i].visible = s.site != i or (s.stage==0 and s.phase!=Sim.Phase.PREVIEW)
 	if s.site < 0: return
 	shelter = model(s.site,false)
 	add_child(shelter)
@@ -257,8 +256,24 @@ func update(s,dt:float,motion:Vector2,action:String):
 	time += dt
 	hiker.set_body_state(s.warmth,motion.length()>0 or not action.is_empty())
 	refresh(s)
-	for i in supplies.size(): supplies[i].visible = s.stock[i]>0
-	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE,Sim.Phase.REPORT] and s.stage == 5
+	for i in 2:
+		markers[i].visible = s.probes.has(i) and (s.site<0 or (s.site==i and not s.stage and s.phase!=Sim.Phase.PREVIEW))
+	for i in supplies.size():
+		var tree:MeshInstance3D=supplies[i]
+		tree.visible=s.stock[i]>0 or cfg.resources[i][1]==2
+		if i in cfg.snags and tree.visible:
+			if s.standing(i):
+				tree.rotation=Vector3.ZERO
+				tree.scale.y=1
+			else:
+				var line:Vector2=cfg.snags[i].normalized()
+				var length:float=3.43*minf(1.0,float(s.stock[i])/maxi(1,cfg.resources[i][2]-cfg.bundles.x))
+				var tip:=world(cfg.resources[i][0]+line*length)
+				var tilt:=atan2(length,tip.y+0.12-tree.position.y)
+				var incline:=acos(clampf(tree.basis.y.normalized().y,-1,1))
+				tree.rotation=Vector3(move_toward(incline,tilt,dt*(1.5+incline*5)),atan2(line.x,line.y),0)
+				tree.scale.y=maxf(0.01,length/3.43)
+	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE] or (s.phase==Sim.Phase.REPORT and s.asleep>0 and inside)
 	if sleeping and not inside: rest(s)
 	if not sleeping and inside: exit_rest()
 	var darkness := smoothstep(cfg.sunset-25,cfg.sunset+cfg.clear_sky_after,s.minute)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,s.minute))
@@ -325,7 +340,15 @@ func update(s,dt:float,motion:Vector2,action:String):
 			last_step = s.pos
 			if tracks.size()>90: tracks.pop_front().queue_free()
 	hiker.set_load(s.pack.x,s.pack.y)
-	hiker.set_motion(motion.length()*cfg.pace,action=="survey",action in ["build","collect"],"Chop" if action=="collect" else "Dig")
+	var resource:int=s.resource() if action=="collect" else -1
+	var chop:bool=s.chopping(resource)
+	if resource>=0:
+		var aim_at:Vector2=cfg.resources[resource][0]-s.pos
+		hiker.rotation.y=atan2(aim_at.x,aim_at.y)
+	hiker.set_motion(motion.length()*cfg.pace,action=="survey" or (resource>=0 and not chop),action=="build" or chop,"Chop" if chop else "Dig")
+	var gust:float=s.local_wind(s.pos)
+	wind.volume_db=lerpf(-19,-8,gust)
+	snow.direction=Vector3(-cfg.wind_from.x*gust,-0.79,-cfg.wind_from.y*gust).normalized()
 	snow.position = p+Vector3(-6,6,0)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	var aim := p*follow+Vector3(0,0.45,-0.85)

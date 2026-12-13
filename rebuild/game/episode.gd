@@ -108,18 +108,76 @@ func move(to:Vector2):
 func tending() -> bool:
 	return asleep > 0 and phase == Phase.FIELD
 
+# [GAME] Sample the uphill horizon and the lee of actual near-field objects.
+# Cache only a few recent points (fire, bed, walker). Invalidate on felling.
+var breeze := {}
+var watch_time := 0
+
+func shadow(p:Vector2, obstacle:Vector2, shape:Vector3) -> float:
+	var delta:=obstacle-p
+	var along:=delta.dot(cfg.wind_from)
+	if along<=0 or along>=shape.x: return 0
+	return shape.z*(1.0-along/shape.x)*(1.0-smoothstep(0.0,shape.y,absf(delta.cross(cfg.wind_from))))
+
+func shelter_at(p:Vector2) -> Dictionary:
+	if breeze.has(p): return breeze[p]
+	var rise:=0.0
+	var height:=elevation(p)
+	for i in range(1,cfg.slope_samples+1):
+		var d:float=i*cfg.slope_stride
+		rise=maxf(rise,(elevation(p+cfg.wind_from*d)-height)/(1.0+d))
+	var cover:={"雪坡":minf(1,rise*cfg.slope_shelter),"林木":0.0,"岩堆":0.0,"枯树":0.0}
+	for tree in cfg.forest:
+		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
+	for rock in cfg.rocks:
+		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow))
+	for i in stock.size():
+		var item:Array=cfg.resources[i]
+		if item[1]==2:
+			cover["林木"]=maxf(cover["林木"],shadow(p,item[0],cfg.birch_shadow))
+		elif standing(i):
+			cover["枯树"]=maxf(cover["枯树"],shadow(p,item[0],cfg.snag_shadow))
+	var strongest:=0.0
+	var source:="开阔"
+	var strength:=1.0
+	for key in cover:
+		strength*=1.0-cover[key]
+		if cover[key]>strongest:
+			source=key
+			strongest=cover[key]
+	var result_at:={"wind":maxf(cfg.min_wind,strength),"source":source}
+	if breeze.size()>32: breeze.clear()
+	breeze[p]=result_at
+	return result_at
+
+func local_wind(p:Vector2) -> float:
+	return shelter_at(p).wind
+
+func wind_label(p:Vector2) -> String:
+	var cut:=roundi(100*(1-local_wind(p)))
+	return "%s挡风 %d%%" % [shelter_at(p).source,cut] if cut else "迎风开阔"
+
 func wind() -> float:
-	return exposure() * (cfg.baffle_factor if shielded else 1.0)
+	return exposure()*local_wind(cfg.camps[site])*(cfg.baffle_factor if shielded else 1.0)
+
+func fire_wind() -> float:
+	var wall:=0.0
+	if stage>=cfg.wall_stage or phase==Phase.PREVIEW:
+		wall=maxf(0,1-2*exposure())*cfg.wall_shelter
+	return local_wind(hearth())*(1.0-wall)*(cfg.baffle_factor if shielded else 1.0)
+
+func burn_span() -> int:
+	return roundi((cfg.extra_log if fire_end else cfg.fire_minutes)*(1.0-fire_wind()*cfg.fuel_wind_cost))
 
 func hearth() -> Vector2:
 	var axis := Vector2.DOWN.rotated(-facing * PI / 2)
 	return cfg.camps[site]+axis*cfg.fire_distance[site]+axis.rotated(PI/2)*cfg.fire_offset
 
 func near_fire() -> bool:
-	return stage == 5 and pos.distance_to(hearth()) <= cfg.fire_reach
+	return site >= 0 and pos.distance_to(hearth()) <= cfg.fire_reach
 
 func at_camp() -> bool:
-	return stage == 5 and (nearby()==site or near_fire())
+	return site >= 0 and (nearby()==site or near_fire())
 
 func state_name() -> String:
 	if warmth <= cfg.critical: return "极冷"
@@ -130,8 +188,9 @@ func state_name() -> String:
 func power(at:int) -> float:
 	if not fire_end: return 0.0
 	if at >= fire_end: return cfg.ember_power if at < fire_end+cfg.ember_minutes else 0.0
-	if at < hot_until: return cfg.blaze_power
-	return cfg.low_power if fire_end-at <= cfg.low_fire_minutes else 1.0
+	var yield_factor:float=1.0-fire_wind()*cfg.heat_wind_cost
+	if at < hot_until: return cfg.blaze_power*yield_factor
+	return yield_factor*(cfg.low_power if fire_end-at <= cfg.low_fire_minutes else 1.0)
 
 func fire_name() -> String:
 	if not fire_end: return "未点火"
@@ -159,19 +218,19 @@ func tick_clock():
 	minute+=1
 	if minute==fire_end: note("门火转为余烬")
 	if fire_end and minute==fire_end+cfg.ember_minutes: note("余烬熄灭")
-	if asleep and site==1 and minute>=cfg.snow_event and not vent_due:
+	if stage==5 and site==1 and minute>=cfg.snow_event and not vent_due:
 		blocked=true
 		vent_due=true
 		note("积雪堵口")
 
 func outside_rate(action:String="") -> float:
 	var rate:float=cfg.nighttime_loss if minute>=cfg.sunset else cfg.daytime_loss
-	rate+=wet*cfg.wet_loss
+	rate+=wet*cfg.wet_loss+cfg.field_chill*local_wind(pos)
 	if action=="walk": rate-=cfg.movement_heat
 	if action in ["work","collect"]: rate-=cfg.effort_heat
 	if near_fire() and power(minute)>0:
 		var boost:float=cfg.bask_gain if action in ["bask","dry","kindle"] else cfg.fireside_gain
-		rate-=boost*power(minute)
+		rate-=(cfg.watch_gain if action=="watch" else boost)*power(minute)
 	return rate
 
 func track_low(f:Dictionary):
@@ -182,9 +241,13 @@ func track_low(f:Dictionary):
 
 func pass_day(cost:int,action:String=""):
 	for i in cost:
+		if phase==Phase.REPORT: return
 		var rate:=outside_rate(action)
 		if action in ["walk","work","collect"]:
 			stamina=maxf(0,stamina-cfg.stamina_cost)
+		elif action=="watch":
+			watch_time+=1
+			stamina=maxf(0,stamina-cfg.watch_cost)
 		elif action in ["bask","dry"]:
 			stamina=minf(100,stamina+cfg.rest_recovery)
 		if action=="dry": wet=maxf(0,wet-1.0/cfg.dry_minutes)
@@ -192,21 +255,15 @@ func pass_day(cost:int,action:String=""):
 		warmth=clampf(warmth-rate/60.0,0,100)
 		if rate<0: warmed_outside+=warmth-before
 		tick_clock()
-		if asleep:
-			if warmth<low:
-				track_low({"minute":minute,"heat":"在营地外活动","cause":"夜间外出","rate":rate,"fire":0.0})
-			if warmth<=0:
-				end("严重失温")
-				return
-			if minute>=cfg.dawn:
-				finish_night()
-				return
-	if not asleep and minute>=cfg.deadline and phase==Phase.FIELD:
-		if stage<5: end("未能完工")
-		else:
-			pos=approach()
-			unload()
-			phase=Phase.BED
+		if minute==cfg.nightfall: note("入夜，仍可行动")
+		if asleep or minute>=cfg.sunset or warmth<=cfg.wake_at:
+			track_low({"minute":minute,"heat":fire_name() if near_fire() else "远离火源","cause":"夜间外出","rate":rate,"fire":0.0})
+		if warmth<=0:
+			end("严重失温")
+			return
+		if minute>=cfg.dawn:
+			finish_night()
+			return
 
 func survey() -> String:
 	if phase != Phase.FIELD: return ""
@@ -214,8 +271,28 @@ func survey() -> String:
 	var point:Vector2 = cfg.camps[i] if i >= 0 else pos
 	if i >= 0: probes[i] = depth(point)
 	pass_day(cfg.survey_minutes)
-	return "雪深 %.2f 米   坡度 %.0f°  ·  %s" % [depth(point),slope(point),
-		"走近旗边查看营址" if i < 0 else (NAMES[i]+"可建" if site<0 else ("已扎营" if i==site else "本局已在另一处扎营"))]
+	return "%.2f 米  ·  坡度 %.0f°  ·  %s  ·  %s" % [depth(point),slope(point),wind_label(point),
+		"靠近林边或坡脚" if i < 0 else (NAMES[i]+"可建" if site<0 else ("已扎营" if i==site else "本局已在另一处扎营"))]
+
+func standing(i:int) -> bool:
+	return i in cfg.snags and stock[i]==cfg.resources[i][2]
+
+func chopping(i:int) -> bool:
+	return i>=0 and cfg.resources[i][1]==0 and i not in cfg.twigs
+
+func resource_name(i:int) -> String:
+	if standing(i): return "枯立木"
+	if i in cfg.twigs: return "落枝"
+	return ["倒木","草穗","白桦"][cfg.resources[i][1]]
+
+func harvest_time(i:int) -> int:
+	if i in cfg.snags: return cfg.fell_minutes if standing(i) else cfg.split_minutes
+	return cfg.pick_minutes if i in cfg.twigs else cfg.harvest_minutes
+
+func verb(i:int) -> String:
+	if standing(i): return "伐枯树"
+	if i in cfg.twigs: return "捡落枝"
+	return ["劈倒木","割草穗","取桦皮"][cfg.resources[i][1]]
 
 func collect() -> String:
 	var i := resource()
@@ -224,10 +301,19 @@ func collect() -> String:
 	var room:int = cfg.capacity - pack.x - pack.y - pack.z
 	var amount := mini(room, mini(stock[i], cfg.bundles[kind]))
 	if amount <= 0: return "背包满了，回营地卸料"
+	var spent:=harvest_time(i)
+	var felled:=standing(i)
+	var prior:=local_wind(cfg.camps[site]) if site>=0 else 0.0
 	stock[i] -= amount
+	if felled: breeze.clear()
 	pack[kind] += amount
-	pass_day(cfg.harvest_minutes,"collect")
-	return "+%d %s" % [amount,MATERIAL[kind]]
+	pass_day(spent,"collect")
+	var text:="+%d %s  ·  %d 分" % [amount,MATERIAL[kind],spent]
+	if felled:
+		note("伐倒枯树")
+		text+="  ·  再劈只需 %d 分" % cfg.split_minutes if stock[i] else ""
+		if site>=0 and local_wind(cfg.camps[site])>prior: text+="  ·  营地风变大了"
+	return text
 
 func preview() -> String:
 	var i := nearby()
@@ -293,7 +379,7 @@ func flame() -> int:
 	return maxi(0,fire_end - minute)
 
 func kindle() -> String:
-	if phase!=Phase.FIELD or not at_camp(): return "完工后在门外生火"
+	if phase!=Phase.FIELD or not at_camp(): return "先选址，再到工地生火"
 	unload()
 	var cost:=fuel_cost()
 	var missing:=items((cost-pile).max(Vector3i.ZERO))
@@ -301,18 +387,28 @@ func kindle() -> String:
 	var was:=flame()
 	var prior:=bed_c()
 	pile-=cost
-	fire_end=maxi(minute,fire_end)+(cfg.extra_log if fire_end else cfg.fire_minutes)
+	fire_end=maxi(minute,fire_end)+burn_span()
 	hot_until=minute+cfg.blaze_minutes
 	pos=approach()
 	note(("添柴" if was else "点火")+" · "+str(cost.x)+" 柴")
 	pass_day(cfg.ignition_minutes,"kindle")
+	if stage<5: return "工地火堆可烧至 "+clock(fire_end)+"  ·  可继续施工"
 	return "火至 %s  ·  铺位 %+.1f°C  ·  余 %d 柴" % [clock(fire_end),bed_c()-prior,pile.x]
 
 func prepare(action:String) -> String:
 	if phase!=Phase.FIELD or not at_camp(): return ""
+	if stage<5 and action not in ["bask","dry","watch"]: return ""
+	if action=="watch" and minute<cfg.sunset: return ""
 	unload()
 	var before:=warmth
 	match action:
+		"watch":
+			var span:=mini(cfg.watch_minutes,mini(flame(),cfg.dawn-minute))
+			if span<=0: return "先添柴"
+			pos=approach()
+			note("守火 %d 分" % span)
+			pass_day(span,"watch")
+			return "守火 %d 分  ·  保暖 %+.1f  ·  体力 %d" % [span,warmth-before,roundi(stamina)]
 		"pad":
 			if padded or pile.y<1: return "加铺需要 1 草"
 			pile.y-=1
@@ -334,6 +430,7 @@ func prepare(action:String) -> String:
 			pos=approach()
 			note("烘干衣物" if action=="dry" else "火边取暖")
 			pass_day(span,action)
+			if stage<5: return "保暖 %+.1f  ·  衣湿 %d%%" % [warmth-before,roundi(wet*100)]
 			return "保暖 %+.1f  ·  衣湿 %d%%  ·  铺位 %.1f°C" % [warmth-before,roundi(wet*100),bed_c()]
 		"clear":
 			if blocked:
@@ -426,6 +523,7 @@ func wake(why:String):
 
 func finish_night():
 	if warmth<=cfg.critical: end("严重失温")
+	elif not rest_minutes: end("彻夜未眠")
 	elif wakes>0 or low<cfg.wake_at: end("寒冷生还")
 	else: end("安稳过夜")
 
@@ -513,7 +611,9 @@ func report_facts() -> Dictionary:
 	return last_facts if lowest_facts.is_empty() else lowest_facts
 
 func advice() -> String:
-	if stage < 5: return "先留出施工时间，往返取料也会消耗天光。"
+	if not asleep:
+		if result=="严重失温": return "在外面耗尽了保暖。选址后就能生火，不必等完工。"
+		return "守火撑到了天亮。下次留些时间睡一觉，恢复体力。" if watch_time else "熬到了天亮。进铺位睡一觉能恢复更多体力。"
 	var f := report_facts()
 	match f.get("cause",""):
 		"夜间外出": return "夜里在外面降温很快。先在门边备好柴。"

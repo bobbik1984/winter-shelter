@@ -85,8 +85,9 @@ func thermal_checks():
 		s.pass_day(Sim.cfg.blaze_minutes+Sim.cfg.warm_time*2)
 		var old_heat:float=s.heat
 		var old_end:int=s.fire_end
+		var span:int=s.burn_span()
 		s.kindle()
-		check(s.fire_end==old_end+Sim.cfg.extra_log and s.pile.x==1,"extend fire")
+		check(s.fire_end==old_end+span and s.pile.x==1,"extend fire")
 		check(s.heat>old_heat,"stoking raises stored heat")
 		print("HEAT ",i," cold=",cold," steady=",s.bed_c()-(s.heat-old_heat)/Sim.cfg.heat_per_degree," stoked=",s.bed_c())
 		s.prepare("dry")
@@ -168,10 +169,77 @@ func _initialize():
 	var exposed = route(0,3,true,true,true)
 	var sheltered = route(0,1,true,true,true)
 	check(exposed.minute==sheltered.minute and exposed.facts().rate > sheltered.facts().rate,"windward costs more")
-	var late = Sim.new()
-	late.pass_day(Sim.cfg.deadline-late.minute)
-	check(late.phase==Phase.REPORT and late.stage==0 and late.result=="未能完工","deadline")
+	field_checks()
 	var clean = Sim.new()
 	check(clean.stock[0]==8 and clean.probes.is_empty() and clean.site==-1,"reset")
 	print("RIDGE checks=",checks," failures=",errors)
 	quit(1 if errors else 0)
+
+func field_checks():
+	var s=Sim.new()
+	for i in [0,1]:
+		var late=Sim.new()
+		late.move(Sim.cfg.camps[i])
+		late.survey()
+		late.preview()
+		late.confirm()
+		late.stage=5 if i else 1
+		var log_point:Vector2=Sim.cfg.resources[0][0]
+		late.move(log_point)
+		late.minute=Sim.cfg.nightfall-1
+		late.collect()
+		check(late.phase==Phase.FIELD and late.pos==log_point and late.pack.x==2 and late.pile.x==0,"no forced camp at dusk")
+		late.move(Sim.cfg.camps[i])
+		late.unload()
+		if i:
+			late.prepare("bed")
+			check(late.phase==Phase.BED and not late.asleep,"voluntary bed")
+		else:
+			late.build()
+			check(late.stage==2,"night work")
+	var forecast=Sim.new()
+	forecast.move(Sim.cfg.camps[0])
+	forecast.survey()
+	forecast.preview()
+	forecast.facing=1
+	var lee_span:int=forecast.burn_span()
+	forecast.facing=3
+	var west_span:int=forecast.burn_span()
+	check(lee_span>west_span,"roof protects lee hearth")
+	forecast.facing=1
+	forecast.confirm()
+	forecast.stage=5
+	check(lee_span==forecast.burn_span(),"preview matches fuel")
+	var camp:Vector2=Sim.cfg.camps[0]
+	s.pos=camp
+	var rate:float=s.outside_rate()
+	s.pos=Vector2(-12,0)
+	check(s.outside_rate()>rate,"wind chills walker")
+	var lee:float=s.local_wind(camp)
+	check(lee<s.local_wind(Vector2(-12,0)),"lee vs open")
+	check(s.shelter_at(Vector2(3,-3.85)).source=="岩堆","crag shadow")
+	check(s.shelter_at(Vector2(-6,0.9)).source=="林木","fir shadow")
+	check(s.shelter_at(Vector2(10,-4.15)).source=="雪坡","terrain shadow")
+	s.move(Sim.cfg.resources[9][0])
+	s.collect()
+	print("WIND camp cover ",roundi(100*(1-lee))," felled ",roundi(100*(1-s.local_wind(camp)))," lee burn ",lee_span," west ",west_span)
+	check(not s.standing(9) and s.local_wind(camp)>lee,"snag changes lee")
+	check(s.harvest_time(10)<s.harvest_time(0) and s.harvest_time(0)<s.harvest_time(5),"wood choices")
+	s.move(camp)
+	s.survey()
+	s.preview()
+	s.confirm()
+	s.minute=Sim.cfg.nightfall
+	s.pile=Vector3i(8,0,1)
+	s.prepare("bed")
+	check(s.phase==Phase.FIELD,"no bunk at unfinished site")
+	s.kindle()
+	check(s.flame()>0 and not s.stage,"early fire")
+	for i in 18:
+		if s.phase==Phase.REPORT: break
+		if not s.flame(): s.kindle()
+		s.prepare("watch")
+	check(s.result=="彻夜未眠" and s.minute==Sim.cfg.dawn and s.stamina<30 and not s.asleep,"costly all-night vigil")
+	var lost=Sim.new()
+	lost.pass_day(Sim.cfg.dawn-lost.minute)
+	check(lost.result=="严重失温" and lost.minute<Sim.cfg.dawn,"cold outdoors")

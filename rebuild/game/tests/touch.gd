@@ -57,7 +57,18 @@ func capture(tag:String):
 
 func harvest(i:int,n:int):
 	await walk(Sim.cfg.resources[i][0])
-	for j in n: await click("collect")
+	var standing:bool=game.s.standing(i)
+	for j in n:
+		if standing and not j:
+			tap(game.hud.buttons["collect"].get_center())
+			await frame(6)
+			expect(game.valley.hiker._current=="Chop","swing on snag")
+			await frame(11)
+		else: await click("collect")
+		if standing and not j:
+			await frame(8)
+			expect(game.valley.supplies[i].basis.y.normalized().y<0.3 and not game.s.standing(i),"snag fell")
+			await capture("felled")
 
 func play(site:int):
 	route = ["near","far"][site]
@@ -134,6 +145,9 @@ func play(site:int):
 				expect(s.padded and s.wet==0,"care at night")
 			await capture("care")
 			await click("bed")
+			await click("back")
+			expect(s.phase==Phase.FIELD,"can leave inspection after nightfall")
+			await click("bed")
 			expect(game.valley.inside,"return to bunk")
 			await click("sleep")
 		elif s.blocked: await click("clear")
@@ -163,6 +177,7 @@ func check_view():
 	expect(is_equal_approx(rad_to_deg(atan2(eye.x,eye.z)),Sim.cfg.field_yaw_deg),"opening yaw")
 	expect(is_equal_approx(rad_to_deg(asin(eye.y)),Sim.cfg.field_pitch_deg),"field pitch")
 	expect(is_equal_approx(v.zoom,Sim.cfg.field_distance),"opening distance")
+	for flag in v.markers: expect(not flag.visible,"no preplaced flags")
 	for site in Sim.cfg.camps:
 		var visible:=false
 		for marker in game.hud.landmarks:
@@ -190,6 +205,23 @@ func run():
 		await click("back")
 		expect(game.s.site==-1 and game.s.probes.size()==2,"preview leaves readings intact")
 		await capture("both")
+		for flag in game.valley.markers: expect(flag.visible,"survey adds flag")
+		await click("preview")
+		await click("confirm")
+		await harvest(3,1)
+		await walk(Sim.cfg.resources[10][0])
+		game.s.minute=Sim.cfg.nightfall-1
+		var pos:Vector2=game.s.pos
+		await click("collect")
+		expect(game.s.pos==pos and game.s.phase==Phase.FIELD and game.s.minute>Sim.cfg.nightfall and game.s.pack.x==2,"late gathering preserves control")
+		await capture("dusk")
+		await walk(Sim.cfg.camps[1])
+		await click("fire")
+		expect(game.s.flame()>0 and game.s.stage==0 and not game.hud.buttons.has("bed"),"fire before construction")
+		await capture("watch")
+		await click("watch")
+		await click("build")
+		expect(game.s.watch_time==Sim.cfg.watch_minutes and game.s.stage==1,"watch then work")
 	expect(count>=56 and checks>=78,"complete both routes")
 	print("TOUCH checks=",checks," taps=",count," failures=",errors)
 	game.queue_free()

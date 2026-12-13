@@ -115,7 +115,7 @@ func grove():
 		v.tree_meshes.append(v.surface.commit())
 		v.surface=SurfaceTool.new()
 		v.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var edge:=[Vector2(-9,0.8),Vector2(-8,-4.7),Vector2(-6.2,-4.3),Vector2(-4.9,-6.2),Vector2(-10,5),Vector2(11,-2),Vector2(10.7,3),Vector2(1,-6),Vector2(0,-6.3),Vector2(-1.2,-7),Vector2(5.8,-6.2),Vector2(9.1,-7.2),Vector2(-10.8,-2.0)]
+	var edge:=cfg.forest
 	for i in 200:
 		var p:=Vector2(rand(-25,25),rand(-25,25))
 		if i<edge.size(): p=edge[i]
@@ -146,7 +146,7 @@ func grove():
 				v.limb(start,start+dir(k*2.4)*0.36+U*rand(0.2,0.56),0.035,0.009,BARK)
 
 func crags():
-	for ridge in [Vector2(0.55,-3.85),Vector2(7,-6.65),Vector2(-10,4.8),Vector2(10,4),Vector2(-6,-5),Vector2(-13,-6),Vector2(13,-1)]:
+	for ridge in cfg.rocks:
 		var center:Vector3=v.world(ridge)
 		shade(center,3.65,2.39,0.72)
 		for j in 21:
@@ -175,17 +175,44 @@ func crags():
 	v.finish(v)
 
 func gatherables():
-	for item in cfg.resources:
+	for index in cfg.resources.size():
+		var item:Array=cfg.resources[index]
 		var p:Vector3=v.world(item[0])
 		shade(p,1.25,0.99,0.75)
 		match item[1]:
 			0:
-				for j in 5:
-					var a:=p+Vector3(-0.58+rand(-0.18,0.09),0.11+(j/3)*0.23,(j%3-1)*0.27)
-					log_piece(a,a+Vector3(rand(1.12,1.51),rand(0,0.09),rand(-0.17,0.17)),0.139,j>=2)
-				var stump:=p+Vector3(0.49,0,-0.4)
-				log_piece(stump-U*0.14,stump+U*0.69,0.24)
-				lump(stump+U*0.7,Vector3(0.22,0.05,0.2),WHITE)
+				if index in cfg.snags:
+					log_piece(p-U*0.14,p+U*0.24,0.19)
+					for j in 5:
+						v.limb(p+U*0.12,p+dir(j*1.28)*0.55-U*0.07,0.1,0.035,BARK)
+					v.finish(v)
+					# Separate crown pivot at the break above the permanent stump.
+					v.limb(Vector3.ZERO,U*3.43+X*0.09,0.17,0.046,BARK,true,9)
+					for j in 14:
+						var a:=U*rand(0.44,3.35)+X*0.055
+						var end:=a+dir(j*2.4)*rand(0.28,0.76)+U*rand(-0.12,0.38)
+						v.limb(a,end,0.05,0.013,BARK,true)
+						v.limb(a.lerp(end,0.58),end+X*0.19+U*0.21,0.024,0.005,BARK)
+						if j%3==0: lump(a.lerp(end,0.47)+U*0.05,Vector3(0.14,0.065,0.12),WHITE)
+					var crown:MeshInstance3D=v.finish(v)
+					crown.position=p+U*0.235
+					v.supplies.append(crown)
+					continue
+				if index in cfg.twigs:
+					for j in 5:
+						var a:=point(p+dir(j*2.4)*rand(0.26,1.15))+U*0.04
+						var b:=point(a+dir(j*2.4+rand(0.9,3.4))*rand(0.54,1.08))+U*rand(0.09,0.28)
+						v.limb(a,b,0.052,0.022,BARK)
+						v.limb(a.lerp(b,0.42),b+dir(j)*0.37+U*0.08,0.028,0.007,BARK)
+				else:
+					var a:=point(p-X*1.2+Z*0.38)+U*0.13
+					var b:=point(p+X*1.38-Z*0.45)+U*0.17
+					log_piece(a,b,0.19,true)
+					for j in 12:
+						var base:=a.lerp(b,rand(0.05,0.92))
+						var end:=base+dir(j*2.4)*rand(0.28,0.8)+U*rand(0.12,0.43)
+						v.limb(base,end,0.056,0.017,BARK,true)
+						v.limb(base.lerp(end,0.62),end+Z*0.2+U*0.08,0.026,0.007,BARK)
 			1:
 				for j in 44:
 					var d:=dir(j*2.4)

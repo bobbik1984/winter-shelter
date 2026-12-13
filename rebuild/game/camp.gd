@@ -17,6 +17,7 @@ var drag_start := Vector2.ZERO
 var dragged := false
 var task := ""
 var left := 0.0
+var task_span := 0.0
 var night_fraction := 0.0
 var muted := false
 var paused := false
@@ -47,7 +48,7 @@ func tell(text:String):
 
 func context() -> String:
 	if s.phase != Phase.FIELD: return ""
-	if s.at_camp() and s.near_fire() and s.pos.distance_to(s.approach())<cfg.range_m:
+	if s.stage==5 and s.near_fire() and s.pos.distance_to(s.approach())<cfg.range_m:
 		return "unload" if s.pack!=Vector3i.ZERO else "bed"
 	var i:int = s.resource()
 	var nearby:int = s.nearby()
@@ -83,7 +84,7 @@ func activate(id:String):
 		return
 	if id=="back":
 		if s.phase == Phase.PREVIEW: s.cancel()
-		elif s.phase == Phase.BED and (s.asleep or s.minute<cfg.deadline): s.phase = Phase.FIELD
+		elif s.phase == Phase.BED: s.phase = Phase.FIELD
 		details = false
 		valley.update(s,0,Vector2.ZERO,"")
 		return
@@ -91,9 +92,17 @@ func activate(id:String):
 	reset_input()
 	match s.phase:
 		Phase.FIELD:
-			if id in ["collect","build","survey","bask","dry","shield"]:
+			if id in ["collect","build","survey","bask","dry","shield","watch"]:
 				task = id
-				left = 1.15 if id == "build" else 0.64
+				task_span = cfg.work_seconds if id == "build" else cfg.gather_seconds
+				if id=="collect":
+					var i:int=s.resource()
+					if i<0 or s.pack.x+s.pack.y+s.pack.z>=cfg.capacity:
+						task=""
+						tell("背包满了，先回营地卸料")
+						return
+					if s.chopping(i): task_span=cfg.fell_seconds if s.standing(i) else cfg.chop_seconds
+				left=task_span
 			elif id=="preview": tell(s.preview())
 			elif id=="unload":
 				s.unload()
@@ -159,7 +168,7 @@ func record():
 	var path := record_file
 	record.load(path)
 	record.set_value("ridge","runs",int(record.get_value("ridge","runs",0))+1)
-	if s.stage==5:
+	if s.rest_minutes>0:
 		var key:String = Sim.NAMES[s.site]
 		record.set_value("best",key,maxf(s.low,record.get_value("best",key,0.0)))
 	if record.save(path)!=OK: tell("本机记录写入失败")
@@ -167,7 +176,11 @@ func record():
 func _process(dt):
 	message_time -= dt
 	if not paused:
-		if s.phase==Phase.FIELD: field(dt)
+		if s.phase==Phase.FIELD:
+			var prior:int=s.minute
+			field(dt)
+			if prior<cfg.nightfall and s.minute>=cfg.nightfall:
+				tell((message+"  ·  " if message_time>0 else "")+"入夜了，仍可行动，入睡由你决定")
 		else: reset_input()
 		if s.phase==Phase.SLEEP and not details:
 			slow=maxf(0,slow-dt)
@@ -191,7 +204,7 @@ func field(dt:float):
 				"survey": tell(s.survey())
 				"build": tell(s.build())
 				"collect": tell(s.collect())
-				"bask","dry","shield": tell(s.prepare(task))
+				"bask","dry","shield","watch": tell(s.prepare(task))
 			task = ""
 		return
 	var axis := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),
@@ -230,6 +243,10 @@ func aim(p:Vector2):
 	for entry in hud.landmarks:
 		if p.distance_to(entry[0]) < 40:
 			target = entry[1]
+			break
+	for item in cfg.resources:
+		if target.distance_to(item[0])<cfg.pickup_distance:
+			target=item[0]+item[0].direction_to(s.pos)*cfg.pickup_distance
 			break
 	if s.site>=0 and target.distance_to(cfg.camps[s.site])<cfg.clearance[s.site]:
 		target = s.approach()

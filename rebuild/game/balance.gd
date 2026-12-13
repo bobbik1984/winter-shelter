@@ -25,7 +25,7 @@ extends Resource
 @export var travel_minutes := 0.98
 @export var start := 730
 @export var sunset := 990
-@export var deadline := 1100
+@export var nightfall := 1100
 @export var dawn := 1860
 @export var wind_from := Vector2.LEFT
 @export var high_min_depth := 2.0
@@ -64,7 +64,8 @@ extends Resource
 @export var resources := [
 	[Vector2(-7,3),0,8], [Vector2(-3.5,3),1,5], [Vector2(-9,-2),2,3],
 	[Vector2(1.6,1.2),2,3], [Vector2(3.5,3.8),1,5], [Vector2(9,1),0,6],
-	[Vector2(-3,-4),0,6], [Vector2(10,-5.4),1,5], [Vector2(3,-6),2,2]]
+	[Vector2(-3,-4),0,2], [Vector2(10,-5.4),1,5], [Vector2(3,-6),2,2],
+	[Vector2(-8,-0.22),0,6], [Vector2(-1.3,5.9),0,2]]
 
 ## [TUNE] Body reserve, outdoor rates per hour, fire and recovery.
 @export var daytime_loss := 6.0
@@ -105,3 +106,38 @@ extends Resource
 @export var wake_recovery := 5.0
 @export var night_start_speed := 18.0
 @export var slow_seconds := 1.6
+
+@export var forest := [Vector2(-9,0.8),Vector2(-8,-4.7),Vector2(-6.2,-4.3),Vector2(-4.9,-6.2),Vector2(-10,5),Vector2(11,-2),Vector2(10.7,3),Vector2(1,-6),Vector2(0,-6.3),Vector2(-1.2,-7),Vector2(5.8,-6.2),Vector2(9.1,-7.2),Vector2(-10.8,-2.0)]
+
+@export var rocks := [Vector2(0.55,-3.85),Vector2(7,-6.65),Vector2(-10,4.8),Vector2(10,4),Vector2(-6,-5),Vector2(-13,-6),Vector2(13,-1)]
+
+## [GAME] Stocked wood comes from deadwood only. A snag loses its wind shadow on felling.
+## [GAME] Clear fall lines for each snag in this valley.
+@export var snags := {5:Vector2(-1,0.23),9:Vector2(-0.24,-1)}
+@export var twigs := [6,10]
+@export var split_minutes := 3
+@export var fell_minutes := 12
+@export var pick_minutes := 2
+@export var fell_seconds := 1.28
+@export var chop_seconds := 0.96
+@export var work_seconds := 1.15
+@export var gather_seconds := 0.64
+## [TUNE] Wind shadow length, half width and strength. Not real weather measurements.
+@export var fir_shadow := Vector3(8,2.2,0.57)
+@export var rock_shadow := Vector3(8,2.35,0.73)
+@export var snag_shadow := Vector3(6,1.25,0.38)
+@export var birch_shadow := Vector3(4,0.9,0.19)
+@export var slope_samples := 6
+@export var slope_stride := 0.9
+@export var slope_shelter := 0.64
+@export var min_wind := 0.16
+@export var field_chill := 3.6
+@export var fuel_wind_cost := 0.23
+@export var heat_wind_cost := 0.18
+@export var watch_minutes := 90
+@export var watch_cost := 0.11
+@export var watch_gain := 16.0
+@export var late_warning := 35
+@export var pickup_distance := 0.88
+@export var wall_shelter := 0.62
+@export var wall_stage := 2
