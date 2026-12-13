@@ -75,7 +75,7 @@ func _draw():
 	else: night()
 	if game.message_time>0 and s.phase in [Phase.FIELD,Phase.SLEEP]:
 		var w := font.get_string_size(game.message,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+46
-		var y := height-219 if s.phase==Phase.SLEEP else height-204
+		var y := height-235 if s.phase==Phase.SLEEP else height-219
 		panel(Rect2(middle-w/2,y,w,47),ink)
 		label(Vector2(middle,y+31),game.message,21,gold,true)
 
@@ -83,7 +83,7 @@ func pin(p:Vector2,text:String,color:Color,alt:float):
 	var cam:Camera3D = game.valley.camera
 	var point:Vector2 = cam.unproject_position(game.valley.world(p)+Vector3.UP*alt)
 	if point.x<68 or point.x>width-68 or point.y<140 or point.y>height-115: return
-	if point.x<320 and point.y<(285 if s.flame() else (234 if s.site>=0 else 177)): return
+	if point.x<345 and point.y<(406 if s.stage==5 else 310): return
 	if color==paper and s.pos.distance_to(p)>cfg.range_m:
 		# Keep the target tappable without labeling every visible resource.
 		var c:=point+Vector2(0,9)
@@ -99,6 +99,43 @@ func pin(p:Vector2,text:String,color:Color,alt:float):
 	draw_circle(point+Vector2(0,18),4,color)
 	landmarks.append([point+Vector2(0,-12),p])
 
+func body(rate:float):
+	var col:=Color("a8deff") if rate>0 else gold
+	var drift:="降温" if rate>0 else ("回暖" if s.warmth<100 else "已暖足")
+	if absf(rate)<0.05: drift="平稳"
+	panel(Rect2(24,114,306,91),glass)
+	label(Vector2(42,145),"%s  %d   %s %s" % [s.state_name(),roundi(s.warmth),"→" if drift in ["平稳","已暖足"] else ("↓" if rate>0 else "↑"),drift],22,col)
+	draw_rect(Rect2(42,156,270,6),Color("566c78"))
+	draw_rect(Rect2(42,156,2.7*s.warmth,6),col)
+	label(Vector2(42,191),"衣湿 %d%%     体力 %d" % [roundi(s.wet*100),roundi(s.stamina)],19,muted)
+
+func camp_actions():
+	var have:Vector3i=s.pack+s.pile
+	var need:=Sim.items((s.fuel_cost()-have).max(Vector3i.ZERO))
+	var fire: String="添柴" if s.flame() else ("复燃" if s.fire_end else "生火")
+	var cost:=Sim.items(s.fuel_cost())
+	button("fire",fire+" · "+("缺"+need if need else cost),width-560,height-91,268,false,not need.is_empty())
+	var x:=width-575
+	if s.blocked:
+		x-=160
+		button("clear","疏通风口",x,height-91,160,true)
+		x-=14
+	if s.flame():
+		x-=158
+		button("bask","烤火 %d分" % cfg.bask_minutes,x,height-91,158,s.warmth<=cfg.wake_at,s.flame()<cfg.bask_minutes)
+		x-=14
+		if s.wet>0:
+			x-=158
+			button("dry","烘衣 %d分" % cfg.dry_minutes,x,height-91,158,false,s.flame()<cfg.dry_minutes)
+			x-=14
+	if not s.padded:
+		x-=142
+		button("pad","加铺 · 1草",x,height-91,142,false,have.y<1)
+	if not s.shielded and s.wind()>0:
+		button("shield","挡风 · 1柴1草",width-265,height-168,239,false,have.x<cfg.baffle_cost.x or have.y<cfg.baffle_cost.y)
+	if s.flame() and s.flame()<(cfg.dry_minutes if s.wet>0 else cfg.bask_minutes):
+		label(Vector2(width-495,height-115),"火将熄灭，先添柴",20,gold)
+
 func field():
 	var arrow := cfg.wind_from.rotated(game.valley.yaw+PI)
 	var hub := Vector2(width-330,54)
@@ -112,7 +149,9 @@ func field():
 	elif s.stage<5:
 		var need := Sim.items((s.remaining()-s.pile-s.pack).max(Vector3i.ZERO))
 		focus = "施工 %d / 5    %s" % [s.stage, "还需 "+need if need else "材料已齐，回工地继续"]
-	else: focus = "回床边查看保暖，或再备些柴和干草"
+	elif s.blocked: focus = "风雪堵口，回营地疏通"
+	elif s.at_camp(): focus = "先烤火回暖，或查看铺位" if s.warmth<=cfg.wake_at else "靠近门火回暖，准备好再睡"
+	else: focus = "点营地标记回到铺位"
 	var w := font.get_string_size(focus,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+40
 	panel(Rect2(middle-w/2,29,w,49),glass)
 	label(Vector2(middle,61),focus,21,paper,true)
@@ -134,17 +173,23 @@ func field():
 		var item:Array = cfg.resources[i]
 		if s.stock[i]>0 and (s.pos.distance_to(item[0])<4.4 or (s.site>=0 and i in nearest)):
 			pin(item[0],Sim.MATERIAL[item[1]],paper,[0.89,1.06,2.59][item[1]])
-	var bag := "背包  %d 柴   %d 草   %d 皮" % [s.pack.x,s.pack.y,s.pack.z]
-	panel(Rect2(24,116,275,46),glass)
-	label(Vector2(42,147),bag,20)
+	body(s.outside_rate("walk" if game.direction!=Vector2.ZERO else ("work" if game.task=="build" else game.task)))
+	var bag:="背包  %d 柴   %d 草   %d 皮" % [s.pack.x,s.pack.y,s.pack.z]
+	panel(Rect2(24,215,306,82 if s.site>=0 else 46),glass)
+	label(Vector2(42,246),bag,20)
 	if s.site>=0:
-		panel(Rect2(24,169,275,46),glass)
-		label(Vector2(42,200),"营地  %d 柴   %d 草   %d 皮" % [s.pile.x,s.pile.y,s.pile.z],20,gold)
+		label(Vector2(42,281),"营地  %d 柴   %d 草   %d 皮" % [s.pile.x,s.pile.y,s.pile.z],20,gold)
+	if s.stage==5:
+		panel(Rect2(24,306,306,83),glass)
+		var burn:String=s.fire_name()
+		if s.flame(): burn+="  ·  "+Sim.clock(s.fire_end)+" 转余烬"
+		label(Vector2(42,339),burn,21,gold)
+		label(Vector2(42,374),"铺位 %+.1f°C    %s" % [s.bed_c(),("升温" if s.heat+0.03<s.target_heat(s.minute) else ("降温" if s.heat>s.target_heat(s.minute)+0.03 else "平稳"))],20)
 	if game.stick>=0:
 		draw_circle(game.stick_start,72,Color("10242e60"))
 		draw_circle(game.stick_start+game.stick_axis*60,29,paper)
 	if game.task:
-		var what:String = {"survey":"测量雪深","collect":"收集材料","build":"施工中"}[game.task]
+		var what:String = {"survey":"测量雪深","collect":"收集材料","build":"施工中","bask":"火边取暖","dry":"烘干衣物","shield":"加固挡风侧"}[game.task]
 		panel(Rect2(middle-120,height-112,240,70))
 		label(Vector2(middle,height-78),what,23,paper,true)
 		draw_rect(Rect2(middle-92,height-61,184*(1-game.left/(1.15 if game.task=="build" else 0.64)),4),gold)
@@ -164,17 +209,7 @@ func field():
 		"bed": primary = "查看铺位"
 	button(id,primary,width-276,height-91,250,true)
 	if id!="survey" and s.stage<5: button("survey","探雪",width-414,height-91,123)
-	if s.stage==5 and s.nearby()==s.site:
-		var have:Vector3i = s.pack+s.pile
-		var cost:Vector3i = Vector3i(1,0,0) if s.flame() else cfg.fire_cost
-		var need := Sim.items((cost-have).max(Vector3i.ZERO))
-		var fire := "添柴" if s.flame() else "生火"
-		button("fire",fire+" · 缺"+need if need else fire,width-558,height-91,266,false,not need.is_empty())
-		if not s.padded: button("pad","加铺  ·  1 草",width-755,height-91,181,false,have.y<1)
-		if s.wet>0: button("dry","烘衣  ·  %d 分" % cfg.dry_minutes,width-950,height-91,180,false,s.flame()<cfg.dry_minutes)
-		if s.flame():
-			panel(Rect2(24,224,275,46),glass)
-			label(Vector2(42,255),"火还可烧 %d 分" % s.flame(),20,gold)
+	if s.at_camp(): camp_actions()
 
 func preview():
 	panel(Rect2(24,125,372,258))
@@ -182,44 +217,70 @@ func preview():
 	label(Vector2(48,215),"施工约 %d 分   ·   五道工序" % s.estimate(),22)
 	label(Vector2(48,253),"需要 "+Sim.items(s.remaining()),22)
 	label(Vector2(48,294),"入口朝"+["南","东","北","西"][s.facing]+"   /   "+["侧风","背风","侧风","迎风"][s.facing],22)
-	label(Vector2(48,341),"开口可借门火，记得备柴" if not s.site else "睡台高过入口，门火只供烘衣",21,muted)
+	label(Vector2(48,341),"开口可借门火，记得备柴" if not s.site else "高床留热，门火间接增温",21,muted)
 	button("back","返回",24,height-92,150)
 	button("turn","转动入口",width-446,height-92,184)
 	button("confirm","在这里开工",width-246,height-92,222,true)
 
 func night():
-	var f:Dictionary = s.facts()
-	var bar := Rect2(24,116,270,79)
-	panel(bar,glass)
-	label(bar.position+Vector2(18,34),"保暖  %d / 100" % roundi(s.warmth),23)
-	draw_rect(Rect2(42,169,232,8),Color("556677"))
-	draw_rect(Rect2(42,169,2.32*s.warmth,8),gold)
-	var y := height-162
-	panel(Rect2(24,y,width-48,140),ink,18)
-	var title:String = "睡前检查" if s.phase==Phase.BED else ("熟睡中" if s.phase==Phase.SLEEP else s.wake_reason)
-	if f.cause and s.phase in [Phase.BED,Phase.WAKE] and not s.blocked:
-		title += "    /    主要散热因素  "+f.cause
-	label(Vector2(46,y+40),title,25,gold)
-	var rate := "每小时%s %.1f" % ["下降" if f.rate>=0 else "回升",absf(f.rate)]
-	label(Vector2(46,y+77),rate+"   ·   "+s.heat_text(),21)
-	label(Vector2(46,y+111),"%s   ·   衣湿 %d%%   ·   备柴 %d" % ["厚垫" if s.padded else "薄垫",roundi(s.wet*100),s.pile.x],21,muted)
+	var f:Dictionary=s.facts()
+	body(f.rate)
+	var y:=height-177
+	panel(Rect2(24,y,width-48,155),ink,18)
+	var title:String="睡前检查" if s.phase==Phase.BED else ("熟睡中" if s.phase==Phase.SLEEP else s.wake_reason)
+	if f.cause and not s.blocked and s.phase!=Phase.SLEEP: title+="  ·  "+f.cause
+	label(Vector2(46,y+37),title,24,gold)
+	var sign:="升温" if s.target_heat(s.minute)>s.heat+0.03 else ("降温" if s.heat>s.target_heat(s.minute)+0.03 else "平稳")
+	label(Vector2(46,y+73),"铺位 %+.1f°C %s   ·   保暖 %+.1f / 时" % [s.bed_c(),sign,-f.rate],22)
+	var info:String=s.heat_text()+"   ·   "+("厚垫" if s.padded else "薄垫")+"   ·   %d 柴" % s.pile.x
+	label(Vector2(46,y+108),info,20,muted)
+	var hint:String="火弱时可起身添柴，铺位会慢慢回暖"
 	if s.phase==Phase.BED:
-		if s.minute<cfg.deadline: button("back","回到营地",width-431,y+42,170)
-		button("sleep","入睡",width-242,y+42,193,true)
+		hint="按当前条件，预计可睡到天亮" if s.forecast<0 else ("按当前条件，约 "+Sim.clock(s.forecast)+" 会冷醒")
+		if s.blocked: hint="风雪堵口，先疏通再睡"
+		elif s.warmth<=cfg.critical: hint="极冷，先在火边回暖"
+		if s.asleep or s.minute<cfg.deadline: button("back","回到营地",width-431,y+47,170)
+		button("sleep","入睡",width-242,y+47,193,true)
 	elif s.phase==Phase.WAKE:
-		button("rest","继续睡",width-213,y+42,161)
-		button("warm","活动 %d 分" % cfg.exercise_minutes,width-410,y+42,181,true)
-		if s.blocked: button("clear","通风 %d 分" % cfg.clear_minutes,width-608,y+42,182,true)
-		elif s.site==0 and s.fire_end>0: button("wood","添柴 · 1 柴",width-608,y+42,182,false,s.pile.x<1)
+		hint="出门可添柴、烤火、烘衣或加铺"
+		if s.blocked: hint="通风口堵住了，先清理积雪"
+		elif s.warmth<=cfg.critical: hint="极冷，继续睡可能失温"
+		elif s.stamina<cfg.activity_cost: hint="体力不足，起身到火边回暖"
+		elif s.pile.x==0: hint="没有备柴，起身后可在附近收集"
+		button("up","起身照料",width-646,y+47,165,not s.blocked)
+		if s.blocked:
+			button("clear","疏通 %d分" % cfg.clear_minutes,width-467,y+47,160,true)
+		else:
+			button("warm","活动 %d分" % cfg.exercise_minutes,width-467,y+47,160,false,s.stamina<cfg.activity_cost)
+		button("rest","继续睡",width-293,y+47,152)
+		if s.fire_end and not s.blocked:
+			button("wood","添柴烤火 · 1柴 / %d分" % (cfg.ignition_minutes+cfg.bask_minutes),width-501,y-81,312,false,s.pile.x<1)
+	elif s.phase==Phase.SLEEP:
+		button("up","起身照料",width-258,y+47,206,true)
+		var span:float=maxi(1,cfg.dawn-s.asleep)
+		var left:float=width-659
+		var bar:=352.0
+		var now:float=left+bar*(s.minute-s.asleep)/span
+		var until:float=left+bar*clampf((s.fire_end-s.asleep)/span,0,1)
+		label(Vector2(left,y+56),Sim.clock(s.asleep)+" 入睡",18,muted)
+		label(Vector2(left+bar-94,y+56),Sim.clock(cfg.dawn)+" 天亮",18,muted)
+		draw_line(Vector2(left,y+80),Vector2(left+bar,y+80),Color("516673"),6)
+		if s.flame(): draw_line(Vector2(now,y+80),Vector2(until,y+80),gold,6)
+		draw_line(Vector2(left,y+80),Vector2(now,y+80),Color("92c9eb"),6)
+		draw_circle(Vector2(now,y+80),8,paper)
+		label(Vector2(left,y+116),"门火还可烧 %d 分" % s.flame() if s.flame() else s.fire_name(),19,gold)
+		if game.details: hint="查看明细时暂停，收起后继续"
+	label(Vector2(46,y+139),hint,19,gold)
 	button("details","收起" if game.details else "热量明细",width-186,109,162)
 	if game.details:
-		panel(Rect2(width-353,180,329,281))
-		var row := 219
+		panel(Rect2(width-353,180,329,268))
+		var row:=216
 		for key in f.terms:
-			label(Vector2(width-329,row),key,21,muted)
-			label(Vector2(width-139,row),"− %.1f" % f.terms[key],21)
-			row+=40
-		label(Vector2(width-329,row),"门火补偿       + %.1f" % f.fire,21,gold)
+			label(Vector2(width-329,row),key,20,muted)
+			label(Vector2(width-139,row),"− %.1f" % f.terms[key],20)
+			row+=34
+		label(Vector2(width-329,row),"门火补偿    + %.1f / 时" % f.fire,20,gold)
+		label(Vector2(width-329,row+35),"铺位为模拟温度，保暖上限 100",18,muted)
 
 func report():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("0a1d2ca4"))
@@ -231,14 +292,15 @@ func report():
 	if s.stage==5:
 		label(Vector2(x+300,y+117),"%s     最低 %d     冷醒 %d 次" % [Sim.NAMES[s.site],roundi(s.low),s.wakes],23)
 		if game.details:
-			for i in mini(10,s.events.size()):
-				label(Vector2(x+44+(i/5)*366,y+190+(i%5)*47),s.events[i],21)
+			if s.events.size()>10: button("page","翻页  %d / %d" % [game.page+1,ceili(s.events.size()/10.0)],x+243,y+509,188)
+			for i in mini(10,s.events.size()-game.page*10):
+				label(Vector2(x+44+(i/5)*366,y+190+(i%5)*47),s.events[i+game.page*10],19)
 		else:
 			var f:Dictionary = s.report_facts()
 			label(Vector2(x+44,y+194),Sim.clock(s.asleep)+"    入睡    ·    营地在 "+Sim.clock(s.finished)+" 完工",23)
 			label(Vector2(x+44,y+248),Sim.clock(f.minute if s.wakes else s.low_time)+"    "+("第一次冷醒" if s.wakes else "最低保暖")+"    ·    "+f.heat,23)
-			label(Vector2(x+44,y+298),"当时每小时散热 %.1f，门火补偿 %.1f" % [f.rate+f.fire,f.fire],22,muted)
-			label(Vector2(x+44,y+358),"实际睡眠 %.1f 小时    ·    剩下 %d 份柴" % [s.rest_minutes/60.0,s.pile.x],22)
+			label(Vector2(x+44,y+298),"睡时有火 %.1f 小时  ·  铺位少损 %.1f 点  ·  火边回暖 %.1f 点" % [s.heated_minutes/60.0,s.saved_heat,s.warmed_outside],22,muted)
+			label(Vector2(x+44,y+358),"睡了 %.1f 小时    ·    起身 %d 次    ·    剩下 %d 份柴" % [s.rest_minutes/60.0,s.trips,s.pile.x],22)
 		button("details","看概览" if game.details else "整夜记录",x+44,y+509,180)
 	else:
 		label(Vector2(x+44,y+210),"天已经黑了。五道工序完成了 %d 道。" % s.stage,25)

@@ -24,6 +24,8 @@ var previous := {}
 var saved := false
 var record_file := "user://ridge.cfg"
 var details := false
+var page := 0
+var slow := 0.0
 var message := ""
 var message_time := 0.0
 
@@ -45,6 +47,8 @@ func tell(text:String):
 
 func context() -> String:
 	if s.phase != Phase.FIELD: return ""
+	if s.at_camp() and s.near_fire() and s.pos.distance_to(s.approach())<cfg.range_m:
+		return "unload" if s.pack!=Vector3i.ZERO else "bed"
 	var i:int = s.resource()
 	var nearby:int = s.nearby()
 	var location:Vector2 = s.approach() if s.site>=0 else cfg.camps[nearby]
@@ -66,7 +70,12 @@ func activate(id:String):
 		reset_input()
 		return
 	if paused or task or id.is_empty(): return
+	if id=="up" and s.phase not in [Phase.SLEEP,Phase.WAKE]: return
+	if id=="page" and s.phase==Phase.REPORT and s.events.size()>10:
+		page=(page+1)%ceili(s.events.size()/10.0)
+		return
 	if id=="details":
+		page=0
 		details = not details
 		return
 	if id=="retry" and s.phase==Phase.REPORT:
@@ -74,15 +83,15 @@ func activate(id:String):
 		return
 	if id=="back":
 		if s.phase == Phase.PREVIEW: s.cancel()
-		elif s.phase == Phase.BED and s.minute < cfg.deadline: s.phase = Phase.FIELD
+		elif s.phase == Phase.BED and (s.asleep or s.minute<cfg.deadline): s.phase = Phase.FIELD
 		details = false
 		valley.update(s,0,Vector2.ZERO,"")
 		return
 	message_time = 0
-	target = Vector2.INF
+	reset_input()
 	match s.phase:
 		Phase.FIELD:
-			if id in ["collect","build","survey"]:
+			if id in ["collect","build","survey","bask","dry","shield"]:
 				task = id
 				left = 1.15 if id == "build" else 0.64
 			elif id=="preview": tell(s.preview())
@@ -90,7 +99,7 @@ func activate(id:String):
 				s.unload()
 				tell("材料已放在营地")
 			elif id=="fire": tell(s.kindle())
-			else: s.prepare(id)
+			else: tell(s.prepare(id))
 		Phase.PREVIEW:
 			if id=="turn": s.facing = (s.facing+1)%4
 			if id=="confirm":
@@ -100,15 +109,21 @@ func activate(id:String):
 		Phase.BED:
 			if id=="sleep":
 				s.sleep()
+				slow=cfg.slow_seconds
 				details = false
+		Phase.SLEEP:
+			if id=="up": s.get_up()
+			details=false
 		Phase.WAKE:
 			var before:float = s.warmth
+			var old_bed:float = s.bed_c()
 			s.respond(id)
+			slow=cfg.slow_seconds
 			if s.phase==Phase.SLEEP:
 				match id:
 					"warm": tell("起身活动  ·  保暖 +%d" % roundi(s.warmth-before))
 					"clear": tell("通风口已清理  ·  积雪带来的散热已消除")
-					"wood": tell("已补柴  ·  "+s.heat_text())
+					"wood": tell("回暖 %+.1f  ·  铺位 %+.1f°C  ·  余 %d 柴" % [s.warmth-before,s.bed_c()-old_bed,s.pile.x])
 			details = false
 	valley.update(s,0,Vector2.ZERO,"")
 	valley.wind.stream_paused = muted
@@ -155,12 +170,15 @@ func _process(dt):
 	if not paused:
 		if s.phase==Phase.FIELD: field(dt)
 		else: reset_input()
-		if s.phase==Phase.SLEEP:
-			night_fraction += minf(dt,0.2)*cfg.night_speed
+		if s.phase==Phase.SLEEP and not details:
+			slow=maxf(0,slow-dt)
+			night_fraction += minf(dt,0.2)*(cfg.night_start_speed if slow>0 else cfg.night_speed)
 			var ticks := floori(night_fraction)
 			night_fraction -= ticks
 			s.advance(ticks)
-		if s.phase==Phase.REPORT: record()
+		if s.phase==Phase.REPORT:
+			if not saved: details=false
+			record()
 		valley.update(s,dt,direction,task)
 		valley.wind.stream_paused = muted
 	hud.queue_redraw()
@@ -174,6 +192,7 @@ func field(dt:float):
 				"survey": tell(s.survey())
 				"build": tell(s.build())
 				"collect": tell(s.collect())
+				"bask","dry","shield": tell(s.prepare(task))
 			task = ""
 		return
 	var axis := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),
@@ -258,7 +277,8 @@ func _input(event):
 				else: activate("pause")
 			KEY_M: activate("mute")
 			KEY_SPACE,KEY_ENTER:
-				if s.phase==Phase.FIELD: activate(context())
+				if s.phase==Phase.SLEEP: activate("up")
+				elif s.phase==Phase.FIELD: activate(context())
 				elif s.phase==Phase.PREVIEW: activate("confirm")
 				elif s.phase==Phase.BED: activate("sleep")
 			KEY_F: activate("fire")

@@ -205,7 +205,7 @@ func exit_rest():
 
 func refresh(s):
 	var key := str([s.site,s.stage,s.facing,s.phase == Sim.Phase.PREVIEW,s.pile])
-	flame.visible = s.flame()>0
+	flame.visible = s.power(s.minute)>0
 	fire.visible = flame.visible
 	if seen == key: return
 	seen = key
@@ -233,9 +233,7 @@ func refresh(s):
 			wall.set_shader_parameter("grains",land.powder.get_shader_parameter("grains"))
 			part.material_override=wall
 	if preview or s.stage>0: camp.exterior(s,show_stage)
-	var dir := shelter.basis.z
-	var spot:Vector3 = shelter.position+dir*cfg.fire_distance[s.site]-shelter.basis.x*0.48
-	flame.position = world(Vector2(spot.x,spot.z))+Vector3.UP*0.08
+	flame.position = world(s.hearth())+Vector3.UP*0.08
 	fire.position = flame.position+Vector3.UP*0.5
 	var edge:Vector3 = shelter.basis.x*(cfg.clearance[s.site]+0.64)
 	var pile_pos := shelter.position+edge
@@ -252,6 +250,7 @@ func refresh(s):
 
 func update(s,dt:float,motion:Vector2,action:String):
 	time += dt
+	hiker.set_body_state(s.warmth,motion.length()>0 or not action.is_empty())
 	refresh(s)
 	for i in supplies.size(): supplies[i].visible = s.stock[i]>0
 	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE,Sim.Phase.REPORT] and s.stage == 5
@@ -284,8 +283,9 @@ func update(s,dt:float,motion:Vector2,action:String):
 		var anchor:Vector2=cfg.camps[s.site]
 		footprint_center=Vector3(anchor.x,anchor.y,cfg.clearance[s.site]+0.66)
 	land.powder.set_shader_parameter("camp",footprint_center)
-	flame.scale.y = 1+sin(time*18)*0.15
-	fire.light_energy = (1.12+darkness*0.95)*(1.0+sin(time*15)*0.08+cos(time*24)*0.055)
+	var intensity:=clampf(s.power(s.minute),0.1,1.45)
+	flame.scale.y = intensity*(1+sin(time*18)*0.15)
+	fire.light_energy = intensity*(1.12+darkness*0.95)*(1.0+sin(time*15)*0.08+cos(time*24)*0.055)
 	if inside:
 		camp.light_section(s,darkness)
 		sun.light_energy *= 0.26
@@ -300,6 +300,9 @@ func update(s,dt:float,motion:Vector2,action:String):
 	hiker.visible = s.phase != Sim.Phase.PREVIEW
 	var p := world(s.pos)
 	hiker.position = p
+	if s.near_fire() and s.flame() and motion.length()==0:
+		var face:Vector2=s.hearth()-s.pos
+		hiker.rotation.y=atan2(face.x,face.y)
 	if motion.length()>0:
 		hiker.rotation.y = atan2(motion.x,motion.y)
 		if s.pos.distance_to(last_step)>0.48:

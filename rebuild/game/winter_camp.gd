@@ -67,7 +67,7 @@ func exterior(s,stage:int):
 	rng.seed=cfg.map_seed+s.site
 	var cave:bool=s.site==1
 	var root:Node3D=v.shelter
-	var key:=Vector3i(s.site,s.facing,stage)
+	var key:=Vector3i(s.site,s.facing,stage+(6 if s.shielded else 0))
 	if banks.has(key):
 		var cached:=MeshInstance3D.new()
 		cached.mesh=banks[key]
@@ -150,6 +150,14 @@ func exterior(s,stage:int):
 			var y:=0.94-x*x*0.72 if cave else 0.99
 			var a:=Vector3(x,y,z)
 			v.limb(a,a-U*rand(0.06,0.2),0.028,0.001,Color("adcce0"))
+	if s.shielded:
+		# Low wing outside the windward jamb. Keep the walking line open.
+		var side:=1.0 if root.basis.x.x<0 else -1.0
+		for j in 5:
+			var q:=Vector3(side*0.91,0, (2.56 if cave else 1.33)+j*0.18)
+			q.y=point(root.to_global(q)).y-root.position.y
+			lump(q,Vector3(0.32,0.65-j*0.052,0.4),WHITE)
+			bough(q+U*(0.58-j*0.052),Z*0.34-U*0.21,0.22,true)
 	banks[key]=v.finish(root).mesh
 
 func backdrop_world(cave:bool):
@@ -308,11 +316,12 @@ func light_section(s,darkness:float):
 	lamp.visible=awake
 	lamp_glass.visible=awake
 	lamp.light_energy=1.12+sin(v.time*13)*0.054
-	door_flame.visible=s.flame()>0
-	door_flame.scale.y=0.64+sin(v.time*17)*0.071
-	embers.light_energy=2.67+sin(v.time*14)*0.2
-	bounce.visible=s.site==0 and door_flame.visible
-	bounce.light_energy=0.82+sin(v.time*11)*0.08
+	var strength:float=s.power(s.minute)
+	door_flame.visible=strength>0
+	door_flame.scale.y=maxf(0.1,strength)*(0.64+sin(v.time*17)*0.071)
+	embers.light_energy=strength*(2.67+sin(v.time*14)*0.2)
+	bounce.visible=s.heat>0.01
+	bounce.light_energy=(s.heat/cfg.fire_gain)*(0.82+sin(v.time*11)*0.08)
 	var mat:ShaderMaterial=backdrop.mesh.material
 	mat.set_shader_parameter("night",darkness)
 	mat.set_shader_parameter("dawn",smoothstep(cfg.dawn-63,cfg.dawn,s.minute))

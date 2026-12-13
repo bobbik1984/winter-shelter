@@ -99,6 +99,10 @@ func play(site:int):
 	await click("bed")
 	await click("sleep")
 	expect(not game.valley.lantern.visible,"lamp out during sleep")
+	await click("up")
+	expect(s.tending(),"voluntary wake")
+	await click("bed")
+	await click("sleep")
 	for i in 15:
 		for j in 300:
 			if s.phase!=Phase.SLEEP: break
@@ -108,7 +112,31 @@ func play(site:int):
 		if i==0:
 			expect(game.valley.lantern.visible,"lamp on when awake")
 			await capture("wake")
-		if s.blocked: await click("clear")
+		if i==0:
+			await click("up")
+			expect(s.tending() and not game.valley.inside,"walkable night camp")
+			if not site:
+				await harvest(0,1)
+				await walk(p)
+				await click("unload")
+			if s.blocked: await click("clear")
+			var before:float=s.bed_c()
+			var reserve:float=s.warmth
+			var fuel:int=s.pile.x
+			await click("fire")
+			expect(s.pile.x==fuel-1 and s.bed_c()>before,"stoke heats sleeping space")
+			await capture("fire")
+			await click("bask")
+			expect(s.warmth>reserve and s.bed_c()>before,"warm up at fire")
+			if not site:
+				await click("pad")
+				await click("dry")
+				expect(s.padded and s.wet==0,"care at night")
+			await capture("care")
+			await click("bed")
+			expect(game.valley.inside,"return to bunk")
+			await click("sleep")
+		elif s.blocked: await click("clear")
 		elif game.hud.buttons.has("wood") and s.efforts>0: await click("wood")
 		else: await click("warm")
 	await capture("report")

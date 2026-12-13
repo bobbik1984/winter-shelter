@@ -61,3 +61,43 @@ extends Resource
 	[Vector2(-7,3),0,8], [Vector2(-3.5,3),1,5], [Vector2(-9,-2),2,3],
 	[Vector2(1.6,1.2),2,3], [Vector2(3.5,3.8),1,5], [Vector2(9,1),0,6],
 	[Vector2(-3,-4),0,6], [Vector2(10,-5.4),1,5], [Vector2(3,-6),2,2]]
+
+## [TUNE] Body reserve, outdoor rates per hour, fire and recovery.
+@export var daytime_loss := 6.0
+@export var nighttime_loss := 11.0
+@export var movement_heat := 2.5
+@export var effort_heat := 3.5
+@export var fire_reach := 1.95
+@export var fire_offset := 0.48
+@export var fireside_gain := 24.0
+@export var bask_gain := 64.0
+@export var bask_minutes := 15
+@export var stamina_cost := 0.17
+@export var activity_cost := 16.0
+@export var sleep_recovery := 0.22
+@export var rest_recovery := 0.5
+@export var tired_at := 28.0
+@export var fatigue_delay := 1.15
+@export var cool_at := 70.0
+@export var comfortable_at := 85.0
+@export var ember_minutes := 60
+@export var low_fire_minutes := 40
+@export var blaze_minutes := 65
+@export var blaze_power := 1.6
+@export var ember_power := 0.18
+@export var low_power := 0.5
+## [GAME] Simulated bed air index in game degrees, not a measured temperature.
+@export var bed_base_c := [-7.0,-2.5]
+@export var heat_transfer := [1.0,0.38]
+@export var wind_leak := 0.38
+@export var warm_time := 18.0
+@export var cooling_time := 36.0
+@export var heat_per_degree := 0.64
+@export var wind_chill := 3.0
+@export var baffle_minutes := 18
+@export var baffle_factor := 0.32
+@export var baffle_cost := Vector3i(1,1,0)
+@export var rescue_minutes := 40
+@export var wake_recovery := 5.0
+@export var night_start_speed := 18.0
+@export var slow_seconds := 1.6
