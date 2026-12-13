@@ -134,7 +134,8 @@ func activate(id:String):
 	if id=="mute":
 		muted = not muted
 		sounds.silence(muted)
-		valley.wind.stream_paused = muted
+		# The master bus stays muted even when entering a shelter replaces the wind stream.
+		AudioServer.set_bus_mute(0,muted)
 		return
 	if id=="pause":
 		paused = not paused
@@ -206,7 +207,6 @@ func activate(id:String):
 					"wood": tell("回暖 %+.1f  ·  铺位 %+.1f°C  ·  余 %d 柴" % [s.warmth-before,s.bed_c()-old_bed,s.pile.x])
 			details = false
 	valley.update(s,0,Vector2.ZERO,"")
-	valley.wind.stream_paused = muted
 
 func reset_input():
 	navigating=false
@@ -233,7 +233,6 @@ func retry(switch_valley:=false):
 	valley.tracks.clear()
 	valley.last_step = Vector2.INF
 	valley.update(s,0,direction,"")
-	valley.wind.stream_paused = muted
 	if switch_valley: tell("深入山谷  ·  这次从南坡出发" if s.deep else "回到浅谷")
 	else: tell("回到同一片山谷  ·  风和物资与上次相同")
 
@@ -272,7 +271,6 @@ func _process(dt):
 			if not saved: details=false
 			record()
 		valley.update(s,dt,direction,task)
-		valley.wind.stream_paused = muted
 	hud.queue_redraw()
 
 func field(dt:float):

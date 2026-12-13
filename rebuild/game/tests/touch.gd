@@ -282,8 +282,11 @@ func run():
 	for key in ["snow","brush","wood","ready"]:
 		expect(game.sounds.samples[key].get_length()>0,"audio cue "+key)
 	await click("mute")
-	expect(game.sounds.quiet and game.valley.wind.stream_paused,"mute all")
+	expect(game.muted and game.sounds.quiet and AudioServer.is_bus_mute(0),"mute all")
+	game.sounds.cue("ready")
+	expect(not game.sounds.effect.playing,"no cue leaks while muted")
 	await click("mute")
+	expect(not game.muted and not game.sounds.quiet and not AudioServer.is_bus_mute(0),"restore game mix")
 	await click("status")
 	await frame(8)
 	await click("close")
