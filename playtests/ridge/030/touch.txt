@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME start fps 30.0 GPU ms 10.2760000228882
+FRAME preview fps 30.0 GPU ms 10.5520000457764
+FRAME built fps 30.0 GPU ms 7.77500009536743
+FRAME bed fps 38.0 GPU ms 8.18200016021729
+FRAME wake fps 38.0 GPU ms 4.90299987792969
+FRAME fire fps 38.0 GPU ms 11.3830003738403
+FRAME care fps 38.0 GPU ms 9.54199981689453
+FRAME report fps 38.0 GPU ms 7.99499988555908
+RESULT near ["13:52  点火 · 2 柴", "13:57  入睡", "13:58  起身照料营地", "13:58  回铺入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:45  冷醒", "00:45  起身照料营地", "00:59  点火 · 1 柴", "01:04  火边取暖", "01:19  加铺床垫", "01:33  烘干衣物", "01:58  回铺入睡", "03:18  门火转为余烬", "04:18  余烬熄灭", "07:00  寒冷生还"] low=49.1461727838648 finish=13:52 distance=29.9093350470066
+FRAME preview fps 29.0 GPU ms 3.49399995803833
+FRAME felled fps 29.0 GPU ms 10.2720003128052
+FRAME built fps 29.0 GPU ms 4.52299976348877
+FRAME bed fps 29.0 GPU ms 3.65499997138977
+FRAME wake fps 35.0 GPU ms 2.06800007820129
+FRAME fire fps 35.0 GPU ms 3.07100009918213
+FRAME care fps 35.0 GPU ms 1.99000000953674
+FRAME report fps 35.0 GPU ms 4.73400020599365
+RESULT far ["13:30  伐倒枯树", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  烘干衣物", "15:42  入睡", "15:43  起身照料营地", "15:43  回铺入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=88.6807994298595 finish=14:58 distance=35.3763933852315
+FRAME both fps 35.0 GPU ms 6.01900005340576
+FRAME dusk fps 35.0 GPU ms 4.40700006484985
+FRAME watch fps 32.0 GPU ms 5.47499990463257
+TOUCH checks=182 taps=99 failures=0

@@ -1,5 +1,17 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.3.0-ridge · 2026-12-13 · 本地签名候选
+
+游戏提交 `f421e52`。ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 5。在 X1T 用 Godot 4.3 构建，APK 的 v2、v3 验证通过，证书和前版相同。取回文件 27,575,978 字节，SHA-256 `24c86bb7df3f6622e6786f4e8cec7bc4d3b832421326d579b45ac8b8feb22fa9`。本轮未切换公网下载页。Android 真机覆盖安装、帧率与首次玩家理解度待验证。
+
+[GAME] 两处候选地名可点击，探雪后才插旗。取柴分捡落枝、劈倒木、伐枯树。地形和林木参与挡风，入口与火堆分别计算。选址后可立即生火，入夜可继续行动或守火，主动入睡才切换到睡眠。见[玩法规则](CORE_GAMEPLAY.md)和[试玩方式](rebuild/README.md)。
+
+[TUNE] 同图林边挡风 36%，伐掉西侧枯树后 22%。完工首火朝东 277 分、朝西 262 分。[逻辑 138 项](playtests/ridge/030/logic.txt)、[844×390 触控 182 项](playtests/ridge/030/touch.txt)与[签名和包内资源回归](playtests/ridge/030/apk-checks.txt)通过。桌面 Godot 4.7.2 Iris Xe 开局采样 30 FPS、GPU 10.28 ms。X1T 在虚拟显示器上重放 APK 资源，不能代表手机性能。
+
+- [两地探雪](playtests/ridge/030/scout_both.png)和[林边预览](playtests/ridge/030/near_preview.png)。[伐倒枯树](playtests/ridge/030/far_felled.png)后可继续劈柴。
+- 在 18:19 设置测试时钟，触摸捡枝后[18:21 仍在原地](playtests/ridge/030/scout_dusk.png)，随后[工地守火](playtests/ridge/030/scout_watch.png)再施工。另用逻辑测试验证未建成守火过夜。
+- [林边雪沟](playtests/ridge/030/near_report.png)13:52 完工，00:45 冷醒取柴，最低 49.1。[坡脚高床洞](playtests/ridge/030/far_report.png)14:58 完工，02:10 堵口清理，最低 88.7。两局均到 07:00，铺垫和烘衣时机不同，结果不能单独归因于营址。
+
 ## 《隔脊》0.2.1-ridge · 2026-12-13
 
 [下载页](https://test.bobbik.org/winter/download/)已切换至[新视角 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-3ac0b3c.apk)。游戏提交 `3ac0b3c`，ARM64，versionCode 4，包名不变，v2、v3 验签及证书比对通过。沿公网按钮取回的 27,563,690 字节与签名产物完全一致，SHA-256 为 `ff7a7805fe443f1b7930ea61e1836008043ac99891b922f85b221bb5499c9bea`。
