@@ -3,10 +3,10 @@ const Sim = preload("res://episode.gd")
 const cfg = Sim.cfg
 const Hiker = preload("res://scripts/player/hiker_visual.gd")
 var camera := Camera3D.new()
+var fill := DirectionalLight3D.new()
 var sun := DirectionalLight3D.new()
 var sky := Environment.new()
 var hiker = Hiker.new()
-var rng := RandomNumberGenerator.new()
 var surface := SurfaceTool.new()
 var vertex_mat := StandardMaterial3D.new()
 var markers := []
@@ -25,12 +25,12 @@ var seen := ""
 var wind := AudioStreamPlayer.new()
 var snow := CPUParticles3D.new()
 var time := 0.0
-var footprint := BoxMesh.new()
+var footprint: ArrayMesh
 var tree_meshes := []
 var bed_top := 0.0
-var lantern: Node3D
-var lining: StandardMaterial3D
 var bed_axis := Vector3.ZERO
+var lantern: Node3D:
+	get: return camp.lamp_glass
 
 func world(p:Vector2) -> Vector3:
 	return Vector3(p.x, Sim.elevation(p), p.y)
@@ -67,28 +67,10 @@ func finish(parent:Node3D) -> MeshInstance3D:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return node
 
-func pine(variant:int) -> ArrayMesh:
-	limb(Vector3.DOWN*0.25,Vector3.UP*5.4,0.17,0.04,Color("513c37"))
-	for layer in 10:
-		var y := 0.9 + layer * 0.47
-		var radius := (1.65 - layer * 0.145) * rng.randf_range(0.86,1.1)
-		for j in 9:
-			var a := j * TAU/9 + layer * 1.7 + rng.randf_range(-0.18,0.18)
-			var dir := Vector3(cos(a),0,sin(a))
-			var start := Vector3.UP*(y+0.45)
-			var tip := Vector3.UP*(y+rng.randf_range(-0.32,0.15))+dir*radius*rng.randf_range(0.78,1.2)
-			var broad := radius*0.28 + 0.08
-			var dark := Color("203d43").lerp(Color("446160"),rng.randf()*0.7)
-			limb(start,tip,broad,0.035,dark,false,5)
-			if rng.randf()>0.17:
-				limb(start+Vector3.UP*broad*0.55,tip.lerp(start,0.12)+Vector3.UP*0.12,broad*0.92,0.06,Color("dae9f7"),false,5)
-	var result := surface.commit()
-	surface = SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	return result
+var camp = preload("res://winter_camp.gd").new(self)
+var land = preload("res://winter_land.gd").new(self)
 
 func prepare():
-	rng.seed = cfg.map_seed
 	vertex_mat.vertex_color_use_as_albedo = true
 	vertex_mat.vertex_color_is_srgb = true
 	vertex_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -100,100 +82,49 @@ func prepare():
 	sky.background_color = Color("c0d4ec")
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	sky.ambient_light_color = Color("b2ceef")
-	sky.ambient_light_energy = 0.55
+	sky.ambient_light_energy = 0.58
 	sky.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	sky.tonemap_exposure = 0.79
+	sky.tonemap_exposure = 0.83
 	sky.fog_enabled = true
-	sky.fog_density = 0.009
+	sky.fog_density = 0.006
 	sky.fog_light_color = Color("bdcfe2")
 	add_child(environment)
 	add_child(sun)
+	add_child(fill)
+	fill.look_at(Vector3(-0.63,-0.72,0.42),Vector3.UP)
+	fill.light_color=Color("a2d6ff")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 50.0
 	sun.shadow_bias = 0.055
+	sun.shadow_blur = 1.7
+	sun.shadow_opacity = 0.96
 	add_child(camera)
 	camera.fov = 37
 	camera.current = true
+	if not OS.has_feature("mobile"): get_viewport().msaa_3d=Viewport.MSAA_2X
 	add_child(hiker)
 	add_child(section)
 	section.position = Vector3(0,68,0)
 	add_child(fire)
 	fire.light_color = Color("ff982e")
-	fire.omni_range = 5
+	fire.omni_range = 4.2
 	add_child(flame)
-	for i in 7:
-		var p := Vector3(rng.randf_range(-0.18,0.18),0,rng.randf_range(-0.18,0.18))
-		limb(p,p+Vector3.UP*rng.randf_range(0.27,0.72),0.13,0.01,Color("ffbc39"))
-	var flame_mesh := finish(flame)
-	var glow := vertex_mat.duplicate()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame_mesh.material_override = glow
-	for x in range(-55,55):
-		for y in range(-55,55):
-			var point := Vector2(x,y)*0.65
-			var a := world(point)
-			var b := world(point+Vector2.RIGHT*0.65)
-			var c := world(point+Vector2.ONE*0.65)
-			var d := world(point+Vector2.DOWN*0.65)
-			var shade := Color("d4e1f3").lerp(Color("f6f9ff"),rng.randf()*0.36)
-			triangle(a,d,b,shade)
-			triangle(b,d,c,shade)
-	finish(self)
-	for i in 4: tree_meshes.append(pine(i))
-	for i in 165:
-		var p := Vector2(rng.randf_range(-27,27),rng.randf_range(-27,27))
-		var edge := [Vector2(-9,0.8),Vector2(-8,-4.7),Vector2(-6.2,-4.3),Vector2(-4.9,-6.2),Vector2(-10,5),Vector2(11,-2),Vector2(10.7,3),Vector2(1,-6),Vector2(0,-6.3),Vector2(-1.2,-7)]
-		if i<edge.size(): p=edge[i]
-		elif absf(p.x)<11 and p.y > -8 and p.y < 10: continue
-		var tree := MeshInstance3D.new()
-		tree.mesh = tree_meshes[i%4]
-		tree.material_override = vertex_mat
-		tree.position = world(p)
-		tree.rotation.y = rng.randf()*TAU
-		tree.scale = Vector3.ONE*rng.randf_range(0.52,1.54)
-		add_child(tree)
-		trees.append(tree)
-		if i<edge.size(): tree.scale *= 0.74
-	for ridge in [Vector2(0,-3.2),Vector2(7,-6),Vector2(-10,4.8),Vector2(10,4),Vector2(-6,-5)]:
-		for j in 11:
-			var p:Vector3 = world(ridge+Vector2(rng.randf_range(-1.65,1.65),rng.randf_range(-1.2,1.2)))
-			var r := rng.randf_range(0.35,1.3)
-			var axis := Vector3(rng.randf_range(-0.32,0.32),1,rng.randf_range(-0.3,0.3))
-			limb(p-Vector3.UP*r*0.54,p+axis*r*0.65,r,r*0.72,Color("616873"),false,7)
-			limb(p+axis*r*0.61,p+axis*r*0.82,r*0.74,r*0.49,Color("d7e7f7"),false,7)
-	finish(self)
+	camp.hearth()
+	land.build()
 	for i in 2:
 		var p:Vector3 = world(cfg.camps[i])
 		# A short survey pennant marks a possible camp, never the measured depth.
 		limb(p,p+Vector3.UP*1.55,0.035,0.027,Color("634739"))
 		triangle(p+Vector3.UP*1.52,p+Vector3(0.56,1.39,0.08),p+Vector3.UP*1.25,Color("d64c1e"))
 		markers.append(finish(self))
-	for point in cfg.resources:
-		var base := world(point[0])
-		match point[1]:
-			0:
-				for j in 5:
-					var start := base+Vector3(-0.64,0.12+(j/3)*0.21, (j%3-1)*0.27)
-					limb(start,start+Vector3(1.34,0.04,0.06*j),0.135,0.117,Color("885636"),true)
-				limb(base,base+Vector3(0.12,1.1,0),0.23,0.18,Color("573924"))
-			1:
-				for j in 26:
-					var tip := Vector3(rng.randf_range(-0.52,0.52),rng.randf_range(0.4,1.03),rng.randf_range(-0.48,0.48))
-					limb(base+tip*0.3-Vector3.UP*0.24,base+tip,0.029,0.013,Color("b67e39"),false,3)
-					limb(base+tip,base+tip*1.18,0.063,0.03,Color("e2ad57"),false,4)
-			2:
-				limb(base,base+Vector3.UP*2.6,0.165,0.11,Color("fff4dc"))
-				for j in 6:
-					var y := 0.22+j*0.38
-					limb(base+Vector3.UP*y,base+Vector3.UP*(y+0.065),0.176-j*0.008,0.168-j*0.008,Color("554138"))
-				limb(base+Vector3.UP*1.6,base+Vector3(-0.68,2.38,0),0.105,0.035,Color("594540"))
-		supplies.append(finish(self))
-	footprint.size = Vector3(0.15,0.022,0.32)
-	var imprint := StandardMaterial3D.new()
-	imprint.albedo_color = Color("92acc6")
-	footprint.material = imprint
+	# Bootprints follow the surface gradient and cast no raised-box shadow.
+	land.lump(Vector3(0,0,0.036),Vector3(0.077,0.014,0.109),Color("94afc4"),8)
+	land.lump(Vector3(0,0,-0.099),Vector3(0.061,0.012,0.052),Color("7a98b2"),7)
+	footprint=surface.commit()
+	surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	add_child(snow)
-	snow.amount = 570
+	snow.amount = 350
 	snow.lifetime = 5
 	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	snow.emission_box_extents = Vector3(15,2.5,10)
@@ -203,8 +134,11 @@ func prepare():
 	snow.gravity = Vector3(0,-0.15,0)
 	snow.spread = 12
 	snow.preprocess = 4.0
-	var flake := BoxMesh.new()
-	flake.size = Vector3(0.057,0.035,0.035)
+	var flake := SphereMesh.new()
+	flake.radial_segments=5
+	flake.rings=2
+	flake.radius=0.016
+	flake.height=0.032
 	var white := StandardMaterial3D.new()
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flake.material = white
@@ -226,7 +160,7 @@ func model(id:int,cut:bool) -> Node3D:
 	var obj = load("res://assets/models/shelters/"+name_id+("_section" if cut else "")+".glb").instantiate()
 	var mat := vertex_mat.duplicate()
 	mat.vertex_color_is_srgb = false
-	if cut: mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
 	for part in obj.find_children("*","MeshInstance3D",true,false):
 		part.material_override = mat
 	return obj
@@ -236,8 +170,9 @@ func rest(s):
 	air(true)
 	var obj := model(s.site,true)
 	section.add_child(obj)
-	lantern = obj.find_child("sec_flame",true,false)
-	lining = obj.find_child("sec_bed",true,false).material_override
+	obj.find_child("sec_flame",true,false).hide()
+	obj.find_child("sec_candle",true,false).hide()
+	for cap in obj.find_children("sec_snowload*","MeshInstance3D",true,false): cap.hide()
 	var bed = obj.find_child("sec_bed",true,false)
 	var bag = obj.find_child("sec_bag",true,false)
 	var pillow = obj.find_child("sec_pillow",true,false)
@@ -259,6 +194,7 @@ func rest(s):
 	hiker.set_resting(true)
 	# Model's head is 1.60 m above the foot origin and the coat projects 16 cm.
 	hiker.transform = Transform3D(Basis(cross,bed_axis,Vector3.UP),section.position+head-bed_axis*1.60+Vector3.UP*0.16)
+	camp.inside(s,bed_top)
 
 func exit_rest():
 	inside = false
@@ -268,13 +204,13 @@ func exit_rest():
 	air(false)
 
 func refresh(s):
-	var key := str([s.site,s.stage,s.facing,s.phase == Sim.Phase.PREVIEW,s.pile,s.flame()>0])
+	var key := str([s.site,s.stage,s.facing,s.phase == Sim.Phase.PREVIEW,s.pile])
+	flame.visible = s.flame()>0
+	fire.visible = flame.visible
 	if seen == key: return
 	seen = key
 	if shelter: shelter.queue_free()
 	shelter = null
-	flame.visible = s.flame()>0
-	fire.visible = flame.visible
 	for i in 2: markers[i].visible = s.site != i or (s.stage==0 and s.phase!=Sim.Phase.PREVIEW)
 	if s.site < 0: return
 	shelter = model(s.site,false)
@@ -290,13 +226,15 @@ func refresh(s):
 		if "snowload" in part.name or "vent2" in part.name: part.visible = false
 		if s.site==1 and ("spoil" in part.name or "berm" in part.name or "jamb" in part.name or "offcuts" in part.name): part.visible=false
 		if not preview and not s.stage: part.visible=false
-		if "glow" in part.name: part.visible = not preview and s.stage == 5
-		if preview:
-			var ghost := vertex_mat.duplicate()
-			ghost.albedo_color = Color("80cabe")
-			part.material_override = ghost
+		if "glow" in part.name: part.visible=false
+		if "mound" in part.name:
+			var wall:=ShaderMaterial.new()
+			wall.shader=preload("res://drift.gdshader")
+			wall.set_shader_parameter("grains",land.powder.get_shader_parameter("grains"))
+			part.material_override=wall
+	if preview or s.stage>0: camp.exterior(s,show_stage)
 	var dir := shelter.basis.z
-	var spot:Vector3 = shelter.position+dir*cfg.fire_distance[s.site]
+	var spot:Vector3 = shelter.position+dir*cfg.fire_distance[s.site]-shelter.basis.x*0.48
 	flame.position = world(Vector2(spot.x,spot.z))+Vector3.UP*0.08
 	fire.position = flame.position+Vector3.UP*0.5
 	var edge:Vector3 = shelter.basis.x*(cfg.clearance[s.site]+0.64)
@@ -305,7 +243,7 @@ func refresh(s):
 	if s.pile.x > 0 or s.pile.y > 0:
 		for i in s.pile.x:
 			var p := base+Vector3(-0.42,0.1+(i/3)*0.19,(i%3)*0.2)
-			limb(p,p+Vector3.RIGHT*0.87,0.1,0.09,Color("865334"))
+			camp.log_piece(p,p+Vector3.RIGHT*0.87,0.1,true)
 		for i in s.pile.y:
 			var p := base+Vector3(-0.4,0.12+i*0.15,-0.43)
 			limb(p,p+Vector3.RIGHT,0.14,0.09,Color("ad8548"))
@@ -319,13 +257,17 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE,Sim.Phase.REPORT] and s.stage == 5
 	if sleeping and not inside: rest(s)
 	if not sleeping and inside: exit_rest()
-	var darkness := smoothstep(cfg.sunset-86,cfg.sunset+cfg.clear_sky_after,s.minute)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,s.minute))
-	var evening := 1.0 - smoothstep(0,115,absf(s.minute-cfg.sunset))
-	sky.ambient_light_color = Color("91b6e6").lerp(Color("566389"),darkness)
-	sky.background_color = Color("b7cee6").lerp(Color("192942"),darkness)
+	var darkness := smoothstep(cfg.sunset-25,cfg.sunset+cfg.clear_sky_after,s.minute)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,s.minute))
+	var evening := maxf(1.0-smoothstep(0,128,absf(s.minute-cfg.sunset+26)),smoothstep(cfg.dawn-53,cfg.dawn,s.minute))
+	sky.ambient_light_color = Color("96bae5").lerp(Color("969ece"),evening).lerp(Color("597ab6"),darkness)
+	sky.background_color = Color("d1e1ed").lerp(Color("ffa880"),evening).lerp(Color("476396"),darkness)
 	sky.fog_light_color = sky.background_color
-	sun.light_color = Color("ffe0bb").lerp(Color("ff9960"),evening).lerp(Color("99b9ff"),darkness)
-	sun.light_energy = lerpf(0.34,0.12,darkness)
+	sky.tonemap_exposure = 0.79+darkness*0.16
+	sky.ambient_light_energy = 0.56-darkness*0.08
+	fill.light_energy = darkness*(0.36 if inside else 0.21)+smoothstep(cfg.dawn-57,cfg.dawn,s.minute)*0.37
+	fill.light_color=Color("a2d6ff").lerp(Color("ffc480"),smoothstep(cfg.dawn-58,cfg.dawn,s.minute))
+	sun.light_color = Color("fff2df").lerp(Color("ffb267"),evening).lerp(Color("99b9ff"),darkness)
+	sun.light_energy = lerpf(0.408+evening*0.375,0.12,darkness)
 	# Horizontal coordinates for astronomical solar time. North lies along -Z.
 	var hour:float = (s.minute-cfg.noon)*TAU/1440.0
 	var lat := deg_to_rad(cfg.solar_latitude)
@@ -334,17 +276,23 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var north := cos(lat)*sin(dec)-sin(lat)*cos(dec)*cos(hour)
 	var altitude := sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(hour)
 	sun.look_at(-Vector3(east,maxf(0.08,altitude),-north),Vector3.UP)
-	sun.light_energy *= smoothstep(-0.05,0.15,altitude)
+	sun.light_energy *= smoothstep(-0.07,0.08,altitude)
+	land.powder.set_shader_parameter("sunlight",1.0-darkness)
+	land.powder.set_shader_parameter("walker",Vector2(99,99) if s.phase==Sim.Phase.PREVIEW else s.pos)
+	var footprint_center:=Vector3(99,99,1)
+	if s.site>=0 and (s.stage or s.phase==Sim.Phase.PREVIEW):
+		var anchor:Vector2=cfg.camps[s.site]
+		footprint_center=Vector3(anchor.x,anchor.y,cfg.clearance[s.site]+0.66)
+	land.powder.set_shader_parameter("camp",footprint_center)
 	flame.scale.y = 1+sin(time*18)*0.15
-	fire.light_energy = 4.0+sin(time*15)*0.4
+	fire.light_energy = (1.12+darkness*0.95)*(1.0+sin(time*15)*0.08+cos(time*24)*0.055)
 	if inside:
-		lantern.visible = s.phase in [Sim.Phase.BED,Sim.Phase.WAKE]
-		var lit := Color("ffebd5") if s.site==0 and s.flame()>0 else Color("b3cef4")
-		lining.albedo_color = Color.WHITE.lerp(lit,darkness*(0.46 if lantern.visible else 0.90))
+		camp.light_section(s,darkness)
+		sun.light_energy *= 0.26
 		sky.background_color = Color("516a85").lerp(Color("0c1b31"),darkness)
 		sky.fog_enabled = false
-		var aim := section.position+(Vector3(-0.25,1.05,0.04) if s.site else Vector3(-0.15,0.55,-0.5))
-		var dist := 6.3 if s.site else 4.8
+		var aim := section.position+(Vector3(-0.25,0.95,0.04) if s.site else Vector3(-0.15,0.52,-0.5))
+		var dist := 7.45 if s.site else 5.83
 		camera.position = aim+Vector3(dist,dist*0.19,0)
 		camera.look_at(aim,Vector3.UP)
 		return
@@ -357,9 +305,14 @@ func update(s,dt:float,motion:Vector2,action:String):
 		if s.pos.distance_to(last_step)>0.48:
 			var mark := MeshInstance3D.new()
 			mark.mesh = footprint
+			mark.material_override=vertex_mat
+			mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mark)
 			mark.rotation.y = hiker.rotation.y
-			mark.position = p+Vector3.UP*0.03+mark.basis.x*(0.11 if tracks.size()%2 else -0.11)
+			var foot:=p+mark.basis.x*(0.11 if tracks.size()%2 else -0.11)
+			mark.position=land.point(foot)+Vector3.UP*0.018
+			var forward:Vector3=land.point(foot+mark.basis.z*0.16)-land.point(foot-mark.basis.z*0.16)
+			mark.basis=Basis.looking_at(-forward.normalized(),Vector3.UP)
 			tracks.append(mark)
 			last_step = s.pos
 			if tracks.size()>90: tracks.pop_front().queue_free()
@@ -377,4 +330,4 @@ func update(s,dt:float,motion:Vector2,action:String):
 	camera.look_at(aim,Vector3.UP)
 	for tree in trees:
 		var v:Vector3 = tree.position-(aim if s.phase==Sim.Phase.PREVIEW else p)
-		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<2.4 and v.length()<11.5)
+		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<2.5 and v.length()<11.5)

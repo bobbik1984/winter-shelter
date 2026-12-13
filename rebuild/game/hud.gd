@@ -83,6 +83,14 @@ func pin(p:Vector2,text:String,color:Color,alt:float):
 	var cam:Camera3D = game.valley.camera
 	var point:Vector2 = cam.unproject_position(game.valley.world(p)+Vector3.UP*alt)
 	if point.x<68 or point.x>width-68 or point.y<140 or point.y>height-115: return
+	if point.x<320 and point.y<(285 if s.flame() else (234 if s.site>=0 else 177)): return
+	if color==paper and s.pos.distance_to(p)>cfg.range_m:
+		# Keep the target tappable without labeling every visible resource.
+		var c:=point+Vector2(0,9)
+		draw_circle(c,7,glass)
+		draw_circle(c,3.5,paper)
+		landmarks.append([c,p])
+		return
 	var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+30
 	var rect := Rect2(point.x-w/2,point.y-33,w,38)
 	panel(rect,glass,12)
@@ -111,9 +119,10 @@ func field():
 	for i in 2:
 		if s.site>=0 and s.site!=i: continue
 		var title:String = ["林边","坡脚"][i]
+		if s.site==i and s.stage==5 and s.nearby()==i: continue
 		if s.site==i: title = Sim.NAMES[i]
 		if s.probes.has(i): title += "  %.2f m" % s.probes[i]
-		pin(cfg.camps[i],title,gold,2.35 if s.site==i else 1.86)
+		pin(cfg.camps[i],title,gold,(3.32 if i==1 else 2.12) if s.site==i else 1.86)
 	var nearest := [-1,-1,-1]
 	for i in s.stock.size():
 		if s.stock[i]<=0: continue
@@ -180,12 +189,6 @@ func preview():
 
 func night():
 	var f:Dictionary = s.facts()
-	# Outside snow remains visible along the sides of the cutaway.
-	for i in 120:
-		var pt := Vector2(fposmod(i*119.3+game.valley.time*(20+i%33),width),
-			fposmod(i*89.17+game.valley.time*(14+i%22),height))
-		if absf(pt.x-middle)>height*0.67:
-			draw_line(pt,pt+Vector2(2.5,1.7),Color("e7f6ff65"),1.7,true)
 	var bar := Rect2(24,116,270,79)
 	panel(bar,glass)
 	label(bar.position+Vector2(18,34),"保暖  %d / 100" % roundi(s.warmth),23)
