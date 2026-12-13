@@ -1,5 +1,11 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.2.1-ridge · 2026-12-13
+
+[下载页](https://test.bobbik.org/winter/download/)已切换至[新视角 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-3ac0b3c.apk)。游戏提交 `3ac0b3c`，ARM64，versionCode 4，包名不变，v2、v3 验签及证书比对通过。沿公网按钮取回的 27,563,690 字节与签名产物完全一致，SHA-256 为 `ff7a7805fe443f1b7930ea61e1836008043ac99891b922f85b221bb5499c9bea`。
+
+[GAME] 开局与同图重试均恢复 45° 水平偏航、33° 俯角。建造预览和夜间剖面镜头不变。逻辑 118 项通过，844×390 源工程和 X1T 解出的包内资源均通过 151 项触控检查，覆盖两面旗标、两处营地和重试复位。另在 1280×720 窗口验证横拖环绕与复位。Windows Iris Xe 开局采样 37 FPS，GPU 9.96 毫秒。Android 真机帧率和安装升级未测。
+
 ## 《隔脊》0.2.0-ridge · 2026-12-13
 
 [下载页](https://test.bobbik.org/winter/download/)已切换到[体感与营火 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-d0e4c30.apk)。游戏提交 `d0e4c30`，ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 3。X1T 上 Godot 4.3 stable 构建，v2、v3 验签通过，证书与 0.1.1 一致。公网按钮指向的 27,563,690 字节文件与签名产物逐字节一致，SHA-256 为 `58ac89985ddd97a6b34a60fc5c913f21c5e85b19649c6237c2181d821c2b5782`。原版 0.9.4 保留独立下载入口。
