@@ -144,8 +144,7 @@ func retry():
 	details = false
 	night_fraction = 0.0
 	reset_input()
-	valley.yaw = 0
-	valley.zoom = 23.5
+	valley.reset_field_view()
 	for mark in valley.tracks: mark.queue_free()
 	valley.tracks.clear()
 	valley.last_step = Vector2.INF

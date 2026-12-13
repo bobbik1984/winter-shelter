@@ -149,9 +149,25 @@ func play(site:int):
 	await click("details")
 	file.load(game.record_file)
 	expect(runs>0 and file.get_value("ridge","runs",0)==runs,"one result per run")
+	# A rotated, zoomed view must not carry over into the next attempt.
+	game.valley.yaw+=PI/2
+	game.valley.zoom=Sim.cfg.field_distance*0.75
 	await click("retry")
+	check_view()
 	expect(game.valley.hiker.basis.y.is_equal_approx(Vector3.UP),"stand after retry")
 	expect(game.s.site==-1 and game.s.probes.is_empty() and game.s.pack==Vector3i.ZERO and game.previous.result==s.result,"retry")
+
+func check_view():
+	var v=game.valley
+	var eye:Vector3=v.camera.global_basis.z
+	expect(is_equal_approx(rad_to_deg(atan2(eye.x,eye.z)),Sim.cfg.field_yaw_deg),"opening yaw")
+	expect(is_equal_approx(rad_to_deg(asin(eye.y)),Sim.cfg.field_pitch_deg),"field pitch")
+	expect(is_equal_approx(v.zoom,Sim.cfg.field_distance),"opening distance")
+	for site in Sim.cfg.camps:
+		var visible:=false
+		for marker in game.hud.landmarks:
+			if marker[1]==site: visible=true
+		expect(visible,"visible camp marker "+str(site))
 
 func run():
 	game=load("res://camp.tscn").instantiate()
@@ -161,6 +177,7 @@ func run():
 	await frame()
 	for i in 45: await frame()
 	await capture("start")
+	check_view()
 	await play(0)
 	if not errors: await play(1)
 	if not errors:

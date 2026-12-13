@@ -1,6 +1,10 @@
 extends Resource
 ## [TUNE] Fixed episode. Minutes are game time, warmth is an abstract reserve.
 @export var map_seed := 686950
+## [TUNE] Field camera. Keep inspection and bed cameras independent.
+@export var field_yaw_deg := 45.0
+@export var field_pitch_deg := 33.0
+@export var field_distance := 23.5
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
 @export var spawn := Vector2(0, 4)
 @export var boundary := Vector2(13, 9)

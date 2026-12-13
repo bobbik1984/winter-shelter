@@ -18,8 +18,8 @@ var flame := Node3D.new()
 var section := Node3D.new()
 var tracks: Array[Node3D] = []
 var last_step := Vector2.INF
-var yaw := 0.0
-var zoom := 23.5
+var yaw: float
+var zoom: float
 var inside := false
 var seen := ""
 var wind := AudioStreamPlayer.new()
@@ -70,7 +70,12 @@ func finish(parent:Node3D) -> MeshInstance3D:
 var camp = preload("res://winter_camp.gd").new(self)
 var land = preload("res://winter_land.gd").new(self)
 
+func reset_field_view():
+	yaw = deg_to_rad(cfg.field_yaw_deg)
+	zoom = cfg.field_distance
+
 func prepare():
+	reset_field_view()
 	vertex_mat.vertex_color_use_as_albedo = true
 	vertex_mat.vertex_color_is_srgb = true
 	vertex_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -322,10 +327,11 @@ func update(s,dt:float,motion:Vector2,action:String):
 	hiker.set_load(s.pack.x,s.pack.y)
 	hiker.set_motion(motion.length()*cfg.pace,action=="survey",action in ["build","collect"],"Chop" if action=="collect" else "Dig")
 	snow.position = p+Vector3(-6,6,0)
-	var follow := lerpf(1.0,0.53,smoothstep(10,23.5,zoom))
+	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	var aim := p*follow+Vector3(0,0.45,-0.85)
 	if s.phase == Sim.Phase.PREVIEW: aim = shelter.position + Vector3.UP*0.6
-	var offset := Vector3(0,0.62,0.785).rotated(Vector3.UP,yaw)
+	var pitch := deg_to_rad(cfg.field_pitch_deg)
+	var offset := Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)
 	if s.phase==Sim.Phase.PREVIEW:
 		offset = Vector3(0.42,0.39,0.83).rotated(Vector3.UP,shelter.rotation.y)
 		aim += Vector3.UP*0.3
