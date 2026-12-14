@@ -1,0 +1,12 @@
+WIND camp cover 36 felled 22 lee burn 277 west 262
+RIDGE checks=491 failures=0
+V2 V3 PASS
+V2 V3 PASS
+RELEASE CERT MATCH dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+ASSETS 164
+MANIFEST PASS org.bobbik.wintershelter.ridge 0.5.0-ridge 7
+APK FILE PASS 27609012 9c39d51f104d651bba87da9af4e82466aae607c874bdc3cc864b8ce02f9247d4
+FRAME dusk fps 1 GPU ms 1315.291015625
+FRAME watch fps 1 GPU ms 1052.28295898438
+TOUCH checks=301 taps=173 failures=0
+COMPLETE

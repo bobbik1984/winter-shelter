@@ -1,5 +1,15 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.5.0-ridge · 2026-12-14 · 已发布并核验公网下载
+
+[GAME] [开局](playtests/ridge/050/start.png)点右上角折页图标，点「看全谷」进入[浅谷远行图](playtests/ridge/050/wide.png)。主要营址仍是林边与坡脚。触控回归从浅谷开局到西岬取柴、取桦皮并[生火烤火](playtests/ridge/050/pit.png)。林边与坡脚分别过夜生还。[深谷全图](playtests/ridge/050/deep_wide.png)可选南坡草甸与[风折林](playtests/ridge/050/deep_edge.png)。另一轮在西岭取材回林边，过夜生还。另测 [18:20 前后采集](playtests/ridge/050/scout_dusk.png)，仍在原地可操作。
+
+[TUNE] 浅谷扩大到 160 × 112 米，深谷 208 × 144 米，各为原面积的 16 倍。新增六处共享远行地标，外围路段单独计时。西岬预估 39 分钟，触控测试核对实际到达与预估误差不超过 1 分钟。路线绕开固定树干、远处生成的林带、岩堆核心及营地，手动行走仍可穿过装饰物。
+
+游戏提交 `5e16385`，X1T 构建 ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 7。[签名与包内回归](playtests/ridge/050/apk-checks.txt)通过，v2/v3 与正式证书一致。解出包内资源经虚拟显示器运行 301 项触控断言。27,609,012 字节，SHA-256 `9c39d51f104d651bba87da9af4e82466aae607c874bdc3cc864b8ce02f9247d4`。[下载页](https://test.bobbik.org/winter/download/)已更新，保留原版 0.9.4 入口。已从匿名页面解析实际[下载按钮](https://test.bobbik.org/winter/download/winter-shelter-ridge-5e16385.apk)并分段取回全部字节，与签名包的长度、SHA-256 和内容逐一核对一致。
+
+本地 Godot 4.7.2 [逻辑 491 项](playtests/ridge/050/logic.txt)，[844×390](playtests/ridge/050/touch.txt)和[1280×720](playtests/ridge/050/wide.txt)各 301 项触控检查通过。Iris Xe 在 844×390 下浅谷全图采样 22 FPS、GPU 13.03 ms，深谷全图 34 FPS、GPU 5.23 ms，风折林 15 FPS、GPU 13.25 ms。采样不代表持续帧率。未做 Android 真机安装、帧率及风声听感验收。
+
 ## 《隔脊》0.4.0-ridge · 2026-12-14 · 已发布并核验公网下载
 
 游戏提交 `cdc8a34`。X1T Godot 4.3 构建 ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 6。首个内部构建 `3219549` 没有通过静音检查，已改用游戏总线并重新打包。修正版[验签和包内回归](playtests/ridge/040/apk-checks.txt)通过，v2/v3 与正式证书一致，包内资源在虚拟显示器通过 283 项触控断言。取回 27,600,820 字节，SHA-256 `36221513bd7ade2e1fcbbef47a4ad8f1cbaac67e5ea48afb07fba0e856612890`。已更新[下载页](https://test.bobbik.org/winter/download/)的[《隔脊》APK 按钮](https://test.bobbik.org/winter/download/winter-shelter-ridge-cdc8a34.apk)，保留原版 0.9.4 入口。从公开页面解析按钮并分段取回完整文件，字节数、SHA-256 和文件内容均与本地签名包一致。后续 APK 按[项目交付规则](AGENTS.md)在同一轮完成上架和公网核验。

@@ -1,0 +1,36 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME start fps 35.0 GPU ms 13.7889995574951
+FRAME map fps 35.0 GPU ms 18.1800003051758
+FRAME wide fps 22.0 GPU ms 13.0279998779297
+FRAME pit fps 22.0 GPU ms 11.6319999694824
+FRAME preview fps 22.0 GPU ms 13.7659997940063
+FRAME built fps 19.0 GPU ms 12.8690004348755
+FRAME bed fps 19.0 GPU ms 16.5690002441406
+FRAME wake fps 19.0 GPU ms 6.2649998664856
+FRAME fire fps 19.0 GPU ms 15.8059997558594
+FRAME care fps 32.0 GPU ms 20.8530006408691
+FRAME report fps 32.0 GPU ms 8.31400012969971
+RESULT near ["13:52  点火 · 2 柴", "13:57  入睡", "13:58  起身照料营地", "13:58  回铺入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:49  冷醒", "00:49  起身照料营地", "01:03  点火 · 1 柴", "01:08  火边取暖", "01:23  加铺床垫", "01:37  烘干衣物", "02:02  回铺入睡", "03:22  门火转为余烬", "04:22  余烬熄灭", "07:00  寒冷生还"] low=49.2284560138918 finish=13:52 distance=29.9093350470066
+FRAME preview fps 32.0 GPU ms 6.26399993896484
+FRAME felled fps 32.0 GPU ms 9.54500007629395
+FRAME built fps 26.0 GPU ms 10.9409999847412
+FRAME bed fps 26.0 GPU ms 11.0139999389648
+FRAME wake fps 26.0 GPU ms 4.71199989318848
+FRAME fire fps 26.0 GPU ms 5.80200004577637
+FRAME care fps 26.0 GPU ms 4.46199989318848
+FRAME report fps 30.0 GPU ms 6.16900014877319
+RESULT far ["13:30  伐倒枯树", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  烘干衣物", "15:42  入睡", "15:43  起身照料营地", "15:43  回铺入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=88.6896803683791 finish=14:58 distance=35.3771670386195
+FRAME start fps 30.0 GPU ms 2.86800003051758
+FRAME chart fps 30.0 GPU ms 12.4989995956421
+FRAME timber fps 27.0 GPU ms 12.1730003356934
+FRAME notes fps 27.0 GPU ms 11.0310001373291
+DEEP ["12:39  发现西岭倒木", "14:17  点火 · 2 柴", "14:22  烘干衣物", "14:47  入睡", "18:54  门火转为余烬", "19:54  余烬熄灭", "03:16  冷醒", "03:16  起身活动", "06:16  冷醒", "06:16  起身活动", "07:00  寒冷生还"] finish=14:17 distance=53.3480472415686
+FRAME report fps 27.0 GPU ms 6.35200023651123
+FRAME wide fps 34.0 GPU ms 5.23000001907349
+FRAME edge fps 15.0 GPU ms 13.2530002593994
+FRAME both fps 15.0 GPU ms 15.128999710083
+FRAME dusk fps 21.0 GPU ms 15.7040004730225
+FRAME watch fps 21.0 GPU ms 13.7370004653931
+TOUCH checks=301 taps=173 failures=0
