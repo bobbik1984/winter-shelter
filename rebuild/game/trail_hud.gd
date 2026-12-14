@@ -39,7 +39,10 @@ func panel(rect:Rect2,color:=ink,r:=12):
 func button(id:String,txt:String,x:float,y:float,w:float,primary:=false,disabled:=false):
 	var rect := Rect2(x,y,w,62)
 	panel(rect,Color("31424be6") if disabled else (accent if primary else glass),14)
-	label(Vector2(x+w/2,y+39),txt,22,muted if disabled else (ink if primary else paper),true)
+	var px:=22
+	while px>16 and font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w-24:
+		px-=1
+	label(rect.get_center()+Vector2(0,roundf(px*0.34)),txt,px,muted if disabled else (ink if primary else paper),true)
 	if disabled: self.disabled.append(rect)
 	else: buttons[id] = rect
 
@@ -274,8 +277,12 @@ func atlas():
 		var span:=maxf(100,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+32)
 		var left:=clampf(at.x-span/2,chart.position.x+5,chart.end.x-span-5)
 		var top:=at.y-56 if at.y>chart.position.y+63 else at.y+12
+		if rich<0 and game.wide and s.site<0:
+			left=at.x-span-12 if key=="camp0" else at.x+12
+			top=at.y-30
 		var rect:=Rect2(left,top,span,44)
 		panel(rect,gold if active else ink,15)
+		if rich<0: draw_line(at.clamp(rect.position,rect.end),at,ink if active else gold,2,true)
 		label(rect.get_center()+Vector2(0,7),title,20,ink if active else paper,true)
 		draw_circle(at,9,ink)
 		draw_circle(at,6,gold if active else paper)
@@ -296,7 +303,7 @@ func atlas():
 	label(Vector2(col,y+149),sel[1],29,gold)
 	if index<0:
 		var camp_id:=int(game.choice.right(1))
-		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "到达后探雪"),22)
+		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "营址 · 到达后探雪预览"),22)
 		label(Vector2(col,y+234),s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
 	else:
 		var kind:int=cfg.resources[index][1]
@@ -312,5 +319,5 @@ func atlas():
 		label(Vector2(col,y+363),"返营另需约 %d 分" % game.home_time,21,muted)
 	var late:bool=s.minute<cfg.sunset and s.minute+duration+maxi(0,game.home_time)>=cfg.sunset
 	label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration+maxi(0,game.home_time)>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
-	label(Vector2(col,y+471),"行走时耗时，可随时停下",19,muted)
+	label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 不能建造",19,muted)
 	button("go","出发",col,y+516,332,true,game.plan.is_empty())

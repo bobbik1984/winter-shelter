@@ -1,0 +1,42 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME start fps 2.0 GPU ms 14.6040000915527
+FRAME map fps 45.0 GPU ms 19.7409992218018
+FRAME wide fps 12.0 GPU ms 15.4029998779297
+FRAME pit fps 12.0 GPU ms 10.5909996032715
+FRAME face0 fps 13.0 GPU ms 9.48499965667725
+FRAME face2 fps 13.0 GPU ms 8.63000011444092
+FRAME face3 fps 13.0 GPU ms 10.6040000915527
+FRAME preview fps 15.0 GPU ms 13.9379997253418
+FRAME built fps 15.0 GPU ms 13.3690004348755
+FRAME bed fps 15.0 GPU ms 13.706000328064
+FRAME wake fps 24.0 GPU ms 5.39599990844727
+FRAME fire fps 24.0 GPU ms 16.9449996948242
+FRAME care fps 24.0 GPU ms 8.39400005340576
+FRAME report fps 19.0 GPU ms 14.1370000839233
+RESULT near ["13:52  点火 · 2 柴", "13:57  入睡", "13:58  起身照料营地", "13:58  回铺入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:49  冷醒", "00:49  起身照料营地", "01:03  点火 · 1 柴", "01:08  火边取暖", "01:23  加铺床垫", "01:37  烘干衣物", "02:02  回铺入睡", "03:22  门火转为余烬", "04:22  余烬熄灭", "07:00  寒冷生还"] low=49.2284560138918 finish=13:52 distance=29.9093350470066
+FRAME face0 fps 19.0 GPU ms 8.50800037384033
+FRAME face2 fps 19.0 GPU ms 16.5769996643066
+FRAME face3 fps 19.0 GPU ms 16.7439994812012
+FRAME preview fps 17.0 GPU ms 13.9180002212524
+FRAME felled fps 17.0 GPU ms 16.8920001983643
+FRAME built fps 18.0 GPU ms 13.9689998626709
+FRAME bed fps 18.0 GPU ms 14.8929996490479
+FRAME wake fps 18.0 GPU ms 7.92899990081787
+FRAME fire fps 18.0 GPU ms 7.90700006484985
+FRAME care fps 21.0 GPU ms 6.79300022125244
+FRAME report fps 21.0 GPU ms 16.9249992370605
+RESULT far ["13:30  伐倒枯树", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  烘干衣物", "15:42  入睡", "15:43  起身照料营地", "15:43  回铺入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=88.6896803683791 finish=14:58 distance=35.3771677389741
+FRAME start fps 21.0 GPU ms 8.58300018310547
+FRAME chart fps 14.0 GPU ms 14.4060001373291
+FRAME timber fps 14.0 GPU ms 12.0880002975464
+FRAME notes fps 20.0 GPU ms 10.0799999237061
+DEEP ["12:39  发现西岭倒木", "14:17  点火 · 2 柴", "14:22  烘干衣物", "14:47  入睡", "18:54  门火转为余烬", "19:54  余烬熄灭", "03:16  冷醒", "03:16  起身活动", "06:16  冷醒", "06:16  起身活动", "07:00  寒冷生还"] finish=14:17 distance=53.3480472415686
+FRAME report fps 20.0 GPU ms 6.29300022125244
+FRAME wide fps 32.0 GPU ms 7.64599990844727
+FRAME edge fps 9.0 GPU ms 10.7700004577637
+FRAME both fps 9.0 GPU ms 11.789999961853
+FRAME dusk fps 19.0 GPU ms 15.8620004653931
+FRAME watch fps 19.0 GPU ms 10.8219995498657
+TOUCH checks=334 taps=187 failures=0

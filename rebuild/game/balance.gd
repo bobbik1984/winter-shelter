@@ -5,6 +5,10 @@ extends Resource
 @export var field_yaw_deg := 45.0
 @export var field_pitch_deg := 33.0
 @export var field_distance := 23.5
+## [TUNE] Inspection only. Place the standing figure beside the doorway for scale.
+@export var preview_distance := [13.5,15.0]
+@export var preview_margin := 0.68
+@export var preview_stand := [Vector2(1.85,1.65),Vector2(2.45,2.35)]
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
 @export var spawn := Vector2(0, 4)
 ## [TUNE] Playable half extents. Deeper valley is a separate, optional run.

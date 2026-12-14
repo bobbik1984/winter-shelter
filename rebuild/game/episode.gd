@@ -1,7 +1,12 @@
 extends RefCounted
 ## [GAME] Authoritative simulation. No camera, wall clock or UI dependencies.
 const cfg = preload("res://balance.tres")
-const NAMES = ["林边雪沟", "坡脚高床洞"]
+const LOCATIONS = ["林边","坡脚"]
+const KINDS = ["雪沟","高床雪洞"]
+const NAMES = [LOCATIONS[0]+KINDS[0], LOCATIONS[1]+KINDS[1]]
+
+static func site_label(i:int) -> String:
+	return LOCATIONS[i]+" · "+KINDS[i]
 const MATERIAL = ["干柴", "垫料", "桦皮"]
 const STEPS = [["开挖沟槽", "垒起雪墙", "铺设枝床", "架设顶梁", "覆雪封顶"],
 	["掏出入口", "挖冷气槽", "抬高睡台", "留出通风孔", "加固雪顶"]]
@@ -463,14 +468,25 @@ func pass_day(cost:int,action:String=""):
 			finish_night()
 			return
 
+# [GAME] A snow reading elsewhere cannot unlock one of the two predesigned sites.
+func site_issue(i:int) -> String:
+	if site>=0: return "已在"+LOCATIONS[site]+"扎营"
+	if i<0: return "此处不能建，地图上找营址"
+	if not probes.has(i): return "先探雪"
+	if i==1:
+		if depth(cfg.camps[i])<cfg.high_min_depth: return "积雪不够深"
+		if slope(cfg.camps[i])<cfg.high_min_slope: return "坡度不够"
+	return ""
+
 func survey() -> String:
 	if phase != Phase.FIELD: return ""
 	var i := nearby()
 	var point:Vector2 = cfg.camps[i] if i >= 0 else pos
 	if i >= 0: probes[i] = depth(point)
 	pass_day(cfg.survey_minutes)
+	var reason:=site_issue(i)
 	return "%.2f 米  ·  坡度 %.0f°  ·  %s  ·  %s" % [depth(point),slope(point),wind_label(point),
-		"靠近林边或坡脚" if i < 0 else (NAMES[i]+"可建" if site<0 else ("已扎营" if i==site else "本局已在另一处扎营"))]
+		reason if reason else "可建"+KINDS[i]+"，点预览"]
 
 func standing(i:int) -> bool:
 	return i in cfg.snags and stock[i]==cfg.resources[i][2]
@@ -516,11 +532,8 @@ func collect() -> String:
 func preview() -> String:
 	var i := nearby()
 	if phase != Phase.FIELD or site >= 0: return ""
-	if i < 0: return "靠近林边或坡脚的积雪"
-	if not probes.has(i): return "先在这里探雪"
-	var p:Vector2 = cfg.camps[i]
-	if i == 1 and (depth(p) < cfg.high_min_depth or slope(p) < cfg.high_min_slope):
-		return "找一处更深、更陡的雪坡"
+	var reason:=site_issue(i)
+	if reason: return reason
 	site = i
 	phase = Phase.PREVIEW
 	return ""

@@ -1,5 +1,11 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》RIDGE-SITES · 2026-12-14 · 本地验证，未生成 APK
+
+[GAME] 修正手机横屏开局文字溢出。[两处营址](playtests/ridge/sites/start.png)从开局即可识别，[全谷图](playtests/ridge/sites/wide.png)允许分别选中。[探雪后](playtests/ridge/sites/scout_both.png)采集与预览可以同时出现。仍限两处固定营址。预览镜头后移，以人物为比例参照，未改动模型、睡台、施工或物资平衡。检查两类庇护所各四个入口方向，修正[朝南](playtests/ridge/sites/far_face0.png)与[朝北](playtests/ridge/sites/far_face2.png)时树干遮住人物的问题。
+
+[TUNE] 在外置目录用 Godot 4.7.2 运行 `tests/run_all.gd` 和 `tests/touch.gd`。[逻辑 511 项](playtests/ridge/sites/logic-1280x576.txt)通过，林边雪深约 0.80 米，坡脚雪深约 2.34 米、坡度约 15.4°。[1280×576](playtests/ridge/sites/touch-1280x576.txt)、[844×390](playtests/ridge/sites/touch-844x390.txt)、[1280×720](playtests/ridge/sites/touch-1280x720.txt)各 334 项检查通过。重叠区域通过指定模拟位置后触屏点选验证。1280×576 下[雪沟](playtests/ridge/sites/near_preview.png)与[高床雪洞](playtests/ridge/sites/far_preview.png)预览采样分别为 15 FPS / GPU 13.94 ms、17 FPS / GPU 13.92 ms。仅为桌面自动回归采样，未做手机安装和性能实测。线上仍为下方 0.5.0。
+
 ## 《隔脊》0.5.0-ridge · 2026-12-14 · 已发布并核验公网下载
 
 [GAME] [开局](playtests/ridge/050/start.png)点右上角折页图标，点「看全谷」进入[浅谷远行图](playtests/ridge/050/wide.png)。主要营址仍是林边与坡脚。触控回归从浅谷开局到西岬取柴、取桦皮并[生火烤火](playtests/ridge/050/pit.png)。林边与坡脚分别过夜生还。[深谷全图](playtests/ridge/050/deep_wide.png)可选南坡草甸与[风折林](playtests/ridge/050/deep_edge.png)。另一轮在西岭取材回林边，过夜生还。另测 [18:20 前后采集](playtests/ridge/050/scout_dusk.png)，仍在原地可操作。

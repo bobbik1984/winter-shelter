@@ -77,9 +77,17 @@ func play(site:int):
 	await walk(p)
 	await click("survey")
 	await click("preview")
+	for face in 4:
+		expect(game.s.facing==face and game.valley.hiker.visible,"visible during rotation")
+		if site==1 and face in [0,2]:
+			expect(not game.valley.supplies[5 if face==0 else 8].visible,"no tree masking size reference")
+		if face!=1: await capture("face"+str(face))
+		await click("turn")
 	await click("turn")
+	expect(game.valley.hiker.visible and game.valley.hiker.position.distance_to(game.valley.shelter.position)>Sim.cfg.clearance[site],"scale figure beside entrance")
 	await capture("preview")
 	await click("confirm")
+	expect(game.valley.supplies[5].visible and game.valley.supplies[8].visible,"field restores preview trees")
 	await click("build")
 	await click("build")
 	expect(s.stage==(1 if not site else 2),"missing materials")
@@ -298,6 +306,10 @@ func run():
 	await click("close")
 	await select_place("grove19")
 	await capture("wide")
+	expect(game.hud.buttons.has("camp0") and game.hud.buttons.has("camp1"),"both sites on full map")
+	await click("camp1")
+	expect(game.choice=="camp1","slope is selectable on full map")
+	await click("grove19")
 	var eta:int=game.s.path_minutes(game.plan,game.s.pos)
 	await click("go")
 	await arrive()
@@ -310,6 +322,23 @@ func run():
 	await click("trailrest")
 	expect(game.s.warmth>cold,"outdoor recovery")
 	await capture("pit")
+	game.retry()
+	await frame(2)
+	for marker in game.hud.landmarks:
+		if marker[1]==Sim.cfg.camps[0]:
+			var hit:Rect2=marker[2]
+			tap(hit.position+Vector2(15,hit.size.y/2))
+			break
+	await arrive()
+	expect(game.s.nearby()==0,"left edge of camp pin is tappable")
+	await click("survey")
+	# Force a precise position in the overlap without aim snapping to the grass marker.
+	game.s.move(Sim.cfg.camps[0]+Vector2(1,1.8))
+	await frame(2)
+	expect(game.hud.buttons.has("collect") and game.hud.buttons.has("preview"),"resource cannot hide probed camp preview")
+	await click("preview")
+	expect(game.s.phase==Phase.PREVIEW,"preview from pickup overlap")
+	await click("back")
 	game.retry()
 	await frame(2)
 	await play(0)

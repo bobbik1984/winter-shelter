@@ -129,7 +129,28 @@ func thermal_checks():
 		wall.pass_day(3)
 		check(wall.phase==Phase.REPORT and wall.minute==Sim.cfg.dawn,"dawn out of bed")
 
+func site_checks():
+	for deep in [false,true]:
+		var s=Sim.new(deep)
+		var report:String=s.survey()
+		check(report.contains("不能建") and s.probes.is_empty() and s.preview()!="","field survey gives directions, no preview")
+		for i in Sim.cfg.camps.size():
+			var center:Vector2=Sim.cfg.camps[i]
+			s.pos=center+Vector2.RIGHT*(Sim.cfg.range_m+0.01)
+			check(s.nearby()==-1 and s.preview()!="","outside survey ring")
+			s.pos=center+Vector2.RIGHT*(Sim.cfg.range_m-0.01)
+			check(s.nearby()==i and s.preview()!="","just inside requires probe")
+			check(s.survey().contains(Sim.KINDS[i]) and s.site_issue(i).is_empty(),"probe matches shelter")
+			check(s.preview()=="" and s.site==i,"probe opens preview")
+			s.cancel()
+		s.preview()
+		s.confirm()
+		s.pos=Sim.cfg.camps[0]
+		check(s.survey().contains("已在坡脚扎营") and s.site==1,"one confirmed site")
+		print("SITES ",deep," ",s.probes," slope=",Sim.slope(Sim.cfg.camps[1]))
+
 func _initialize():
+	site_checks()
 	thermal_checks()
 	route_checks()
 	var s = Sim.new()

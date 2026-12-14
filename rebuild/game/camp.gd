@@ -78,7 +78,7 @@ func context() -> String:
 	if i>=0 and (nearby<0 or s.pos.distance_to(cfg.resources[i][0]) < s.pos.distance_to(location)):
 		return "collect"
 	if nearby < 0: return "survey"
-	if s.site < 0: return "preview" if s.probes.has(s.nearby()) else "survey"
+	if s.site < 0: return "preview" if s.site_issue(nearby).is_empty() else "survey"
 	if s.site != s.nearby(): return "survey"
 	if s.pack != Vector3i.ZERO: return "unload"
 	return "build" if s.stage<5 else "bed"
@@ -86,8 +86,8 @@ func context() -> String:
 func chart_points() -> Dictionary:
 	var points:={}
 	for i in 2:
-		if (s.site>=0 and s.site!=i) or (wide and i!=maxi(s.site,0)): continue
-		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else ["林边","坡脚"][i],-1]
+		if s.site>=0 and s.site!=i: continue
+		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else Sim.site_label(i),-1]
 	for index in cfg.groves:
 		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
 			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
@@ -362,7 +362,7 @@ func aim(p:Vector2):
 	trail.clear()
 	target = Vector2(point.x,point.z).clamp(-s.boundary,s.boundary)
 	for entry in hud.landmarks:
-		if p.distance_to(entry[0]) < 40:
+		if (entry[2].has_point(p) if entry.size()>2 else p.distance_to(entry[0])<40):
 			target = entry[1]
 			break
 	for item in cfg.resources:

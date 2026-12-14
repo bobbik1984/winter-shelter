@@ -321,7 +321,12 @@ func update(s,dt:float,motion:Vector2,action:String):
 	sun.look_at(-Vector3(east,maxf(0.08,altitude),-north),Vector3.UP)
 	sun.light_energy *= smoothstep(-0.07,0.08,altitude)
 	land.powder.set_shader_parameter("sunlight",1.0-darkness)
-	land.powder.set_shader_parameter("walker",Vector2(99,99) if s.phase==Sim.Phase.PREVIEW else s.pos)
+	var preview:bool=s.phase==Sim.Phase.PREVIEW
+	var walker:Vector2=s.pos
+	if preview:
+		var stand:Vector2=cfg.preview_stand[s.site]
+		walker=cfg.camps[s.site]+stand.rotated(-s.facing*PI/2)
+	land.powder.set_shader_parameter("walker",walker)
 	var footprint_center:=Vector3(99,99,1)
 	if s.site>=0 and (s.stage or s.phase==Sim.Phase.PREVIEW):
 		var anchor:Vector2=cfg.camps[s.site]
@@ -341,10 +346,13 @@ func update(s,dt:float,motion:Vector2,action:String):
 		camera.look_at(aim,Vector3.UP)
 		return
 	sky.fog_enabled = true
-	hiker.visible = s.phase != Sim.Phase.PREVIEW
-	var p := world(s.pos)
+	hiker.visible = true
+	var p := world(walker)
 	hiker.position = p
-	if s.near_fire() and s.flame() and motion.length()==0:
+	if preview:
+		var inward:Vector2=cfg.camps[s.site]-walker
+		hiker.rotation.y=atan2(inward.x,inward.y)
+	elif s.near_fire() and s.flame() and motion.length()==0:
 		var face:Vector2=s.hearth()-s.pos
 		hiker.rotation.y=atan2(face.x,face.y)
 	if motion.length()>0:
@@ -383,8 +391,18 @@ func update(s,dt:float,motion:Vector2,action:String):
 	if s.phase==Sim.Phase.PREVIEW:
 		offset = Vector3(0.42,0.39,0.83).rotated(Vector3.UP,shelter.rotation.y)
 		aim += Vector3.UP*0.3
-	camera.position = aim+offset*(11 if s.phase==Sim.Phase.PREVIEW else zoom)
+	camera.position = aim+offset*(cfg.preview_distance[s.site] if preview else zoom)
 	camera.look_at(aim,Vector3.UP)
+	if preview:
+		# Keep trunks out of the standing figure's silhouette. Field visibility is
+		# restored from stock above on every frame, including cancel and confirm.
+		for i in supplies.size():
+			if not supplies[i].visible or (not s.standing(i) and cfg.resources[i][1]!=2): continue
+			var delta:=world(cfg.resources[i][0])-p
+			if delta.dot(offset)>0 and absf(delta.dot(camera.basis.x))<cfg.preview_margin:
+				supplies[i].hide()
+	var radius:float=cfg.preview_distance[s.site] if preview else 11.5
+	var lateral:=4.0 if preview else 2.5
 	for tree in trees:
 		var v:Vector3 = tree.position-(aim if s.phase==Sim.Phase.PREVIEW else p)
-		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<2.5 and v.length()<11.5)
+		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<lateral and v.length()<radius)
