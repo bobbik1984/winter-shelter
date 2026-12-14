@@ -1,8 +1,8 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-## 《隔脊》0.4.0-ridge · 2026-12-14 · 本地签名候选
+## 《隔脊》0.4.0-ridge · 2026-12-14 · 已发布并核验公网下载
 
-游戏提交 `cdc8a34`。X1T Godot 4.3 构建 ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 6。首个内部构建 `3219549` 没有通过静音检查，已改用游戏总线并重新打包。修正版[验签和包内回归](playtests/ridge/040/apk-checks.txt)通过，v2/v3 与正式证书一致，包内资源在虚拟显示器通过 283 项触控断言。取回 27,600,820 字节，SHA-256 `36221513bd7ade2e1fcbbef47a4ad8f1cbaac67e5ea48afb07fba0e856612890`。本轮未切换公网下载页。
+游戏提交 `cdc8a34`。X1T Godot 4.3 构建 ARM64，包名 `org.bobbik.wintershelter.ridge`，versionCode 6。首个内部构建 `3219549` 没有通过静音检查，已改用游戏总线并重新打包。修正版[验签和包内回归](playtests/ridge/040/apk-checks.txt)通过，v2/v3 与正式证书一致，包内资源在虚拟显示器通过 283 项触控断言。取回 27,600,820 字节，SHA-256 `36221513bd7ade2e1fcbbef47a4ad8f1cbaac67e5ea48afb07fba0e856612890`。已更新[下载页](https://test.bobbik.org/winter/download/)的[《隔脊》APK 按钮](https://test.bobbik.org/winter/download/winter-shelter-ridge-cdc8a34.apk)，保留原版 0.9.4 入口。从公开页面解析按钮并分段取回完整文件，字节数、SHA-256 和文件内容均与本地签名包一致。后续 APK 按[项目交付规则](AGENTS.md)在同一轮完成上架和公网核验。
 
 [GAME] [浅谷开局](playtests/ridge/040/start.png)与[山谷图](playtests/ridge/040/map.png)。野外点左上打开[随身手记](playtests/ridge/040/deep_notes.png)。浅谷生还后晨报可进深谷。新挑战换起点、外围和库存，营址仍为林边和坡脚。选路和返营会实际行走，可中断。点地和摇杆保留自由模式，路线只绕主要岩堆、固定林缘树和已选工地，不做每棵装饰树的碰撞。
 

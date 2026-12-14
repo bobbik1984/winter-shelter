@@ -14,7 +14,7 @@
 
 ## 开始试玩
 
-优先交付 Android ARM64 APK。本地签名候选见[当前进度](../CURRENT_STAGE.md)，网页可能仍是上一版。[下载页](https://test.bobbik.org/winter/download/)选择《隔脊》，核对页面版本。包名为 `org.bobbik.wintershelter.ridge`，可与原版 0.9.4 共存。升级时沿用正式签名并递增 versionCode。只记录局数与各营址最佳最低保暖值，中途退出无法续局。
+每次生成 Android ARM64 APK 后，按[项目交付规则](../AGENTS.md)更新并验证[下载页](https://test.bobbik.org/winter/download/)。在页面选择《隔脊》，版本与校验记录见[当前进度](../CURRENT_STAGE.md)。包名为 `org.bobbik.wintershelter.ridge`，可与原版 0.9.4 共存。升级时沿用正式签名并递增 versionCode。只记录局数与各营址最佳最低保暖值，中途退出无法续局。
 
 桌面窗口用于开发、截图和回归。除非明确需要 Windows 试玩，日常迭代不生成便携包。已有 Windows 包可完整解压后双击 `Play.cmd` 启动。
 
