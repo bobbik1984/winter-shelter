@@ -18,10 +18,10 @@ func _draw():
 	if game.paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("0b1c29bb"))
 		panel(Rect2(middle-330,height/2-167,660,334))
-		label(Vector2(middle,height/2-103),"隔 脊    /    暂停",32,gold,true)
+		label(Vector2(middle,height/2-103),"隔 脊    /    0.5.0-ridge",32,gold,true)
 		label(Vector2(middle,height/2-42),"点地面行走，横拖环绕，左下方滑动控制方向",23,paper,true)
 		label(Vector2(middle,height/2+2),"WASD 移动    Q / E 环绕    空格 动手    P 探雪",21,muted,true)
-		label(Vector2(middle,height/2+42),"捡枝快，伐树可反复劈柴。选址后就能生火。",22,muted,true)
+		label(Vector2(middle,height/2+42),"野外火暖身，门火暖床。越背风，柴越耐烧。",22,muted,true)
 		if game.unlocked and s.minute==cfg.start and not game.task and s.phase==Phase.FIELD:
 			button("switch","回到浅谷" if s.deep else "深入山谷",middle-243,height/2+73,232)
 			button("pause","继续",middle+10,height/2+73,232,true)
@@ -106,6 +106,7 @@ func field():
 	var focus := ""
 	if s.site<0:
 		if s.deep and s.probes.is_empty() and s.discovered.is_empty(): focus="点地图，外围有白桦"
+		elif s.outside_core(s.pos): focus="打开全谷图返回林边或坡脚"
 		elif not s.probes: focus="选一处地貌探雪"
 		elif s.probes.size()==2: focus="林边近柴，坡脚雪深"
 	elif s.stage<5:
@@ -179,7 +180,7 @@ func field():
 	if game.direction!=Vector2.ZERO: return
 	if s.site<0 and s.probes.is_empty() and s.walked<cfg.return_hint and not s.deep:
 		panel(Rect2(24,height-84,398,58),glass,30)
-		label(Vector2(45,height-47),"点地面行走   ·   左上看状态   ·   右上选路",19)
+		label(Vector2(45,height-47),"点地面行走   ·   左上看状态   ·   右上地图看全谷",19)
 	var id:String = game.context()
 	var primary := ""
 	match id:
@@ -191,7 +192,16 @@ func field():
 		"bed": primary = "查看铺位"
 	button(id,primary,width-276,height-91,250,true)
 	if id!="survey" and s.stage<5 and not s.at_camp(): button("survey","探雪",width-414,height-91,123)
-	if s.at_camp(): camp_actions()
+	if s.at_camp():
+		camp_actions()
+	else:
+		var pit:Vector2=s.nearest_fire()
+		var cost:Vector3i=s.trail_cost()
+		var need:=Sim.items((cost-s.pack).max(Vector3i.ZERO))
+		var left:float=width-(692 if buttons.has("survey") and id!="survey" else 560)
+		button("trailfire",("添柴" if pit.is_finite() else ("生火" if need else "野外生火"))+" · "+("缺"+need if need else Sim.items(cost)),left,height-91,266,false,not need.is_empty())
+		if pit.is_finite():
+			button("trailrest","烤火 · 余 %d分" % (s.trail_fires[pit]-s.minute),left,height-169,266,true)
 
 func preview():
 	panel(Rect2(24,125,390,306))

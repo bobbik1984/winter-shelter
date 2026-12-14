@@ -65,6 +65,30 @@ func _init(far:=false):
 		var count:int=cfg.sparse_stock.get(i,point[2]) if deep else point[2]
 		stock.append(count if in_bounds(point[0]) else 0)
 
+# [GAME] Share a deterministic stand layout between rendering, wind and routes.
+static var outer_firs:Array[Vector2]=[]
+static func stands() -> Array[Vector2]:
+	if outer_firs.is_empty():
+		var rng:=RandomNumberGenerator.new()
+		rng.seed=cfg.map_seed
+		var span:Vector2=cfg.valley_sizes.back()
+		for i in cfg.wood_lots:
+			var center:=Vector2(rng.randf_range(-span.x,span.x),rng.randf_range(-span.y,span.y))
+			for j in 5:
+				var p:=center+Vector2.from_angle(rng.randf()*TAU)*rng.randf()*cfg.wood_spread
+				if p.abs().x<36 and p.abs().y<29: continue
+				var clear:=true
+				for item in cfg.resources:
+					if p.distance_to(item[0])<cfg.discovery_radius: clear=false
+				if clear: outer_firs.append(p)
+	return outer_firs
+
+func local_extent() -> Vector2:
+	return cfg.inner_sizes[int(deep)]
+
+func outside_core(p:Vector2) -> bool:
+	return p.abs().x>local_extent().x or p.abs().y>local_extent().y
+
 func in_bounds(p:Vector2) -> bool:
 	return absf(p.x)<=boundary.x and absf(p.y)<=boundary.y
 
@@ -90,6 +114,7 @@ func _prepare_grid():
 	trail_grid.update()
 	trail_grid.fill_solid_region(trail_grid.region,false)
 	for rock in cfg.rocks: _block(rock,cfg.crag_clearance)
+	for tree in stands(): _block(tree,cfg.tree_clearance)
 	for tree in cfg.forest: _block(tree,cfg.tree_clearance)
 	if site>=0: _block(cfg.camps[site],cfg.clearance[site]+cfg.route_cell*0.3)
 
@@ -140,12 +165,28 @@ func path_to(destination:Vector2,from:Vector2=Vector2.INF) -> PackedVector2Array
 	else: path[-1]=destination
 	return path
 
+# Clip a segment against the local chart. ETA and movement integrate the same two rates.
+func travel(a:Vector2,b:Vector2) -> float:
+	var delta:=b-a
+	var span:=local_extent()
+	var enter:=0.0
+	var leave:=1.0
+	for axis in 2:
+		if is_zero_approx(delta[axis]):
+			if absf(a[axis])>span[axis]: return delta.length()*cfg.outer_minutes
+			continue
+		var t0:=(-span[axis]-a[axis])/delta[axis]
+		var t1:float=(span[axis]-a[axis])/delta[axis]
+		enter=maxf(enter,minf(t0,t1))
+		leave=minf(leave,maxf(t0,t1))
+	return delta.length()*lerpf(cfg.outer_minutes,cfg.travel_minutes,maxf(0,leave-enter))
+
 func path_minutes(path:PackedVector2Array,origin:Vector2) -> int:
 	var distance:=0.0
 	for point in path:
-		distance+=origin.distance_to(point)
+		distance+=travel(origin,point)
 		origin=point
-	return ceili(distance*cfg.travel_minutes)
+	return ceili(distance)
 
 
 static func clock(value:int) -> String:
@@ -164,6 +205,9 @@ static func elevation(p:Vector2) -> float:
 	var shape:Vector3=cfg.ridge_profile
 	var freq:Vector3=cfg.ridge_frequency
 	var hills:=smoothstep(cfg.relief_start,cfg.relief_end,p.length())*(shape.x+shape.y*sin(p.x*freq.x)+shape.z*sin(p.y*freq.y+freq.z*p.x))
+	var outer:Vector3=cfg.highlands
+	var uplift:=outer.y*(sin(p.x*outer.z)*cos(p.y*outer.z)+0.5*sin((p.y-p.x)*outer.z))
+	hills=lerpf(hills,shape.x+uplift+hills*0.15,smoothstep(cfg.relief_end,outer.x,p.length()))
 	return ridge + hills + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
 
 static func depth(p:Vector2) -> float:
@@ -196,7 +240,7 @@ func move(to:Vector2):
 	to = to.clamp(-boundary,boundary)
 	var length := pos.distance_to(to)
 	walked += length
-	fraction += length * cfg.travel_minutes
+	fraction += travel(pos,to)
 	pos = to
 	var spend := floori(fraction)
 	fraction -= spend
@@ -226,6 +270,10 @@ func shelter_at(p:Vector2) -> Dictionary:
 	var cover:={"雪坡":minf(1,rise*cfg.slope_shelter),"林木":0.0,"岩堆":0.0,"枯树":0.0}
 	for tree in cfg.forest:
 		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
+	if outside_core(p):
+		for tree in stands():
+			if tree.distance_squared_to(p)<cfg.fir_shadow.length_squared():
+				cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
 	for rock in cfg.rocks:
 		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow))
 	for i in stock.size():
@@ -320,6 +368,57 @@ func tick_clock():
 		vent_due=true
 		note("积雪堵口")
 
+# [GAME] Temporary fires are paid from the backpack. They cannot feed the bed model.
+var trail_fires:Dictionary={}
+
+func nearest_fire() -> Vector2:
+	var best:=Vector2.INF
+	var reach:float=cfg.fire_reach
+	for point in trail_fires:
+		var d:=pos.distance_to(point)
+		if d<=reach and trail_fires[point]>minute:
+			best=point
+			reach=d
+	return best
+
+func pit_position() -> Vector2:
+	var here:=nearest_fire()
+	if here.is_finite(): return here
+	_prepare_grid()
+	for i in 8:
+		var p:=pos+Vector2.from_angle(i*TAU/8)*cfg.pickup_distance
+		if not in_bounds(p) or trail_grid.is_point_solid(Vector2i((p/cfg.route_cell).round())): continue
+		var free:=true
+		for j in cfg.camps.size():
+			if p.distance_to(cfg.camps[j])<=cfg.camp_reach[j]: free=false
+		for item in cfg.resources:
+			if p.distance_to(item[0])<cfg.pickup_distance: free=false
+		if free: return p
+	return Vector2.INF
+
+func trail_cost() -> Vector3i:
+	return Vector3i(1,0,0) if nearest_fire().is_finite() else cfg.fire_cost
+
+func trail_action(bask:bool) -> String:
+	if phase!=Phase.FIELD or at_camp(): return ""
+	var near:=nearest_fire()
+	if bask:
+		if not near.is_finite(): return "先点火"
+		var before:=warmth
+		pass_day(mini(cfg.bask_minutes,trail_fires[near]-minute),"bask")
+		return "野外烤火  ·  回暖 %.1f" % (warmth-before)
+	var cost:=trail_cost()
+	var need:=items((cost-pack).max(Vector3i.ZERO))
+	if need: return "背包缺 "+need
+	var point:=pit_position()
+	if not point.is_finite(): return "离开石堆和营址，换块空地"
+	pack-=cost
+	var span:int=cfg.extra_log if near.is_finite() else cfg.fire_minutes
+	trail_fires[point]=trail_fires.get(point,minute)+roundi(span*(1.0-local_wind(point)*cfg.fuel_wind_cost))
+	pass_day(cfg.ignition_minutes,"kindle")
+	note("野外添柴" if near.is_finite() else "野外生火")
+	return "烧至 %s  ·  只暖火边，不暖铺位" % clock(trail_fires[point])
+
 func outside_rate(action:String="") -> float:
 	var rate:float=cfg.nighttime_loss if minute>=cfg.sunset else cfg.daytime_loss
 	rate+=wet*cfg.wet_loss+cfg.field_chill*local_wind(pos)
@@ -328,6 +427,8 @@ func outside_rate(action:String="") -> float:
 	if near_fire() and power(minute)>0:
 		var boost:float=cfg.bask_gain if action in ["bask","dry","kindle"] else cfg.fireside_gain
 		rate-=(cfg.watch_gain if action=="watch" else boost)*power(minute)
+	elif nearest_fire().is_finite():
+		rate-=cfg.bask_gain if action in ["bask","kindle"] else cfg.fireside_gain
 	return rate
 
 func track_low(f:Dictionary):
@@ -354,7 +455,7 @@ func pass_day(cost:int,action:String=""):
 		tick_clock()
 		if minute==cfg.nightfall: note("入夜，仍可行动")
 		if asleep or minute>=cfg.sunset or warmth<=cfg.wake_at:
-			track_low({"minute":minute,"heat":fire_name() if near_fire() else "远离火源","cause":"夜间外出","rate":rate,"fire":0.0})
+			track_low({"minute":minute,"heat":fire_name() if near_fire() else ("野外火" if nearest_fire().is_finite() else "远离火源"),"cause":"夜间外出","rate":rate,"fire":0.0})
 		if warmth<=0:
 			end("严重失温")
 			return
@@ -476,7 +577,8 @@ func flame() -> int:
 	return maxi(0,fire_end - minute)
 
 func kindle() -> String:
-	if phase!=Phase.FIELD or not at_camp(): return "先选址，再到工地生火"
+	if phase!=Phase.FIELD: return "先起身到室外"
+	if not at_camp(): return trail_action(false)
 	unload()
 	var cost:=fuel_cost()
 	var missing:=items((cost-pile).max(Vector3i.ZERO))

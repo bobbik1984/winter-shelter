@@ -246,16 +246,41 @@ func field_checks():
 	check(lost.result=="严重失温" and lost.minute<Sim.cfg.dawn,"cold outdoors")
 
 func route_checks():
+	var trip=Sim.new()
+	trip.pos=Sim.cfg.resources[19][0]+Vector2.DOWN*Sim.cfg.pickup_distance
+	trip.pack=Vector3i(2,0,0)
+	trip.kindle()
+	check(trip.trail_fires.is_empty() and trip.minute==Sim.cfg.start,"no trail fire without tinder")
+	trip.pack=Sim.cfg.fire_cost
+	trip.warmth=50
+	trip.kindle()
+	var fire:Vector2=trip.nearest_fire()
+	check(fire.is_finite() and trip.pack==Vector3i.ZERO and trip.fire_end==0,"trail fire paid separately")
+	if fire.is_finite():
+		var until:int=trip.trail_fires[fire]
+		trip.pack.x=1
+		trip.kindle()
+		check(trip.trail_fires[fire]>until and trip.pack.x==0,"refuel nearby fire")
+		check(trip.outside_rate()<0,"warm by trail fire")
+		trip.pos=Sim.cfg.spawn
+		check(trip.outside_rate()>0 and trip.heat==0,"no distant warmth")
+		trip.pos=fire
+		trip.minute=trip.trail_fires[fire]
+		check(trip.outside_rate()>0,"trail fire expires")
 	for deep in [false,true]:
 		var s=Sim.new(deep)
 		check(s.boundary==Sim.cfg.valley_sizes[int(deep)] and s.in_bounds(s.pos),"start within valley")
 		var total:=0
+		check(s.boundary==s.local_extent()*4,"four times the reach on each axis")
 		for i in s.stock.size():
 			if s.stock[i]: check(s.in_bounds(Sim.cfg.resources[i][0]),"reachable stock")
 		for key in Sim.cfg.groves:
 			var here:Vector2=Sim.cfg.resources[key][0]
 			if not s.in_bounds(here): continue
 			total+=1
+			var landing:Vector2=here+Vector2.DOWN*Sim.cfg.pickup_distance
+			var pickup_path=s.path_to(landing)
+			check(not pickup_path.is_empty() and pickup_path[-1]==landing,"walk to pickup "+str(key))
 			var path:PackedVector2Array=s.path_to(here)
 			check(not path.is_empty() and path[-1]==here,"map destination "+str(key))
 			check(s.path_minutes(path,s.pos)>0,"nonzero travel")
@@ -267,9 +292,9 @@ func route_checks():
 					back.pos=here
 					var way:PackedVector2Array=back.path_to(back.approach())
 					check(not way.is_empty(),"return to "+str([i,face,key]))
-		check(total==(5 if deep else 3),"distinct exploration ranges")
+		check(total==(11 if deep else 9),"distinct exploration ranges")
 		for rock in Sim.cfg.rocks:
 			if s.in_bounds(rock):
 				check(s.path_to(Sim.cfg.camps[0],rock).size()>0,"can route from uneven ground")
-		s.move(Vector2(50,50))
+		s.move(s.boundary*2)
 		check(s.pos==s.boundary,"movement stays within route")

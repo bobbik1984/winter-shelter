@@ -185,7 +185,7 @@ func check_view():
 		expect(visible,"visible camp marker "+str(site))
 
 func arrive():
-	for i in 320:
+	for i in 1400:
 		game._process(dt)
 		if not game.target.is_finite(): break
 	await frame(2)
@@ -193,6 +193,7 @@ func arrive():
 
 func select_place(id:String):
 	await click("map")
+	if not game.hud.buttons.has(id): await click("zoommap")
 	await click(id)
 	expect(game.choice==id and not game.plan.is_empty(),"route selected "+id)
 
@@ -260,6 +261,7 @@ func explore():
 	expect(game.s.deep and game.s.discovered.is_empty() and game.s.stock[11]==Sim.cfg.resources[11][2],"deep retry")
 	for index in [18,13,15,17]:
 		await select_place("grove"+str(index))
+		if index==18: await capture("wide")
 		await click("go")
 		await arrive()
 		expect(game.s.resource()==index and game.s.discovered.has(index),"arrived at "+str(index))
@@ -294,6 +296,22 @@ func run():
 	await capture("map")
 	expect(not game.hud.buttons.has("grove17") and game.s.minute==Sim.cfg.start,"no cost to inspect")
 	await click("close")
+	await select_place("grove19")
+	await capture("wide")
+	var eta:int=game.s.path_minutes(game.plan,game.s.pos)
+	await click("go")
+	await arrive()
+	expect(game.s.resource()==19 and absi(game.s.minute-Sim.cfg.start-eta)<=1,"first run west cape and ETA")
+	await click("collect")
+	await harvest(20,1)
+	await click("trailfire")
+	expect(game.s.nearest_fire().is_finite() and game.s.fire_end==0 and game.s.pack.z==0,"backpack fire outside camp")
+	var cold:float=game.s.warmth
+	await click("trailrest")
+	expect(game.s.warmth>cold,"outdoor recovery")
+	await capture("pit")
+	game.retry()
+	await frame(2)
 	await play(0)
 	if not errors: await play(1)
 	if not errors: await explore()

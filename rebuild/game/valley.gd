@@ -14,6 +14,7 @@ var supplies := []
 var trees := []
 var shelter:Node3D
 var fire := OmniLight3D.new()
+var wild_models:Dictionary={}
 var flame := Node3D.new()
 var section := Node3D.new()
 var tracks: Array[Node3D] = []
@@ -252,6 +253,28 @@ func refresh(s):
 		var stack := finish(shelter)
 		stack.global_transform = Transform3D.IDENTITY
 
+func update_trail_fires(s):
+	for point in wild_models.keys():
+		if s.trail_fires.get(point,0)<=s.minute:
+			wild_models[point].queue_free()
+			wild_models.erase(point)
+	for point in s.trail_fires:
+		if s.trail_fires[point]<=s.minute: continue
+		if not wild_models.has(point):
+			var model:Node3D=flame.duplicate()
+			add_child(model)
+			model.position=world(point)+Vector3.UP*0.08
+			model.scale=Vector3.ONE
+			var light:OmniLight3D=fire.duplicate()
+			model.add_child(light)
+			light.position=Vector3.UP*0.5
+			light.light_energy=1.35
+			light.show()
+			wild_models[point]=model
+		var pit:Node3D=wild_models[point]
+		pit.visible=not inside
+		pit.scale.y=1+sin(time*18)*0.14
+
 func update(s,dt:float,motion:Vector2,action:String):
 	time += dt
 	hiker.set_body_state(s.warmth,motion.length()>0 or not action.is_empty())
@@ -276,6 +299,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE] or (s.phase==Sim.Phase.REPORT and s.asleep>0 and inside)
 	if sleeping and not inside: rest(s)
 	if not sleeping and inside: exit_rest()
+	update_trail_fires(s)
 	var darkness := smoothstep(cfg.sunset-25,cfg.sunset+cfg.clear_sky_after,s.minute)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,s.minute))
 	var evening := maxf(1.0-smoothstep(0,128,absf(s.minute-cfg.sunset+26)),smoothstep(cfg.dawn-53,cfg.dawn,s.minute))
 	sky.ambient_light_color = Color("96bae5").lerp(Color("969ece"),evening).lerp(Color("597ab6"),darkness)
@@ -347,7 +371,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 		hiker.rotation.y=atan2(aim_at.x,aim_at.y)
 	hiker.set_motion(motion.length()*cfg.pace,action=="survey" or (resource>=0 and not chop),action=="build" or chop,"Chop" if chop else "Dig")
 	var gust:float=s.local_wind(s.pos)
-	wind.volume_db=lerpf(-19,-8,gust)
+	wind.volume_db=lerpf(-26,-8,gust)
 	snow.direction=Vector3(-cfg.wind_from.x*gust,-0.79,-cfg.wind_from.y*gust).normalized()
 	snow.position = p+Vector3(-6,6,0)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))

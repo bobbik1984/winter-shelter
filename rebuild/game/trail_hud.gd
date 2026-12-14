@@ -207,18 +207,19 @@ func status_sheet():
 	label(Vector2(a,y+457),hint,21,muted)
 
 func terrain_chart() -> Texture2D:
-	if not charts.has(s.deep):
+	var key:=Vector2i(game.map_extent())
+	if not charts.has(key):
 		var img:=Image.create(480,336,false,Image.FORMAT_RGB8)
 		for y in img.get_height():
 			for x in img.get_width():
-				var p:Vector2=(Vector2(x,y)/Vector2(img.get_size())*2-Vector2.ONE)*s.boundary
+				var p:Vector2=(Vector2(x,y)/Vector2(img.get_size())*2-Vector2.ONE)*game.map_extent()
 				var height_m:=Sim.elevation(p)
 				var hue:=chart_low.lerp(chart_high,smoothstep(-0.6,3.2,height_m))
 				var contour:=absf(fposmod(height_m+0.145,0.29)-0.145)
 				hue=hue.lerp(chart_line,0.24*(1-smoothstep(0.005,0.026,contour)))
 				img.set_pixel(x,y,hue)
-		charts[s.deep]=ImageTexture.create_from_image(img)
-	return charts[s.deep]
+		charts[key]=ImageTexture.create_from_image(img)
+	return charts[key]
 
 func atlas():
 	draw_rect(Rect2(Vector2.ZERO,size),veil)
@@ -227,29 +228,41 @@ func atlas():
 	panel(Rect2(x,y,1170,624),shade,27)
 	var chart:=Rect2(x+25,y+54,748,524)
 	var center:=chart.get_center()
-	var unit:Vector2=chart.size/(s.boundary*2.0)
-	label(Vector2(x+31,y+36),"深谷   /   深入山谷" if s.deep else "浅谷   /   初探林线",21,gold)
+	var unit:Vector2=chart.size/(game.map_extent()*2.0)
+	label(Vector2(x+31,y+36),("%s   /   %d × %d 米" % ["深谷" if s.deep else "浅谷",game.map_extent().x*2,game.map_extent().y*2]),21,gold)
 	label(Vector2(x+553,y+36),"北 ↑      西风 →",20,muted)
 	draw_texture_rect(terrain_chart(),chart,false)
+	if game.wide:
+		for t in Sim.stands():
+			if chart.has_point(center+t*unit): draw_circle(center+t*unit,2,Color("8abcaa66"))
+		var core:Vector2=s.local_extent()*unit
+		draw_rect(Rect2(center-core,core*2),rim,false,2)
 	for t in cfg.forest:
-		if s.in_bounds(t): glyph("pine",center+t*unit,moss,0.74)
+		if game.wide: break
+		if chart.has_point(center+t*unit): glyph("pine",center+t*unit,moss,0.74)
 	for r in cfg.rocks:
-		if s.in_bounds(r):
+		if game.wide and not s.outside_core(r): continue
+		if chart.has_point(center+r*unit):
 			var at:Vector2=center+r*unit
 			draw_circle(at,10,rim)
 			draw_circle(at+Vector2(9,3),7,muted)
 			draw_circle(at-Vector2(6,2),8,muted)
-	var pos:Vector2=center+s.pos*unit
+	var pos:Vector2=center+s.pos.clamp(-game.map_extent(),game.map_extent())*unit
+	if not game.wide and s.outside_core(s.pos): pos=Vector2.INF
 	var last:=pos
 	for point in game.plan:
-		var step:Vector2=center+point*unit
-		draw_line(last,step,gold,4,true)
+		var step:Vector2=center+point.clamp(-game.map_extent(),game.map_extent())*unit
+		if last.is_finite() and (game.wide or not s.outside_core(point)): draw_line(last,step,gold,4,true)
 		last=step
 	for i in s.stock.size():
 		if s.stock[i]>0:
 			var item:Array=cfg.resources[i]
 			var dot:Vector2=center+item[0]*unit
+			if not chart.has_point(dot) or (game.wide and not s.outside_core(item[0])): continue
 			draw_circle(dot,5,[gold,moss,paper][item[1]],true,-1,true)
+	for pit in s.trail_fires:
+		if s.trail_fires[pit]>s.minute and chart.has_point(center+pit*unit):
+			glyph("fire",center+pit*unit,gold,0.8)
 	var targets:Dictionary=game.chart_points()
 	for key in targets:
 		var place:Array=targets[key]
@@ -267,15 +280,16 @@ func atlas():
 		draw_circle(at,9,ink)
 		draw_circle(at,6,gold if active else paper)
 		buttons[key]=rect.expand(at).grow(6)
-	draw_circle(pos,13,ink)
-	draw_circle(pos,9,frost)
-	draw_circle(pos,4,paper)
-	label(Vector2(x+31,y+607),"蓝圈是你   ·   点地名选路",18,muted)
+	if pos.is_finite():
+		draw_circle(pos,13,ink)
+		draw_circle(pos,9,frost)
+		draw_circle(pos,4,paper)
+	label(Vector2(x+31,y+607),"你在图外   ·   切回全谷查看" if not game.wide and s.outside_core(s.pos) else "蓝圈是你   ·   点地名选路",18,muted)
 	for i in 3:
 		draw_circle(Vector2(x+462+i*102,y+600),5,[gold,moss,paper][i])
 		label(Vector2(x+475+i*102,y+607),Sim.MATERIAL[i],18,muted)
 	var col:=x+806
-	label(Vector2(col,y+73),"山谷图",34,paper)
+	button("zoommap","看营地附近" if game.wide else "看全谷",col,y+29,186,true)
 	button("close","收起",x+1014,y+29,128)
 	var sel:Array=targets[game.choice]
 	var index:int=sel[2]

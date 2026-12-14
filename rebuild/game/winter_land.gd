@@ -2,8 +2,8 @@ extends "res://brush.gd"
 ## Procedural snow, timberline, loose stones, and foraging sites.
 var powder:=ShaderMaterial.new()
 var occlusion:PackedFloat32Array
-const SIDE:=241
-const STEP:=0.28
+const SIDE:=353
+const STEP:=0.68 # Mesh sample spacing, including the valley rim.
 
 func shade(p:Vector3,rx:float,rz:float,weight:float):
 	var u:=p.x/STEP+floori(SIDE/2.0)
@@ -117,9 +117,11 @@ func grove():
 		v.surface=SurfaceTool.new()
 		v.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var edge:=cfg.forest
-	for i in 254:
+	var outer:=Sim.stands()
+	for i in 254+outer.size():
 		var p:=Vector2(rand(-36,36),rand(-29,29))
-		if i<edge.size(): p=edge[i]
+		if i>=254: p=outer[i-254]
+		elif i<edge.size(): p=edge[i]
 		elif absf(p.x)<11.5 and p.y>-8 and p.y<10: continue
 		elif i>=edge.size():
 			var clear:=false
@@ -135,7 +137,8 @@ func grove():
 		tree.scale=Vector3.ONE*size
 		v.add_child(tree)
 		v.trees.append(tree)
-		if p.length()>cfg.valley_sizes.back().length():
+		if p.length()>cfg.inner_sizes.back().length():
+			tree.visibility_range_end=cfg.forest_range
 			tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
 		shade(tree.position,1.9*size,1.54*size,0.82)
@@ -145,7 +148,7 @@ func grove():
 		if i<edge.size() and i%2:
 			var base:=tree.position
 			var end:=point(base+dir(rand(0,TAU))*rand(1.2,2.1))
-			log_piece(base+U*0.13,end+U*0.1,0.11,true)
+			v.limb(base+U*0.13,end+U*0.1,0.11,0.035,BARK)
 			for k in 5:
 				var start:=base.lerp(end,rand(0.12,0.9))
 				v.limb(start,start+dir(k*2.4)*0.36+U*rand(0.2,0.56),0.035,0.009,BARK)
@@ -210,15 +213,16 @@ func gatherables():
 						v.limb(a,b,0.052,0.022,BARK)
 						v.limb(a.lerp(b,0.42),b+dir(j)*0.37+U*0.08,0.028,0.007,BARK)
 				else:
-					var a:=point(p-X*1.2+Z*0.38)+U*0.13
-					var b:=point(p+X*1.38-Z*0.45)+U*0.17
-					log_piece(a,b,0.19,true)
-					if index in cfg.rich_yields:
-						var root:=point(p+Z*0.87+X*0.56)
-						var end:=point(p-X*1.47-Z*0.83)
-						log_piece(root+U*0.32,end+U*0.24,0.17,true)
-						for k in 8:
-							v.limb(root,root+dir(k)*0.55+U*rand(0.3,0.76),0.07,0.018,BARK)
+					var axis:=dir(rand(0,TAU))
+					var a:=point(p-axis*1.25)+U*0.13
+					var b:=point(p+axis*1.65)+U*0.17
+					var fork:=a.lerp(b,0.62)
+					v.limb(a,fork,0.23,0.14,BARK)
+					v.limb(fork,b,0.15,0.058,BARK)
+					v.limb(fork,b+axis.cross(U)*0.59+U*0.16,0.09,0.016,BARK)
+					for k in (10 if index in cfg.rich_yields else 5):
+						var tip:=a+dir(k*2.4)*rand(0.29,0.7)+U*rand(0.06,0.67)
+						v.limb(a,tip,0.076,0.014,BARK)
 					for j in 12:
 						var base:=a.lerp(b,rand(0.05,0.92))
 						var end:=base+dir(j*2.4)*rand(0.28,0.8)+U*rand(0.12,0.43)

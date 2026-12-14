@@ -16,6 +16,14 @@ var arrival:=0
 var home_time:=-1
 var choice:=""
 var map_open:=false
+var wide:=false
+
+func map_extent() -> Vector2:
+	return s.boundary if wide else s.local_extent()
+
+func default_place():
+	choose("camp"+str(maxi(s.site,0)))
+
 var stats:=false
 var unlocked:=false
 var stick := -1
@@ -78,10 +86,10 @@ func context() -> String:
 func chart_points() -> Dictionary:
 	var points:={}
 	for i in 2:
-		if s.site>=0 and s.site!=i: continue
+		if (s.site>=0 and s.site!=i) or (wide and i!=maxi(s.site,0)): continue
 		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else ["林边","坡脚"][i],-1]
 	for index in cfg.groves:
-		if s.in_bounds(cfg.resources[index][0]):
+		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
 			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
 	return points
 
@@ -119,6 +127,9 @@ func activate(id:String):
 		if id in ["close","pause","map","status"]:
 			map_open=false
 			stats=false
+		elif map_open and id=="zoommap":
+			wide=not wide
+			default_place()
 		elif map_open and id in chart_points(): choose(id)
 		elif map_open and id=="go": depart(plan)
 		return
@@ -128,7 +139,8 @@ func activate(id:String):
 			if id=="status": stats=true
 			if id=="map":
 				map_open=true
-				choose("camp"+str(maxi(s.site,0)))
+				wide=s.outside_core(s.pos)
+				default_place()
 			if id=="home" and s.site>=0: depart(s.path_to(s.approach()))
 			return
 	if id=="mute":
@@ -179,7 +191,8 @@ func activate(id:String):
 				s.unload()
 				sounds.cue("brush")
 				tell("材料已放在营地")
-			elif id=="fire": tell(s.kindle())
+			elif id in ["fire","trailfire"] and direction==Vector2.ZERO: tell(s.kindle())
+			elif id=="trailrest": tell(s.trail_action(true))
 			else: tell(s.prepare(id))
 		Phase.PREVIEW:
 			if id=="turn": s.facing = (s.facing+1)%4
@@ -310,7 +323,7 @@ func field(dt:float):
 	if Input.is_key_pressed(KEY_Q): valley.yaw += dt*1.8
 	if Input.is_key_pressed(KEY_E): valley.yaw -= dt*1.8
 	if direction != Vector2.ZERO:
-		var step:float = minf(dt,0.1)*cfg.pace
+		var step:float = minf(dt,0.1)*(cfg.outer_pace if s.outside_core(s.pos) else cfg.pace)
 		if target.is_finite(): step=minf(step,s.pos.distance_to(target))
 		var to:Vector2 = s.pos+direction*step
 		if s.site>=0:
