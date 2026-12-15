@@ -1,5 +1,11 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》RIDGE-DECISIONS · 2026-12-16 · 本地回归，未打包
+
+[GAME] 预览沿用行走视角，转入口时保留地形参照，竖拖可调远近。两座营址按现场地形生成雪堤和踏道，五步施工逐次露出沟槽、床、顶梁或通风孔。地图估算取一次物资再直返的时间。睡前比较立即睡与加铺后的冷醒预测，晨报按首次冷醒的散热项和入睡库存给建议。完整记录包含保暖曲线。[施工过程和四次过夜](playtests/ridge/decisions/README.md) · [睡前](playtests/ridge/decisions/near_bed.png) · [同图加铺](playtests/ridge/decisions/repeat_padded.png) · [首次冷醒](playtests/ridge/decisions/near_report.png)。
+
+[TUNE] Godot 4.7.2 外置临时工程，534 项逻辑检查通过。844×390、1280×576、1280×720 各 522 项窗口触控检查通过。1280×576 点火近景采样，林边 20 FPS / GPU 5.15 ms，坡脚 21 FPS / GPU 8.32 ms。脚本加速推进的窗口采样无法反映手机持续帧率。新玩家读图、真机触感待验证。未生成 APK，下载页未改动。
+
 ## 《隔脊》RIDGE-SITES · 2026-12-14 · 本地验证，未生成 APK
 
 [GAME] 修正手机横屏开局文字溢出。[两处营址](playtests/ridge/sites/start.png)从开局即可识别，[全谷图](playtests/ridge/sites/wide.png)允许分别选中。[探雪后](playtests/ridge/sites/scout_both.png)采集与预览可以同时出现。仍限两处固定营址。预览镜头后移，以人物为比例参照，未改动模型、睡台、施工或物资平衡。检查两类庇护所各四个入口方向，修正[朝南](playtests/ridge/sites/far_face0.png)与[朝北](playtests/ridge/sites/far_face2.png)时树干遮住人物的问题。

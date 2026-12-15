@@ -149,7 +149,55 @@ func site_checks():
 		check(s.survey().contains("已在坡脚扎营") and s.site==1,"one confirmed site")
 		print("SITES ",deep," ",s.probes," slope=",Sim.slope(Sim.cfg.camps[1]))
 
+func comparison_checks():
+	for i in 2:
+		var s=Sim.new()
+		s.site=i
+		s.stage=5
+		s.facing=1
+		s.pos=s.approach()
+		s.pack=Vector3i(2,1,1)
+		s.kindle()
+		var now:int=s.minute
+		var log=s.events.duplicate()
+		var reserve:float=s.warmth
+		s.prepare("bed")
+		check(s.pad_option and s.pile.y==1 and s.minute==now and s.warmth==reserve and s.events==log,"comparison preserves live action history")
+		var projected:int=s.pad_forecast
+		s.pad_from_bed()
+		s.pad_from_bed()
+		check(s.forecast==projected and s.minute==now+Sim.cfg.bed_minutes and s.pile.y==0 and s.padded and not s.pad_option,"one real payment matches preview")
+		s.sleep()
+		s.get_up()
+		check(s.tending(),"voluntary wake")
+		s.prepare("bed")
+		s.sleep()
+		check(s.first_padded and s.phase==Phase.SLEEP,"first bedding survives re-entry")
+	var late=Sim.new()
+	late.site=0
+	late.stage=5
+	late.pos=late.approach()
+	late.prepare("bed")
+	check(not late.pad_option,"no supplies, no action")
+	late.phase=Phase.FIELD
+	late.pile.y=1
+	late.minute=Sim.cfg.dawn-Sim.cfg.bed_minutes
+	late.prepare("bed")
+	check(not late.pad_option,"cannot promise a night after dawn")
+	var trip=Sim.new(true)
+	check(trip.excursion(11,8,9).is_empty(),"no base yet")
+	trip.site=0
+	trip.pack.x=Sim.cfg.capacity-1
+	var deal:Dictionary=trip.excursion(11,8,9)
+	check(deal.amount==1 and deal.back==trip.minute+17+trip.harvest_time(11) and deal.daylight==Sim.cfg.sunset-deal.back,"last slot, actual cost and sunset")
+	trip.pack.x+=1
+	check(trip.excursion(11,8,9).amount==0 and trip.excursion(11,8,-1).is_empty(),"full pack or no return")
+	var thin=run(route(0,1,false,false,true),true)
+	check(thin.first_cold.minute-thin.cold_fire_out==311 and thin.first_pad_option and thin.advice().contains("加铺"),"ember gap and available option")
+	check(thin.night_curve.size()==thin.minute-thin.asleep+1,"curve follows elapsed time including tending")
+
 func _initialize():
+	comparison_checks()
 	site_checks()
 	thermal_checks()
 	route_checks()

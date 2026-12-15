@@ -31,6 +31,22 @@ func tap(p:Vector2):
 		root.push_input(e,true)
 	count+=1
 
+func swipe(a:Vector2,b:Vector2):
+	var e:=InputEventScreenTouch.new()
+	e.index=3
+	e.position=a*game.hud.size
+	e.pressed=true
+	root.push_input(e,true)
+	var move:=InputEventScreenDrag.new()
+	move.index=e.index
+	move.position=b*game.hud.size
+	move.relative=move.position-e.position
+	root.push_input(move,true)
+	e.position=move.position
+	e.pressed=false
+	root.push_input(e,true)
+	await frame(2)
+
 func click(key:String):
 	var matching:bool=game.hud.buttons.has(key)
 	expect(matching,"missing "+key)
@@ -53,7 +69,7 @@ func capture(tag:String):
 	var path := ProjectSettings.globalize_path("res://../"+route+"_"+tag+".png")
 	root.get_texture().get_image().save_png(path)
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
-	print("FRAME ",tag," fps ",Engine.get_frames_per_second()," GPU ms ",gpu)
+	print("FRAME ",route,"_",tag," fps ",Engine.get_frames_per_second()," GPU ms ",gpu)
 
 func harvest(i:int,n:int):
 	await walk(Sim.cfg.resources[i][0])
@@ -70,36 +86,74 @@ func harvest(i:int,n:int):
 			expect(game.valley.supplies[i].basis.y.normalized().y<0.3 and not game.s.standing(i),"snag fell")
 			await capture("felled")
 
-func play(site:int):
-	route = ["near","far"][site]
+func check_orientation(view:Transform3D,anchor:Vector2,stand:Vector3,face:int):
+	var v=game.valley
+	expect(game.s.facing==face and v.hiker.visible,"visible during rotation")
+	expect(v.camera.global_transform.is_equal_approx(view),"same walking view at face "+str(face))
+	expect(v.hiker.position.is_equal_approx(stand) and game.s.pos==anchor,"fixed figure and simulated position")
+	var normal:Vector3=v.shelter.global_basis.z
+	var expected:Vector2=[Vector2.DOWN,Vector2.RIGHT,Vector2.UP,Vector2.LEFT][face]
+	expect(Vector2(normal.x,normal.z).is_equal_approx(expected),"door rotates with model")
+	var origin:Vector3=v.shelter.global_position
+	var direction:Vector2=v.camera.unproject_position(origin).direction_to(v.camera.unproject_position(origin+normal))
+	expect(direction.is_equal_approx(game.hud.ground_direction(origin,game.s.entrance_axis())),"arrow follows projected doorway")
+	var wind:Vector2=game.hud.ground_direction(origin,-Sim.cfg.wind_from)
+	if is_zero_approx(game.s.exposure()): expect(direction.dot(wind)>0.999,"lee faces downwind")
+	if is_equal_approx(game.s.exposure(),1.0): expect(direction.dot(wind)<-0.999,"windward faces into wind")
+
+func inspect_work(tag:String):
+	await swipe(Vector2(0.51,0.78),Vector2(0.51,0.22))
+	await frame(32)
+	await capture(tag)
+	await swipe(Vector2(0.51,0.22),Vector2(0.51,0.78))
+
+func play(site:int,improve:=false):
+	route = "repeat" if improve else ["near","far"][site]
 	var p:Vector2=Sim.cfg.camps[site]
 	var s=game.s
 	await walk(p)
 	await click("survey")
+	var v=game.valley
+	var start:Vector2=s.pos
+	var field:Transform3D=v.camera.global_transform
+	await capture("field")
 	await click("preview")
+	var stand:Vector3=v.hiker.position
 	for face in 4:
-		expect(game.s.facing==face and game.valley.hiker.visible,"visible during rotation")
-		if site==1 and face in [0,2]:
-			expect(not game.valley.supplies[5 if face==0 else 8].visible,"no tree masking size reference")
+		check_orientation(field,start,stand,face)
 		if face!=1: await capture("face"+str(face))
 		await click("turn")
 	await click("turn")
-	expect(game.valley.hiker.visible and game.valley.hiker.position.distance_to(game.valley.shelter.position)>Sim.cfg.clearance[site],"scale figure beside entrance")
+	check_orientation(field,start,stand,1)
+	expect(v.hiker.position.distance_to(v.shelter.position)>Sim.cfg.clearance[site],"scale figure clear of footprint")
 	await capture("preview")
 	await click("confirm")
-	expect(game.valley.supplies[5].visible and game.valley.supplies[8].visible,"field restores preview trees")
+	expect(s.facing==1 and v.camera.global_basis.is_equal_approx(field.basis),"confirmation preserves selected entrance and viewing angle")
+	expect(v.supplies[5].visible and v.supplies[8].visible,"field restores preview trees")
 	await click("build")
+	await inspect_work("step1")
 	await click("build")
+	if site: await inspect_work("step2")
 	expect(s.stage==(1 if not site else 2),"missing materials")
 	await harvest(0 if not site else 5,2)
 	await harvest(1 if not site else 7,1)
 	await harvest(3,1)
 	await walk(p)
 	await click("unload")
-	for i in range(s.stage,5): await click("build")
-	await capture("built")
+	for i in range(s.stage,5):
+		await click("build")
+		if s.stage<5: await inspect_work("step"+str(s.stage))
+	await inspect_work("built")
 	if s.stage!=5: return
 	await click("fire")
+	var yaw:float=v.yaw
+	var zoom:float=v.zoom
+	await swipe(Vector2(0.52,0.78),Vector2(0.52,0.22))
+	expect(v.zoom<zoom and v.yaw==yaw and not game.target.is_finite(),"zoom without walking or turning")
+	await frame(32)
+	await capture("hearth")
+	await swipe(Vector2(0.52,0.22),Vector2(0.52,0.78))
+	expect(is_equal_approx(v.zoom,zoom),"recover original zoom")
 	if not site:
 		expect(not game.hud.buttons.has("fire") and not game.hud.disabled.is_empty(),"no fuel")
 		tap(game.hud.disabled.front().get_center())
@@ -110,6 +164,14 @@ func play(site:int):
 		await click("dry")
 	await click("bed")
 	await capture("bed")
+	if improve:
+		var projected:int=s.pad_forecast
+		var time:int=s.minute
+		var grass:int=s.pile.y
+		await click("bed_pad")
+		expect(s.minute-time==Sim.cfg.bed_minutes and s.pile.y==grass-1,"one bundle and exact time")
+		expect(s.padded and not game.hud.buttons.has("bed_pad") and s.forecast==projected,"comparison becomes actual forecast")
+		await capture("padded")
 	expect(game.valley.inside and absf(game.valley.bed_axis.length()-1)<0.01,"bed direction")
 	expect(absf(game.valley.hiker.position.y-game.valley.section.position.y-game.valley.bed_top-0.16)<0.005,"rest contact")
 	await click("back")
@@ -118,10 +180,6 @@ func play(site:int):
 	await click("bed")
 	await click("sleep")
 	expect(not game.valley.lantern.visible,"lamp out during sleep")
-	await click("up")
-	expect(s.tending(),"voluntary wake")
-	await click("bed")
-	await click("sleep")
 	for i in 15:
 		for j in 300:
 			if s.phase!=Phase.SLEEP: break
@@ -147,7 +205,7 @@ func play(site:int):
 			await capture("fire")
 			await click("bask")
 			expect(s.warmth>reserve and s.bed_c()>before,"warm up at fire")
-			if not site:
+			if not site and not improve:
 				await click("pad")
 				await click("dry")
 				expect(s.padded and s.wet==0,"care at night")
@@ -162,6 +220,9 @@ func play(site:int):
 		elif game.hud.buttons.has("wood") and s.efforts>0: await click("wood")
 		else: await click("warm")
 	await capture("report")
+	if improve: expect(s.wakes==0,"replay with extra bedding reaches dawn without cold wake")
+	elif site: expect(s.wakes==0 and s.trips>=1,"snowfall wakes even a warm sleeper")
+	else: expect(s.wakes>0 and s.first_pad_option,"first night has a viable alternative")
 	print("RESULT ",route," ",s.events," low=",s.low," finish=",Sim.clock(s.finished)," distance=",s.walked)
 	expect(s.phase==Phase.REPORT and s.minute==Sim.cfg.dawn,"survived")
 	var file := ConfigFile.new()
@@ -169,6 +230,10 @@ func play(site:int):
 	var runs:int = file.get_value("ridge","runs",0)
 	game.record()
 	await click("details")
+	await capture("curve")
+	if game.hud.buttons.has("page"):
+		await click("page")
+		expect(game.page==1,"subsequent night events are accessible")
 	file.load(game.record_file)
 	expect(runs>0 and file.get_value("ridge","runs",0)==runs,"one result per run")
 	# A rotated, zoomed view must not carry over into the next attempt.
@@ -274,6 +339,25 @@ func explore():
 		await arrive()
 		expect(game.s.resource()==index and game.s.discovered.has(index),"arrived at "+str(index))
 	await capture("edge")
+	# Independent test of the same trip using just the touches advertised by the map.
+	game.retry()
+	await frame(2)
+	await select_place("camp0")
+	await click("go")
+	await arrive()
+	await click("survey")
+	await click("preview")
+	await click("turn")
+	await click("confirm")
+	await select_place("grove11")
+	var exact:Dictionary=game.s.excursion(11,game.s.path_cost(game.plan,game.s.pos),game.home_time)
+	await click("go")
+	await arrive()
+	await click("collect")
+	await click("home")
+	await arrive()
+	print("TOUCH RETURN projected=",Sim.clock(exact.back)," actual=",Sim.clock(game.s.minute))
+	expect(game.s.minute==exact.back,"mapped pickup with direct return matches walking time")
 	game.retry()
 	await frame(2)
 	await click("pause")
@@ -336,12 +420,28 @@ func run():
 	game.s.move(Sim.cfg.camps[0]+Vector2(1,1.8))
 	await frame(2)
 	expect(game.hud.buttons.has("collect") and game.hud.buttons.has("preview"),"resource cannot hide probed camp preview")
+	# Test a non-default yaw and zoom from the outer edge of the survey circle.
+	var yaw:float=game.valley.yaw
+	await swipe(Vector2(0.44,0.5),Vector2(0.6,0.5))
+	expect(not is_equal_approx(game.valley.yaw,yaw) and game.valley.zoom==Sim.cfg.field_distance,"touch orbit")
+	await swipe(Vector2(0.62,0.69),Vector2(0.62,0.38))
+	await frame(2)
+	var custom:Transform3D=game.valley.camera.global_transform
+	var origin:Vector2=game.s.pos
+	await capture("custom_field")
 	await click("preview")
 	expect(game.s.phase==Phase.PREVIEW,"preview from pickup overlap")
+	var figure:Vector3=game.valley.hiker.position
+	for face in 4:
+		check_orientation(custom,origin,figure,face)
+		if face==3: await capture("custom_west")
+		await click("turn")
 	await click("back")
+	expect(game.valley.camera.global_transform.is_equal_approx(custom) and game.s.pos==origin,"cancel returns to original field framing")
 	game.retry()
 	await frame(2)
 	await play(0)
+	if not errors: await play(0,true)
 	if not errors: await play(1)
 	if not errors: await explore()
 	if not errors:

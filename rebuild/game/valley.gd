@@ -210,7 +210,7 @@ func exit_rest():
 	air(false)
 
 func refresh(s):
-	var key := str([s.site,s.stage,s.facing,s.phase == Sim.Phase.PREVIEW,s.pile])
+	var key := str([s.site,s.stage,s.facing,s.phase == Sim.Phase.PREVIEW,s.pile,s.shielded])
 	flame.visible = s.power(s.minute)>0
 	fire.visible = flame.visible
 	if seen == key: return
@@ -228,28 +228,48 @@ func refresh(s):
 		var bits = part.name.split("__")[0].trim_prefix("s").split("_")
 		if bits.size() == 2:
 			part.visible = int(bits[0])<=show_stage and show_stage<=int(bits[1])
+		if ("slabs" in part.name and show_stage<5) or "spoil" in part.name: part.visible=false
 		if "snowload" in part.name or "vent2" in part.name: part.visible = false
 		if s.site==1 and ("spoil" in part.name or "berm" in part.name or "jamb" in part.name or "offcuts" in part.name): part.visible=false
 		if not preview and not s.stage: part.visible=false
 		if "glow" in part.name: part.visible=false
 		if "mound" in part.name:
+			part.visible=show_stage==5
 			var wall:=ShaderMaterial.new()
 			wall.shader=preload("res://drift.gdshader")
 			wall.set_shader_parameter("grains",land.powder.get_shader_parameter("grains"))
+			# Sample a circle just outside the vault in its rotated local frame.
+			var heights:=PackedFloat32Array()
+			for j in 24:
+				var edge:Vector3=shelter.to_global(camp.dir(j*TAU/24.0)*3.12)
+				heights.append(land.point(edge).y-shelter.position.y)
+			wall.set_shader_parameter("ground_ring",heights)
 			part.material_override=wall
 	if preview or s.stage>0: camp.exterior(s,show_stage)
 	flame.position = world(s.hearth())+Vector3.UP*0.08
 	fire.position = flame.position+Vector3.UP*0.5
 	var edge:Vector3 = shelter.basis.x*(cfg.clearance[s.site]+0.64)
 	var pile_pos := shelter.position+edge
-	var base := world(Vector2(pile_pos.x,pile_pos.z))
+	# Follow the sampled slope at both ends. A depleted wood pile can still leave a tied
+	# bundle of straw. Keep that silhouette distinct from a cut log.
 	if s.pile.x > 0 or s.pile.y > 0:
+		var along:=shelter.basis.z
+		var across:=shelter.basis.x
 		for i in s.pile.x:
-			var p := base+Vector3(-0.42,0.1+(i/3)*0.19,(i%3)*0.2)
-			camp.log_piece(p,p+Vector3.RIGHT*0.87,0.1,true)
+			var row:Vector3=pile_pos+across*((i%3)*0.21)
+			var lift:Vector3=Vector3.UP*(0.09+(i/3)*0.19)
+			camp.log_piece(land.point(row-along*0.43)+lift,land.point(row+along*0.43)+lift,0.1,true)
 		for i in s.pile.y:
-			var p := base+Vector3(-0.4,0.12+i*0.15,-0.43)
-			limb(p,p+Vector3.RIGHT,0.14,0.09,Color("ad8548"))
+			var row:Vector3=pile_pos+along*1.02+across*((i%3)*0.23)
+			var lift:Vector3=Vector3.UP*(0.09+(i/3)*0.16)
+			var a:Vector3=land.point(row-along*0.38)+lift
+			var b:Vector3=land.point(row+along*0.38)+lift
+			for j in 9:
+				var angle:=j*TAU/9
+				var strand:Vector3=(across*cos(angle)+Vector3.UP*sin(angle))*0.084
+				limb(a+strand*1.4,a.lerp(b,0.5)+strand*0.68,0.036,0.03,Color("c79046"),false,4)
+				limb(a.lerp(b,0.5)+strand*0.68,b+strand*1.4+along*(j%3)*0.035,0.03,0.02,Color("e5bc71"),false,4)
+			limb(a.lerp(b,0.43),a.lerp(b,0.57),0.094,0.094,Color("6e4637"))
 		var stack := finish(shelter)
 		stack.global_transform = Transform3D.IDENTITY
 
@@ -322,16 +342,21 @@ func update(s,dt:float,motion:Vector2,action:String):
 	sun.light_energy *= smoothstep(-0.07,0.08,altitude)
 	land.powder.set_shader_parameter("sunlight",1.0-darkness)
 	var preview:bool=s.phase==Sim.Phase.PREVIEW
+	var field_anchor:=world(s.pos)
 	var walker:Vector2=s.pos
 	if preview:
 		var stand:Vector2=cfg.preview_stand[s.site]
-		walker=cfg.camps[s.site]+stand.rotated(-s.facing*PI/2)
+		# Keep the figure beside the footprint, independent of doorway rotation.
+		walker=cfg.camps[s.site]+stand.rotated(-yaw)
 	land.powder.set_shader_parameter("walker",walker)
 	var footprint_center:=Vector3(99,99,1)
 	if s.site>=0 and (s.stage or s.phase==Sim.Phase.PREVIEW):
 		var anchor:Vector2=cfg.camps[s.site]
 		footprint_center=Vector3(anchor.x,anchor.y,cfg.clearance[s.site]+0.66)
 	land.powder.set_shader_parameter("camp",footprint_center)
+	var axis:Vector2=s.entrance_axis() if s.site>=0 else Vector2.DOWN
+	var floor_y:float=shelter.position.y if shelter else 0.0
+	land.powder.set_shader_parameter("dig",Vector4(axis.x,axis.y,floor_y,float(s.site)))
 	var intensity:=clampf(s.power(s.minute),0.1,1.45)
 	flame.scale.y = intensity*(1+sin(time*18)*0.15)
 	fire.light_energy = intensity*(1.12+darkness*0.95)*(1.0+sin(time*15)*0.08+cos(time*24)*0.055)
@@ -381,17 +406,14 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var gust:float=s.local_wind(s.pos)
 	wind.volume_db=lerpf(-26,-8,gust)
 	snow.direction=Vector3(-cfg.wind_from.x*gust,-0.79,-cfg.wind_from.y*gust).normalized()
-	snow.position = p+Vector3(-6,6,0)
+	snow.position = field_anchor+Vector3(-6,6,0)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	follow=lerpf(follow,1.0,smoothstep(cfg.camera_follow_start,cfg.camera_follow_full,s.pos.length()))
-	var aim := p*follow+Vector3(0,0.45,-0.85)
-	if s.phase == Sim.Phase.PREVIEW: aim = shelter.position + Vector3.UP*0.6
+	# Follow the simulated position in both field and preview, never the reference figure.
+	var aim := field_anchor*follow+Vector3(0,0.45,-0.85)
 	var pitch := deg_to_rad(cfg.field_pitch_deg)
 	var offset := Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)
-	if s.phase==Sim.Phase.PREVIEW:
-		offset = Vector3(0.42,0.39,0.83).rotated(Vector3.UP,shelter.rotation.y)
-		aim += Vector3.UP*0.3
-	camera.position = aim+offset*(cfg.preview_distance[s.site] if preview else zoom)
+	camera.position = aim+offset*zoom
 	camera.look_at(aim,Vector3.UP)
 	if preview:
 		# Keep trunks out of the standing figure's silhouette. Field visibility is
@@ -401,8 +423,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 			var delta:=world(cfg.resources[i][0])-p
 			if delta.dot(offset)>0 and absf(delta.dot(camera.basis.x))<cfg.preview_margin:
 				supplies[i].hide()
-	var radius:float=cfg.preview_distance[s.site] if preview else 11.5
-	var lateral:=4.0 if preview else 2.5
+	var lateral:float=cfg.preview_tree_width if preview else cfg.tree_fade_width
 	for tree in trees:
-		var v:Vector3 = tree.position-(aim if s.phase==Sim.Phase.PREVIEW else p)
-		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<lateral and v.length()<radius)
+		var v:Vector3 = tree.position-(shelter.position if preview else field_anchor)
+		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<lateral and v.length()<cfg.tree_fade_range)

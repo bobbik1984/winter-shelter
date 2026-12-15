@@ -13,7 +13,7 @@ var trail:=PackedVector2Array()
 var plan:=PackedVector2Array()
 var navigating:=false
 var arrival:=0
-var home_time:=-1
+var home_time:=-1.0
 var choice:=""
 var map_open:=false
 var wide:=false
@@ -32,6 +32,7 @@ var stick_axis := Vector2.ZERO
 var drag := -1
 var drag_start := Vector2.ZERO
 var dragged := false
+var zoom_drag := false
 var task := ""
 var left := 0.0
 var task_span := 0.0
@@ -103,7 +104,7 @@ func choose(id:String):
 	home_time=-1
 	if s.site>=0 and place[2]>=0:
 		var home:PackedVector2Array=s.path_to(s.approach(),dest)
-		if not home.is_empty(): home_time=s.path_minutes(home,dest)
+		if not home.is_empty(): home_time=s.path_cost(home,dest)
 
 func depart(points:PackedVector2Array):
 	reset_input()
@@ -201,7 +202,11 @@ func activate(id:String):
 				s.pos = s.approach()
 				tell("已选址  ·  带回的材料自动卸到工地")
 		Phase.BED:
-			if id=="sleep":
+			if id=="bed_pad" and s.pad_option:
+				s.pad_from_bed()
+				valley.exit_rest()
+				details=false
+			elif id=="sleep":
 				s.sleep()
 				slow=cfg.slow_seconds
 				details = false
@@ -234,7 +239,7 @@ func retry(switch_valley:=false):
 	if switch_valley: previous={}
 	elif saved:
 		previous = {"site":s.site,"low":s.low,"wakes":s.wakes,"result":s.result,"stage":s.stage,
-			"facing":s.facing,"pad":s.padded,"wet":s.wet,"finished":s.finished}
+			"facing":s.facing,"pad":s.first_padded,"wet":s.wet,"finished":s.finished}
 	s = Sim.new(not s.deep if switch_valley else s.deep)
 	saved = false
 	step_at=0.0
@@ -404,8 +409,15 @@ func pointer(id:int, p:Vector2, pressed:bool):
 func motion(id:int,p:Vector2,relative:Vector2):
 	if id==stick: stick_axis=((p-stick_start)/65).limit_length()
 	if id==drag and (dragged or p.distance_to(drag_start)>10):
+		if not dragged:
+			var delta:=p-drag_start
+			zoom_drag=absf(delta.y)>absf(delta.x)
 		dragged=true
-		valley.yaw -= relative.x*0.006
+		if zoom_drag:
+			var limits:Vector2=cfg.field_zoom
+			valley.zoom=clampf(valley.zoom+relative.y*(limits.y-limits.x)/hud.size.y,limits.x,limits.y)
+		else:
+			valley.yaw -= relative.x*0.006
 
 func _input(event):
 	if not is_node_ready(): return
@@ -430,7 +442,7 @@ func _input(event):
 	if event.device==InputEvent.DEVICE_ID_EMULATION: return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT: pointer(99,event.position,event.pressed)
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP: valley.zoom=maxf(10,valley.zoom-1)
-		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: valley.zoom=minf(28,valley.zoom+1)
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP: valley.zoom=maxf(cfg.field_zoom.x,valley.zoom-1)
+		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: valley.zoom=minf(cfg.field_zoom.y,valley.zoom+1)
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		motion(99,event.position,event.relative)

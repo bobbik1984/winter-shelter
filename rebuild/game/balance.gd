@@ -1,15 +1,22 @@
 extends Resource
 ## [TUNE] Fixed episode. Minutes are game time, warmth is an abstract reserve.
 @export var map_seed := 686950
-## [TUNE] Field camera. Keep inspection and bed cameras independent.
+## [TUNE] Field and placement share one view. The bed camera is independent.
 @export var field_yaw_deg := 45.0
 @export var field_pitch_deg := 33.0
 @export var field_distance := 23.5
-## [TUNE] Inspection only. Place the standing figure beside the doorway for scale.
-@export var preview_distance := [13.5,15.0]
+## [TUNE] One vertical screen of touch travel spans the zoom range.
+@export var field_zoom := Vector2(10,28)
+## [TUNE] Keep the same foreground trees culled throughout placement.
+@export var tree_fade_range := 11.5
+@export var tree_fade_width := 2.5
+@export var preview_tree_width := 4.0
+## [TUNE] Preview only. Reference figure stands clear of the rotating footprint.
 @export var preview_margin := 0.68
 @export var preview_stand := [Vector2(1.85,1.65),Vector2(2.45,2.35)]
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
+## [TUNE] Raised wind lip behind the deep site. Offset, width, depth and height (m).
+@export var snow_lip := Vector4(3.55,4.55,1.48,1.26)
 @export var spawn := Vector2(0, 4)
 ## [TUNE] Playable half extents. Deeper valley is a separate, optional run.
 @export var valley_sizes := [Vector2(80,56), Vector2(104,72)]

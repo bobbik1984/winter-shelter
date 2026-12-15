@@ -61,6 +61,7 @@ func snowfield():
 	tex.generate_mipmaps()
 	powder.shader=preload("res://powder.gdshader")
 	powder.set_shader_parameter("grains",ImageTexture.create_from_image(tex))
+	powder.set_shader_parameter("slope",cfg.camps[1])
 	ground.material_override=powder
 	v.add_child(ground)
 

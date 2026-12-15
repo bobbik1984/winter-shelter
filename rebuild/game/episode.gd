@@ -50,6 +50,15 @@ var saved_heat := 0.0
 var warmed_outside := 0.0
 var rescue_until := 0
 var forecast := -1
+var pad_forecast := -1
+var pad_option := false
+var pad_before := ""
+var first_bedding := -1
+var first_padded := false
+var first_pad_option := false
+var first_pad_forecast := -1
+var cold_fire_out := -1
+var night_curve:=PackedFloat32Array()
 var trips := 0
 var cold_pending := false
 var rest_minutes := 0
@@ -186,12 +195,15 @@ func travel(a:Vector2,b:Vector2) -> float:
 		leave=minf(leave,maxf(t0,t1))
 	return delta.length()*lerpf(cfg.outer_minutes,cfg.travel_minutes,maxf(0,leave-enter))
 
-func path_minutes(path:PackedVector2Array,origin:Vector2) -> int:
+func path_cost(path:PackedVector2Array,origin:Vector2) -> float:
 	var distance:=0.0
 	for point in path:
 		distance+=travel(origin,point)
 		origin=point
-	return ceili(distance)
+	return distance
+
+func path_minutes(path:PackedVector2Array,origin:Vector2) -> int:
+	return ceili(path_cost(path,origin))
 
 
 static func clock(value:int) -> String:
@@ -207,6 +219,12 @@ static func items(count:Vector3i) -> String:
 static func elevation(p:Vector2) -> float:
 	# Analytic ridge and drift surface shared by survey and mesh sampling.
 	var ridge := 1.5 * exp(-pow((p.x - 7.0) / 5.2, 2) - pow((p.y + 5.3) / 3.6, 2))
+	var lip:Vector4=cfg.snow_lip
+	var d:=p-Vector2(cfg.camps[1])
+	if absf(d.x)<lip.y and d.y<0:
+		var u:=d.x/lip.y
+		var w:=(d.y+lip.x-lip.z*u*u)/lip.z
+		ridge+=lip.w*pow(maxf(0,1-u*u-w*w),2)
 	var shape:Vector3=cfg.ridge_profile
 	var freq:Vector3=cfg.ridge_frequency
 	var hills:=smoothstep(cfg.relief_start,cfg.relief_end,p.length())*(shape.x+shape.y*sin(p.x*freq.x)+shape.z*sin(p.y*freq.y+freq.z*p.x))
@@ -319,8 +337,12 @@ func fire_wind() -> float:
 func burn_span() -> int:
 	return roundi((cfg.extra_log if fire_end else cfg.fire_minutes)*(1.0-fire_wind()*cfg.fuel_wind_cost))
 
+# Model +Z is the doorway. Use the same quarter turn for the preview, fire and wind.
+func entrance_axis() -> Vector2:
+	return Vector2.DOWN.rotated(-facing * PI / 2)
+
 func hearth() -> Vector2:
-	var axis := Vector2.DOWN.rotated(-facing * PI / 2)
+	var axis := entrance_axis()
 	return cfg.camps[site]+axis*cfg.fire_distance[site]+axis.rotated(PI/2)*cfg.fire_offset
 
 func near_fire() -> bool:
@@ -366,6 +388,7 @@ func bed_c() -> float:
 func tick_clock():
 	if stage==5: heat=next_heat(heat,minute)
 	minute+=1
+	if asleep: night_curve.append(warmth)
 	if minute==fire_end: note("门火转为余烬")
 	if fire_end and minute==fire_end+cfg.ember_minutes: note("余烬熄灭")
 	if stage==5 and site==1 and minute>=cfg.snow_event and not vent_due:
@@ -508,12 +531,25 @@ func verb(i:int) -> String:
 	if i in cfg.twigs: return "捡落枝"
 	return ["劈倒木","割草穗","取桦皮"][cfg.resources[i][1]]
 
+func space_left() -> int:
+	return maxi(0,cfg.capacity-pack.x-pack.y-pack.z)
+
+func harvest_amount(i:int) -> int:
+	var kind:int=cfg.resources[i][1]
+	return mini(space_left(),mini(stock[i],cfg.rich_yields.get(i,cfg.bundles[kind])))
+
+func excursion(index:int,outbound:float,home:float) -> Dictionary:
+	if index<0 or index>=stock.size() or home<0 or site<0: return {}
+	var amount:=harvest_amount(index)
+	var work:=harvest_time(index) if amount else 0
+	var back:=minute+floori(fraction+outbound+home)+work
+	return {"amount":amount,"work":work,"back":back,"daylight":cfg.sunset-back}
+
 func collect() -> String:
 	var i := resource()
 	if i < 0 or phase != Phase.FIELD: return "走近枯木、干草或白桦"
 	var kind:int = cfg.resources[i][1]
-	var room:int = cfg.capacity - pack.x - pack.y - pack.z
-	var amount := mini(room, mini(stock[i], cfg.rich_yields.get(i,cfg.bundles[kind])))
+	var amount:=harvest_amount(i)
 	if amount <= 0: return "背包满了，回营地卸料"
 	var spent:=harvest_time(i)
 	var felled:=standing(i)
@@ -654,10 +690,40 @@ func prepare(action:String) -> String:
 			pos=approach()
 			phase=Phase.BED
 			forecast=forecast_cold()
+			pad_before=""
+			pad_option=not padded and pile.y>0 and not blocked and minute+cfg.bed_minutes<cfg.dawn
+			if pad_option:
+				var trial=pad_trial()
+				pad_option=trial.phase==Phase.FIELD and not trial.blocked
+				if pad_option: pad_forecast=trial.forecast_cold()
 	return ""
 
+# Rehearse the real action on independent state, including time spent by the fire.
+# Never mutate the player's clock, inventory, history, heat or pending events.
+func pad_trial():
+	var trial=get_script().new(deep)
+	for key in ["site","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
+			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep"]:
+		trial.set(key,get(key))
+	trial.stock=stock.duplicate()
+	trial.trail_fires=trail_fires.duplicate()
+	trial.prepare("pad")
+	return trial
+
+static func cold_text(at:int) -> String:
+	return "预计不会冷醒" if at<0 else "约 "+clock(at)+" 冷醒"
+
+func pad_from_bed():
+	if phase!=Phase.BED or not pad_option or padded or blocked or pile.y<1: return
+	var old:=cold_text(forecast)
+	phase=Phase.FIELD
+	prepare("pad")
+	if phase!=Phase.FIELD: return
+	prepare("bed")
+	pad_before=old
+
 func exposure() -> float:
-	return (1.0 + Vector2.DOWN.rotated(-facing * PI / 2).dot(cfg.wind_from)) / 2.0
+	return (1.0 + entrance_axis().dot(cfg.wind_from)) / 2.0
 
 func heat_text() -> String:
 	if flame(): return ("门火间接增温" if site==1 else "开口借热")+"至 "+clock(fire_end)
@@ -692,12 +758,17 @@ func facts() -> Dictionary:
 		"heat":heat_text(), "terms":terms, "fire":gain}
 
 func approach() -> Vector2:
-	return cfg.camps[site] + Vector2.DOWN.rotated(-facing*PI/2) * (cfg.clearance[site]+0.22)
+	return cfg.camps[site] + entrance_axis() * (cfg.clearance[site]+0.22)
 
 func sleep():
 	if phase!=Phase.BED: return
 	if not asleep:
 		asleep=minute
+		first_bedding=pile.y
+		first_padded=padded
+		first_pad_option=pad_option
+		first_pad_forecast=pad_forecast
+		night_curve.append(warmth)
 		low=warmth
 		low_time=minute
 		lowest_facts=facts()
@@ -731,7 +802,10 @@ func wake(why:String):
 	if why != "风雪压住通风口":
 		next_wake=minute+cfg.wake_interval
 		wakes += 1
-		if first_cold.is_empty(): first_cold = facts()
+		if first_cold.is_empty():
+			first_cold = facts()
+			if fire_end and minute>=fire_end+cfg.ember_minutes:
+				cold_fire_out=fire_end+cfg.ember_minutes
 
 func finish_night():
 	if warmth<=cfg.critical: end("严重失温")
@@ -822,15 +896,35 @@ func report_facts() -> Dictionary:
 	if not first_cold.is_empty(): return first_cold
 	return last_facts if lowest_facts.is_empty() else lowest_facts
 
+func cold_summary() -> String:
+	if first_cold.is_empty(): return ""
+	var at:int=first_cold.minute
+	var text:=clock(at)+"  首次冷醒"
+	if cold_fire_out>=0:
+		var gap:=at-cold_fire_out
+		text+="  ·  "+clock(cold_fire_out)+" 余烬熄灭，已过 %d 时 %02d 分" % [gap/60,gap%60]
+	else: text+="  ·  "+first_cold.heat
+	return text
+
 func advice() -> String:
 	if not asleep:
 		if result=="严重失温": return "在外面耗尽了保暖。选址后就能生火，不必等完工。"
 		return "守火撑到了天亮。下次留些时间睡一觉，恢复体力。" if watch_time else "熬到了天亮。进铺位睡一觉能恢复更多体力。"
+	if result=="安稳过夜":
+		if vent_due and not blocked and asleep<cfg.snow_event: return "积雪堵住了通风口。疏通后睡到天亮，没有冷醒。"
+		if padded: return "厚垫隔开了地面冷气，这一夜没有冷醒。"
+		if is_zero_approx(wind()): return "入口背风，这一夜没有冷醒。"
+		return "这一夜没有冷醒。下次可以试试少跑一趟。"
 	var f := report_facts()
 	match f.get("cause",""):
 		"夜间外出": return "夜里在外面降温很快。先在门边备好柴。"
 		"湿衣": return "湿衣增加了散热。下次在门外烘干再睡。"
-		"薄垫": return "薄垫让背部散热。下次多带一捆草铺床。"
+		"薄垫":
+			if first_bedding>0:
+				var hint:="入睡时有 %d 份垫料。" % first_bedding
+				if first_pad_option: return hint+"睡前加铺 %d 分，%s。" % [cfg.bed_minutes,cold_text(first_pad_forecast)]
+				return hint+"下次试试在入睡前加铺。"
+			return "入睡时没有多余垫料。下次留一捆草加铺。"
 		"入口受风": return "入口吃风。下次把开口转向下风侧。"
 		"积雪": return "积雪压住了通风口。下次醒来先清理。"
 	return "整夜没有冷醒，试试少跑一趟。" if wakes==0 else "下次多备些柴，门火转弱时可以起身续火。"

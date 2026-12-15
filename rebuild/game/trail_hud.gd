@@ -315,9 +315,22 @@ func atlas():
 	draw_line(Vector2(col,y+269),Vector2(x+1136,y+269),rim,2)
 	var duration:int=s.path_minutes(game.plan,s.pos)
 	label(Vector2(col,y+320),"步行约 %d 分  ·  %s 到达" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻",22)
-	if game.home_time>=0:
-		label(Vector2(col,y+363),"返营另需约 %d 分" % game.home_time,21,muted)
-	var late:bool=s.minute<cfg.sunset and s.minute+duration+maxi(0,game.home_time)>=cfg.sunset
-	label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration+maxi(0,game.home_time)>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
-	label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 不能建造",19,muted)
+	var trip:Dictionary=s.excursion(index,s.path_cost(game.plan,s.pos),game.home_time)
+	if not trip.is_empty() and not game.plan.is_empty():
+		if trip.amount>0:
+			var what:String=Sim.MATERIAL[cfg.resources[index][1]]
+			label(Vector2(col,y+363),"取 %d %s 用 %d 分  ·  回程 %d 分" % [trip.amount,what,trip.work,ceili(game.home_time)],20)
+			var gap:int=trip.daylight
+			var budget:="距日落 %d 分" % gap if gap>=0 else "日落后 %d 分" % -gap
+			if trip.back>=cfg.dawn: budget="途中天亮"
+			label(Vector2(col,y+418),"%s 返营  ·  %s" % [Sim.clock(trip.back),budget],22,gold)
+			var limit:String="背包只剩 1 格" if s.space_left()==1 else "按采集一次估算"
+			label(Vector2(col,y+466),limit+"  ·  采集点不可建",18,muted)
+		else:
+			label(Vector2(col,y+374),"这里已采空" if not s.stock[index] else "背包已满，先回营卸料",22,gold)
+			label(Vector2(col,y+424),"返营约 %d 分" % ceili(game.home_time),20,muted)
+	else:
+		var late:bool=s.minute<cfg.sunset and s.minute+duration>=cfg.sunset
+		label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
+		label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 不能建造",19,muted)
 	button("go","出发",col,y+516,332,true,game.plan.is_empty())

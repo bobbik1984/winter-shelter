@@ -63,6 +63,75 @@ func hearth():
 		scale_curve.add_point(Vector2(1,2.4 if mist else 0.05))
 		cloud.scale_amount_curve=scale_curve
 
+# Cross sections through the piled snow. The outside edge follows this hillside
+# in world space. +Z is the walking line and must remain open in every orientation.
+func earthworks(root:Node3D,cave:bool,stage:int):
+	var rise:float=[0.0,0.36,0.78,1.0,1.34,0.87][stage] if cave else (0.33 if stage==1 else 0.85)
+	var rows:Array[PackedVector3Array]=[]
+	for i in 65:
+		var a:=lerpf(0.36,TAU-0.36,i/64.0)
+		var axis:=Vector3(sin(a),0,cos(a))
+		var lip:=smoothstep(0,9,mini(i,64-i))
+		var radius:=1.0/maxf(absf(axis.x),absf(axis.z)/1.52)
+		if cave:
+			var reach:=1.62 if stage!=1 else 1.08
+			if stage==4: reach-=0.33*smoothstep(-0.4,0.92,-axis.z)
+			radius=reach+0.10*sin(3*a)+0.05*cos(7*a)
+		var offset:=Vector3.ZERO if cave else -Z*0.49
+		var crest:=offset+axis*radius
+		var h:=rise*(0.94+0.045*sin(a*5)+0.025*sin(13*a))*(0.22+0.78*lip)
+		var width:=(2.46 if cave else 1.61)*(0.88+0.13*cos(3*a)+0.07*sin(a*7)-0.19*axis.z)
+		# Longer drift toward the uphill shoulder, independent of the door yaw.
+		var uphill:=maxf(0,-(root.basis*axis).z)
+		if cave: width+=uphill*0.82
+		var row:=PackedVector3Array()
+		for j in 13:
+			var t:=maxf(0,(j-2)/10.0)
+			var p:=crest+axis*(t*width)
+			var y:float=point(root.to_global(p)).y-root.position.y
+			var edge:=lerpf(y-0.12,maxf(h,y+0.06),smoothstep(0,4,mini(i,64-i)))
+			p.y=lerpf(edge,y-0.07,smoothstep(-0.12,0.96,t))
+			p.y+=sin(t*PI)*lip*(0.09*sin(a*6+t*4)+0.07*sin(a*11-t*5))
+			if j==0: p=crest-axis*0.09-U*0.19
+			if j==1: p=crest-axis*0.08+U*(h*0.88)
+			if i==0 or i==64: p.y=minf(p.y,y-0.12)
+			row.append(p)
+		rows.append(row)
+	# Shared normals on the drift, hard edge at the cut face.
+	for i in 64:
+		for j in 12:
+			for corner in [Vector2i(0,0),Vector2i(1,0),Vector2i(0,1),Vector2i(1,0),Vector2i(1,1),Vector2i(0,1)]:
+				var u:int=i+corner.x
+				var w:int=j+corner.y
+				var around:Vector3=rows[mini(64,u+1)][w]-rows[maxi(0,u-1)][w]
+				var radial:Vector3=rows[u][mini(12,w+1)]-rows[u][maxi(0,w-1)]
+				var tint:=Color("aec7dd") if w==0 else WHITE
+				v.surface.set_color(tint)
+				v.surface.set_normal(radial.cross(around).normalized())
+				v.surface.add_vertex(rows[u][w])
+	# Packed floor and worn approach, lower and bluer in the cold well.
+	var start:float=(-0.88 if stage==1 else -1.6) if cave else -2.0
+	var end:=3.16 if cave else 1.98
+	for j in 30:
+		var line:=PackedVector3Array()
+		for k in 2:
+			var z:=lerpf(start,end,(j+k)/30.0)
+			var half:=0.67 if not cave else lerpf(0.84 if stage==1 else 1.45,0.56,smoothstep(0.12,1.5,z))
+			for side in [-1,1]:
+				var q:=Vector3(side*half,0,z)
+				var ground:float=point(root.to_global(q)).y-root.position.y
+				q.y=lerpf(-0.045 if stage>=2 and cave else 0.015,ground-0.04,smoothstep(end-1.1,end,z))
+				line.append(q)
+		var shade:=Color("849fba") if cave and stage>=2 and j<21 else Color("bdd2e5")
+		v.triangle(line[0],line[2],line[1],shade)
+		v.triangle(line[1],line[2],line[3],shade)
+	# Fresh spoil thins out on the ground beside the path.
+	for i in 23:
+		var p:=Vector3(rand(0.68,1.27)*(1 if i%2 else -1),0,end+rand(-0.72,0.42))
+		p.y=point(root.to_global(p)).y-root.position.y
+		lump(p,Vector3(0.14,rand(0.04,0.13),0.18),WHITE,5)
+		if stage>=3 and i%5==0: bough(p+U*0.07,Z*0.41,0.12,false)
+
 func exterior(s,stage:int):
 	rng.seed=cfg.map_seed+s.site
 	var cave:bool=s.site==1
@@ -74,69 +143,66 @@ func exterior(s,stage:int):
 		cached.material_override=v.vertex_mat
 		root.add_child(cached)
 		return
-	for side in [-1,1]:
-		# Spoil is heaped against the shell. Leave the middle of the entrance walkable.
-		for i in 16:
-			var z:=rand(-2.08,1.36)
-			var x:=float(side)*(sqrt(maxf(0.1,5.35-z*z))*0.93 if cave else 1.04)
-			var p:=Vector3(x,0,z)
-			var ground:float=point(root.to_global(p)).y-root.position.y
-			p.y=ground*0.6-0.07
-			var h:=rand(0.28,0.65) if cave else rand(0.24,0.48)
-			lump(p,Vector3(rand(0.32,0.75),h+absf(ground)*0.64,rand(0.48,0.86)),WHITE,8,0.15,0.1)
-		if cave:
-			for j in 6:
-				var p:=Vector3((0.86+rand(-0.07,0.15))*side,0,1.96+j*0.145)
-				var y:=point(root.to_global(p)).y-root.position.y
-				p.y=y*0.65
-				lump(p,Vector3(0.59,rand(0.18,0.34)+absf(y)*0.42,0.81),WHITE)
-		if stage>=2 and not cave:
-			# exposed ends of retaining logs and uneven spruce skirts
-			for j in 4:
-				var q:=Vector3(0.97*side,0.12+j*0.205,1.01)
-				log_piece(q-Z*0.46,q+Z*rand(0.06,0.16),0.096)
-	if cave and stage>=2:
-		# Shadowed return inside the tunnel, with a broken lip around the arched opening.
-		lump(Vector3(0,0.44,1.62),Vector3(0.68,0.66,0.12),Color("132338"),11)
-		for i in 17:
-			var a:=PI*i/16.0
-			var o:=Vector3(cos(a)*0.67,0.41+sin(a)*0.71,2.03-sin(a)*0.24)
-			lump(o,Vector3(0.29,0.19,0.32),WHITE,8,a,0.09)
-		# Ramp the excavated sill into the sampled slope for every entrance heading.
-		for j in 14:
-			var a:=1.51+0.102*j
-			var b:=a+0.102
-			var line:=[]
-			for z in [a,b]:
-				for x in [-0.69,0.69]:
-					var p:=Vector3(x,0,z)
-					var ground:float=point(root.to_global(p)).y-root.position.y
-					p.y=lerpf(0.06,ground-0.044,smoothstep(2.01,2.91,z))
-					line.append(p)
-			v.triangle(line[0],line[2],line[1],Color("b8d1df"))
-			v.triangle(line[1],line[2],line[3],Color("b8d1df"))
-			for i in 2:
-				v.triangle(line[i],line[i+2],line[i]-U*1.6,WHITE)
-				v.triangle(line[i+2],line[i+2]-U*1.6,line[i]-U*1.6,WHITE)
-		for j in 24:
-			var a:=j*TAU/24.0
-			var p:=dir(a)*2.04
-			if p.z>1.7: continue
-			var y:=point(root.to_global(p)).y-root.position.y
-			p.y=(y+0.39)*0.5
-			lump(p,Vector3(rand(0.56,0.97),maxf(0.26,0.56-y*0.58),0.91),WHITE,10,a,0.08)
+	earthworks(root,cave,stage)
+	if cave and stage==5:
+		# Dark tunnel recess, low continuous sill leading out onto the actual slope.
+		lump(Vector3(0,0.45,1.55),Vector3(0.68,0.72,0.12),Color("132338"),12)
+		for j in 16:
+			var a:=PI*j/16.0
+			var b:=PI*(j+1)/16.0
+			var start:=Vector3(cos(a)*0.71,0.36+sin(a)*0.76,2.01-sin(a)*0.19)
+			var end:=Vector3(cos(b)*0.71,0.36+sin(b)*0.76,2.01-sin(b)*0.19)
+			v.limb(start,end,0.15,0.15,WHITE)
+	# The bedding stays visible in the working cut until the final roof is packed.
+	if 3<=stage and stage<5:
+		var bed:=Vector3(-0.38,0.50 if cave else 0.19,-1.53)
+		for i in 20:
+			var a:=bed+Z*(i*0.093)+U*rand(0,0.055)
+			bough(a-X*0.24,Vector3(rand(0.88,1.15),0.07,rand(-0.18,0.22)),0.18,false)
+			for k in 7:
+				var stem:=a+X*rand(-0.22,0.69)+U*0.08
+				v.limb(stem,stem+Z*rand(0.2,0.48)+X*rand(-0.12,0.1),0.016,0.009,Color("e0aa58"),false,4)
 	if cave and stage>=4:
-		for i in 5: lump(Vector3(0.06*i-0.17,2.39,0.06),Vector3(0.19,0.092,0.17),WHITE)
-		v.triangle(Vector3(0,2.71,0.1),Vector3(0.36,2.67,0.18),Vector3(0,2.6,0.1),Color("ba4121"))
+		if stage==5:
+			for i in 5: lump(Vector3(0.06*i-0.17,2.39,0.06),Vector3(0.19,0.092,0.17),WHITE)
+		else:
+			# Keep the vent in the roof, clear of the bed. The exposed edge shows
+			# the thickness of the unfinished rear arch.
+			var prev:=PackedVector3Array()
+			for j in 13:
+				var z:float=-1.44+0.14*j
+				var span:=sqrt(2.86-z*z)
+				var crest:=2.39-0.26*z*z
+				var row:=PackedVector3Array()
+				for k in 25:
+					var angle:=PI*k/24.0
+					var curve:=Vector3(cos(angle)*span,0.86+sin(angle)*(crest-0.86),z)
+					var drift:=0.052*sin(5.0*angle+z*2.0)+0.038*cos(9*angle-z)
+					var shell:=Vector3(cos(angle),sin(angle),0)
+					row.append(curve+shell*drift)
+					row.append(curve-shell*0.33)
+					if not k: continue
+					var idx:=2*k
+					if j:
+						v.triangle(prev[idx-2],prev[idx],row[idx-2],WHITE)
+						v.triangle(prev[idx],row[idx],row[idx-2],WHITE)
+						v.triangle(prev[idx-1],row[idx-1],prev[idx+1],Color("a4bcd2"))
+						v.triangle(prev[idx+1],row[idx-1],row[idx+1],Color("a4bcd2"))
+					if j==12 or j==0:
+						v.triangle(row[idx-2],row[idx],row[idx-1],WHITE)
+						v.triangle(row[idx],row[idx+1],row[idx-1],WHITE)
+				prev=row
+		v.limb(Vector3(0,2.62,0.1),Vector3(0,2.96,0.1),0.04,0.036,BARK)
+		v.triangle(Vector3(0,2.96,0.1),Vector3(0.54,2.82,-0.20),Vector3(0,2.68,0.1),Color("d75221"))
 	if not cave and stage>=4:
 		for i in 8:
 			var z:=0.99-i*0.42
 			log_piece(Vector3(-1.14,0.99,z),Vector3(1.14,0.99,z+0.04),0.081)
-		for i in 62:
+		for i in (62 if stage==5 else 0):
 			var side:=1 if i%2 else -1
 			var p:=Vector3(0.61*side,1.13,rand(-2.03,0.86))
 			bough(p,Vector3(side*rand(0.56,0.86),rand(-0.5,-0.19),rand(-0.3,0.36)),rand(0.11,0.22),i%4==0)
-		for i in 20:
+		for i in (20 if stage==5 else 0):
 			bough(Vector3(rand(-1.04,1.04),1.12,0.49),Vector3(rand(-0.19,0.2),rand(-0.38,-0.09),0.7),0.14,i%6==0)
 		if stage==5:
 			for i in 24:
@@ -216,14 +282,34 @@ func backdrop_world(cave:bool):
 					var b:=p+dir(k*1.24)*0.38+U*rand(0.22,0.82)
 					v.limb(p,b,0.016,0.005,BARK,false,4)
 					v.limb(b.lerp(p,0.48),b+dir(k)*0.12,0.012,0.003,BARK,false,4)
-	# Layered blue snow below the cut, crisp upper rim flush with the floor.
+	# The hillside continues beyond the cut. Ramp from the roof shoulder into the
+	# uphill snowfield, leaving the door, the occupied bed and the outside fire clear.
+	for i in 24:
+		var line:=PackedVector3Array()
+		for j in 2:
+			var t:float=(i+j)/24.0
+			var z:=lerpf(-2.06 if cave else -2.16,-5.8,t)
+			var h:=lerpf(1.34 if cave else 1.04,0.04,smoothstep(-0.09,0.86,t))
+			h+=0.046*sin(18*t)+0.085*sin(8*t)
+			line.append(Vector3(0.01,h,z))
+			line.append(Vector3(-2.6,h+0.18*sin(t*7.0),z))
+		v.triangle(line[0],line[2],line[1],WHITE)
+		v.triangle(line[1],line[2],line[3],WHITE)
+		v.triangle(line[0],line[0]-U*2.2,line[2],Color("b0c7df"))
+		v.triangle(line[2],line[0]-U*2.2,line[2]-U*2.2,Color("b0c7df"))
+	# Irregular strata break up the straight edge below the sleeping platform.
 	for i in 6:
 		var a:=Vector3(-0.86,-0.105-i*0.14,-0.24)
 		var shade:=Color("aec8e0").lerp(Color("486183"),i*0.19)
 		lump(a,Vector3(0.94+0.024*i,0.186,7),shade,28,0,0.06)
-		var q:=Vector3(0.29,-0.1-i*0.14,0)
-		v.triangle(q+Z*7,q-Z*7,q+Z*7-U*0.15,shade)
-		v.triangle(q-Z*7,q-Z*7-U*0.15,q+Z*7-U*0.15,shade)
+		for j in 70:
+			var line:=PackedVector3Array()
+			for k in 2:
+				var z:float=(j+k)*0.2-7.0
+				var q:=Vector3(0.29+0.034*sin(z*4),-0.1-i*0.14+0.038*sin(z*3)+0.016*cos(z*8),z)
+				line.append(q)
+			v.triangle(line[1],line[0],line[1]-U*0.15,shade)
+			v.triangle(line[0],line[0]-U*0.15,line[1]-U*0.15,shade)
 	for j in 51:
 		var p:=Vector3(rand(-0.06,0.09),rand(-0.135,-0.103),rand(-4.7,4.7))
 		lump(p,Vector3(0.18,rand(0.085,0.142),0.31),WHITE,6)
