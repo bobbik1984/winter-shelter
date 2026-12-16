@@ -1,14 +1,17 @@
 """Assemble an isolated Godot project from this slice and shared art."""
 from pathlib import Path
+import argparse
 import shutil
-import sys
 import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parent
 stage = Path(tempfile.gettempdir()) / "shelter-ridge" / "game"
-if len(sys.argv) > 1:
-    stage = Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("directory", nargs="?", type=Path, default=stage)
+parser.add_argument("--android", action="store_true", help="Enable mobile textures and launcher icon before import")
+args = parser.parse_args()
+stage = args.directory.resolve()
 if stage == repo or repo in stage.parents or stage in repo.parents:
     raise SystemExit("Use a separate staging directory outside the checkout.")
 if stage.exists() and any(stage.iterdir()) and not (stage / ".ridge-stage").exists():
@@ -30,4 +33,17 @@ for p in (source / "game").rglob("*"):
         dest = stage / p.relative_to(source / "game")
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, dest)
+if args.android:
+    # Keep the editor project portable. Apply the same two export settings as the signed builds.
+    shutil.copy2(repo / "icon.svg", stage / "icon.svg")
+    settings = stage / "project.godot"
+    text = settings.read_text(encoding="utf-8")
+    for section, option in (("application", 'config/icon="res://icon.svg"'),
+                            ("rendering", "textures/vram_compression/import_etc2_astc=true")):
+        if option.partition("=")[0] + "=" not in text:
+            header = f"[{section}]"
+            if header not in text:
+                raise SystemExit(f"Missing {header} in project.godot")
+            text = text.replace(header, header + "\n" + option, 1)
+    settings.write_bytes(text.encode("utf-8"))
 print(stage)

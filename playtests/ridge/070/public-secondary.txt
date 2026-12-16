@@ -1,0 +1,4 @@
+GET https://test.bobbik.org/winter/download/ 200
+Buttons ['winter-shelter-ridge-612770b.apk', 'winter-shelter-0f1c587.apk']
+Anonymous GET https://test.bobbik.org/winter/download/winter-shelter-ridge-612770b.apk 200
+29957031 bytes SHA256 e7c1ec30ef135824458b561c80ac1cd8fe6f03f2b5f0e86f8bb8f281b15981a2

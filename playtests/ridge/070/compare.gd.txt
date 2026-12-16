@@ -1,0 +1,53 @@
+extends SceneTree
+const Sim=preload("res://episode.gd")
+const cfg=Sim.cfg
+
+func _initialize():
+	# Matched evening trials. Move only the ignition time, construction or fire state.
+	for kind in [2,3]:
+		for wall in [false,true]:
+			for lit in [false,true]:
+				var s=Sim.new()
+				s.pos=Vector2(-6.5,1.5) if kind==2 else cfg.log_sites[1]
+				s.pack=Vector3i(4,2,1)
+				s.layout(kind)
+				assert(s.confirm())
+				for step in 5: s.build()
+				assert(s.stage==5)
+				s.prepare("pad")
+				if wall: s.prepare("wall")
+				s.minute=cfg.nightfall
+				s.warmth=75
+				s.wet=0.2
+				if lit: s.kindle()
+				else: s.pass_day(cfg.ignition_minutes,"kindle")
+				s.warmth=75
+				s.prepare("bed")
+				var predicted:int=s.forecast
+				s.sleep()
+				s.advance(60)
+				var c:float=s.bed_c()
+				var reserve:float=s.warmth
+				s.advance(cfg.dawn)
+				print("PAIR ",Sim.KINDS[kind]," wall=",wall," fire=",lit," bed1h=",snappedf(c,0.01)," reserve1h=",snappedf(reserve,0.01)," forecast=",Sim.clock(predicted) if predicted>=0 else "no cold wake"," actual=",Sim.clock(s.minute))
+				assert(s.minute==predicted or (predicted<0 and s.minute==cfg.dawn))
+	for p in [Vector2(0,4),Vector2(2.4,-3.85),Vector2(-5,0)]:
+		var s=Sim.new()
+		s.pos=p
+		for t in [cfg.start,cfg.sunset,cfg.snow_event]:
+			s.minute=t
+			print("WEATHER ",p," ",Sim.clock(t)," cover=",s.wind_label(p)," dry walk/h=",snappedf(s.outside_rate("walk"),.01))
+	for bank in cfg.drifts:
+		var open:=false
+		for j in 48:
+			var s=Sim.new()
+			s.pos=Vector2(bank.x,bank.y)+Vector2.from_angle(j*2.4)*sqrt(j)*0.36
+			s.layout(1)
+			s.survey()
+			if s.layout_error=="" and s.confirm():
+				print("CAVE ",s.center()," depth=",snappedf(Sim.depth(s.center()),.01)," cut=",s.footing)
+				open=true
+				break
+		assert(open)
+	print("PAIRS OK")
+	quit()

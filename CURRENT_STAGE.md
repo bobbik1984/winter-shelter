@@ -1,5 +1,15 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.7.0-ridge · 2026-12-16 · 已发布并核验公网下载
+
+[GAME] 游戏源码 `612770b`。浅谷和深谷停步点「修建」，默认在脚下试摆。点击或拖动换位置，入口单独转向。探雪决定可挖深度，施工时切开雪面，床位和冷气槽随开挖下沉。林间单坡棚可借树省料，倒木棚需靠近地图上的整根横干。木棚可立反射墙，门火燃烧时增加铺位得热。阵风影响风声和失热，快速掉温显示双下箭头。下方选址候选及 0.6.0 均为历史记录。当前规则见[核心玩法](CORE_GAMEPLAY.md)。
+
+[TUNE] 本次采用 30° 俯角、4 米试摆半径和 6 处横倒木。雪沟最多下挖 1.12 米，高床洞冷气槽最多 1.62 米。反射墙用 1 份柴、14 分钟。[七次过夜和八组反射墙对照](playtests/ridge/070/README.md)记录了睡前状态、首次冷醒与实拍。Windows 844×390 单坡棚、倒木棚、岩后深沟完工画面分别为 23、33、39 FPS，GPU 为 11.57、9.70、11.77 ms。以上为桌面脚本操作和单帧采样，Android 真机安装、手感、音效及持续帧率未验收。
+
+[GAME] Godot [4.7.2](playtests/ridge/070/logic.txt) 与 [4.3](playtests/ridge/070/logic43.txt) 各通过 567 项逻辑检查。本地 844×390 与 1280×576 各通过 522 + 118 项触控检查。首次 Android 导出未通过，补齐 ETC2/ASTC 和启动图标后重新组装，后续入口为 `rebuild/prepare.py --android`。X1T 使用 Godot 4.3 读取最终 APK 解出的资源，[原路线](playtests/ridge/070/apk-touch.txt) 522 项与[自由选址](playtests/ridge/070/apk-free.txt) 118 项全部通过。软件渲染仅作功能复测。
+
+[GAME] [下载页](https://test.bobbik.org/winter/download/) · [Android ARM64 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-612770b.apk)。包名 `org.bobbik.wintershelter.ridge`，versionCode 9。[v2/v3 验签与证书比对](playtests/ridge/070/apk-checks.txt)通过。服务器校验后替换《隔脊》卡片，保留原版 0.9.4。[独立外网](playtests/ridge/070/public-secondary.txt)无登录解析实际按钮并一次取回 29,957,031 字节。本机[分段完整回下载](playtests/ridge/070/public.txt)，与本地签名文件逐字节一致。SHA-256 `e7c1ec30ef135824458b561c80ac1cd8fe6f03f2b5f0e86f8bb8f281b15981a2`。
+
 ## 《隔脊》野外视角和选址复核 · 2026-12-16 · 本地验证
 
 [TUNE] R-CAM 行走与试摆俯角 [33°](playtests/ridge/terrain/angle33.png) → [30°](playtests/ridge/terrain/angle30.png)，偏航 45°、距离 23.5 和睡眠侧视不变。844×390 开局，屏幕中央到上沿的射线在同一水平面上的交点间距从 [30.87](playtests/ridge/terrain/field33.txt) 增至 [38.89](playtests/ridge/terrain/field30.txt) 个场景单位。林木和坡体仍会遮挡。未打包，下载页保留 0.6.0。

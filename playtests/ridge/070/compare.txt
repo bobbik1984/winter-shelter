@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PAIR 单坡棚 wall=false fire=false bed1h=-10.03 reserve1h=69.16 forecast=22:10 actual=22:10
+PAIR 单坡棚 wall=false fire=true bed1h=0.73 reserve1h=74.67 forecast=01:56 actual=01:56
+PAIR 单坡棚 wall=true fire=false bed1h=-9.79 reserve1h=69.4 forecast=22:22 actual=22:22
+PAIR 单坡棚 wall=true fire=true bed1h=5.93 reserve1h=77.46 forecast=04:07 actual=04:07
+PAIR 倒木棚 wall=false fire=false bed1h=-8.5 reserve1h=70.51 forecast=23:33 actual=23:33
+PAIR 倒木棚 wall=false fire=true bed1h=2.79 reserve1h=76.3 forecast=05:15 actual=05:15
+PAIR 倒木棚 wall=true fire=false bed1h=-8.5 reserve1h=70.51 forecast=23:33 actual=23:33
+PAIR 倒木棚 wall=true fire=true bed1h=7.88 reserve1h=78.91 forecast=no cold wake actual=07:00
+WEATHER (0.0, 4.0) 12:10 cover=雪坡挡风 1% dry walk/h=7.07
+WEATHER (0.0, 4.0) 16:30 cover=雪坡挡风 1% dry walk/h=14.21
+WEATHER (0.0, 4.0) 02:10 cover=雪坡挡风 1% dry walk/h=21.21
+WEATHER (2.4, -3.85) 12:10 cover=岩堆挡风 56% dry walk/h=4.18
+WEATHER (2.4, -3.85) 16:30 cover=岩堆挡风 56% dry walk/h=10.12
+WEATHER (2.4, -3.85) 02:10 cover=岩堆挡风 56% dry walk/h=14.22
+WEATHER (-5.0, 0.0) 12:10 cover=林木挡风 36% dry walk/h=5.23
+WEATHER (-5.0, 0.0) 16:30 cover=林木挡风 36% dry walk/h=11.61
+WEATHER (-5.0, 0.0) 02:10 cover=林木挡风 36% dry walk/h=16.76
+CAVE (-21.0, -7.0) depth=3.01 cut=1.62
+CAVE (20.37933, 6.494882) depth=3.1 cut=1.62
+CAVE (2.0, -17.0) depth=3.15 cut=1.62
+CAVE (-58.36518, -15.77875) depth=2.59 cut=1.62
+CAVE (57.0, 12.0) depth=3.18 cut=1.62
+PAIRS OK
