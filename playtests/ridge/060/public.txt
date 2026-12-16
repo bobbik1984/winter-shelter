@@ -1,0 +1,8 @@
+2026-12-16 · 0.6.0-ridge · ARM64 · versionCode 8
+Page https://test.bobbik.org/winter/download/
+Page SHA-256 6a8bfe661b7a7b061a7a354c19ddb269474a6f78ce4c4663506db85a43388a62
+Download https://test.bobbik.org/winter/download/winter-shelter-ridge-962a25b.apk
+Original https://test.bobbik.org/winter/download/winter-shelter-0f1c587.apk
+HTTP 200 · 27625396 bytes
+SHA-256 959db84cf2f575c167a5b02bf689e988b9794447af4fd892b2731b469febec21
+PASS · Anonymous full download identical to the signed APK, byte for byte.

@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.6.0-ridge · 2026-12-16 · 已发布并核验公网下载
+
+[GAME] 游戏改动 `ec838b1`，版本提交 `962a25b`。合入两处营址提示、保留行走视角的朝向选择、竖拖缩放和随地形分步施工。地图可预估采集一次后直接返营的时刻，睡前可对比加铺前后的冷醒预测，晨报显示首次冷醒归因及整夜保暖曲线。[四局与施工实拍](playtests/ridge/decisions/README.md)。
+
+[TUNE] X1T 使用 Godot 4.3 导出 ARM64。包名 `org.bobbik.wintershelter.ridge`，versionCode 8。[正式证书和 v2/v3 签名](playtests/ridge/060/apk-checks.txt)通过。534 项逻辑和 522 项[包内资源触控检查](playtests/ridge/060/apk-touch.txt)通过。本机 Godot 4.7.2 通过[源码逻辑](playtests/ridge/060/logic.txt)和[触控检查](playtests/ridge/060/touch.txt)，无法直接加载 4.3 的二进制脚本。包内复测依据同版本 4.3 的虚拟显示器结果，未做 Android 真机覆盖安装。
+
+[下载页](https://test.bobbik.org/winter/download/)保留原版 0.9.4。[新版 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-962a25b.apk) 共 27,625,396 字节，SHA-256 `959db84cf2f575c167a5b02bf689e988b9794447af4fd892b2731b469febec21`。原子替换后清理已移走的临时文件报错，复核服务端与匿名页面哈希一致。本机从公开页面解析实际按钮后，HTTPS 单连接完整取回，逐字节比对通过。[公网校验记录](playtests/ridge/060/public.txt)。
+
 ## 《隔脊》RIDGE-DECISIONS · 2026-12-16 · 本地回归，未打包
 
 [GAME] 预览沿用行走视角，转入口时保留地形参照，竖拖可调远近。两座营址按现场地形生成雪堤和踏道，五步施工逐次露出沟槽、床、顶梁或通风孔。地图估算取一次物资再直返的时间。睡前比较立即睡与加铺后的冷醒预测，晨报按首次冷醒的散热项和入睡库存给建议。完整记录包含保暖曲线。[施工过程和四次过夜](playtests/ridge/decisions/README.md) · [睡前](playtests/ridge/decisions/near_bed.png) · [同图加铺](playtests/ridge/decisions/repeat_padded.png) · [首次冷醒](playtests/ridge/decisions/near_report.png)。
