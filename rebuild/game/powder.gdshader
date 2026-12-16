@@ -15,7 +15,10 @@ void vertex() {
 	vec2 q=vec2(dot(d,vec2(dig.y,-dig.x)),dot(d,dig.xy));
 	float cut=length((q+vec2(0.,.35))/vec2(1.45,2.1));
 	if(dig.w>.5) cut=min(length(q)/1.91,length(q*vec2(1.25,.40)));
-	if (dig.w>=0.) {
+	if (dig.w>=0. && dig.w<1.5) {
+		// A steep bank cut and a tapering ramp. The floor comes from the measured snow column.
+		if(dig.w<.5) cut=max(abs(q.x)/1.18,abs(q.y+.46)/1.83);
+		else cut=min(length(q)/1.76,max(abs(q.x)/.86,abs(q.y-1.6)/1.35));
 		float digDepth=(1.-smoothstep(.83,1.43,cut))*max(0.,wp.y-dig.z+.13);
 		VERTEX.y-=digDepth;
 	}

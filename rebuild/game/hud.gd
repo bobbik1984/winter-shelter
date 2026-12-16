@@ -18,7 +18,7 @@ func _draw():
 	if game.paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("0b1c29bb"))
 		panel(Rect2(middle-330,height/2-167,660,334))
-		label(Vector2(middle,height/2-103),"隔 脊    /    0.6.0-ridge",32,gold,true)
+		label(Vector2(middle,height/2-103),"隔 脊    /    0.7.0-ridge",32,gold,true)
 		label(Vector2(middle,height/2-42),"点地行走，横拖环绕，竖拖远近，左下控制方向",23,paper,true)
 		label(Vector2(middle,height/2+2),"WASD 移动    Q / E 环绕    空格 动手    P 探雪",21,muted,true)
 		label(Vector2(middle,height/2+42),"野外火暖身，门火暖床。越背风，柴越耐烧。",22,muted,true)
@@ -67,7 +67,7 @@ func pin(p:Vector2,text:String,color:Color,alt:float):
 		if absf(point.x-head.x)<(140 if color==gold else 72): point.y=minf(point.y,head.y-28)
 	if point.x<68 or point.x>width-68 or point.y<140 or point.y>height-115: return
 	if point.x<316 and point.y<(317 if s.fire_end else 248): return
-	if color==paper and s.pos.distance_to(p)>cfg.range_m:
+	if color==paper and s.pos.distance_to(p)>cfg.range_m and text!="横倒木":
 		# Keep the target tappable without labeling every visible resource.
 		var c:=point+Vector2(0,9)
 		draw_circle(c,7,glass)
@@ -91,7 +91,7 @@ func camp_actions():
 	var need:=Sim.items((s.fuel_cost()-have).max(Vector3i.ZERO))
 	var fire: String="添柴" if s.flame() else ("复燃" if s.fire_end else "生火")
 	var cost:=Sim.items(s.fuel_cost())
-	button("fire",fire+" · "+("缺"+need if need else cost),width-560,height-91,268,false,not need.is_empty())
+	button("fire","门外无火位" if not s.fire_space else fire+" · "+("缺"+need if need else cost),width-560,height-91,268,false,not need.is_empty() or not s.fire_space)
 	var x:=width-575
 	if s.blocked:
 		x-=160
@@ -109,6 +109,8 @@ func camp_actions():
 		var span:=mini(cfg.watch_minutes,mini(s.flame(),cfg.dawn-s.minute))
 		button("watch","守火 %d分 · 耗体力" % span,width-503,height-168,220)
 	if s.stage<5: return
+	if s.site>=2 and not s.reflector and s.fire_space:
+		button("wall","反射墙 · %d柴 %d分" % [cfg.wall_logs,cfg.wall_minutes],width-736,height-168,220,false,have.x<cfg.wall_logs)
 	if not s.padded:
 		x-=142
 		button("pad","加铺 · 1草",x,height-91,142,false,have.y<1)
@@ -142,12 +144,10 @@ func field():
 	label(hub+Vector2(25,8),"挡风%d%%" % roundi(100*(1-s.local_wind(s.pos))),18)
 	var focus := ""
 	if s.site<0:
-		if s.deep and s.nearby()<0 and s.probes.is_empty() and s.discovered.is_empty(): focus="点地图选营址，外围有白桦"
-		elif s.outside_core(s.pos): focus="打开全谷图返回林边或坡脚"
-		elif s.nearby()>=0:
-			focus="探雪后可预览"+Sim.KINDS[s.nearby()] if not s.probes.has(s.nearby()) else "预览可返回，开工后锁定营址"
-		elif not s.probes: focus="点营址，进圈探雪"
-		elif s.probes.size()==2: focus="林边近柴，坡脚雪深"
+		focus="停下可修建 · 地名是推荐点"
+		if s.measured(s.pos): focus="已测 %.2f 米 · 可在脚下修建" % Sim.depth(s.pos)
+		for log_at in cfg.log_sites:
+			if log_at.distance_to(s.pos)<=cfg.layout_radius: focus="附近有倒木 · 修建时选倒木棚"
 	elif s.stage<5:
 		var need := Sim.items((s.remaining()-s.pile-s.pack).max(Vector3i.ZERO))
 		focus = "施工 %d / 5    %s" % [s.stage, "还需 "+need if need else ("材料已齐" if s.at_camp() else "材料已齐，回工地继续")]
@@ -157,7 +157,7 @@ func field():
 	if s.warmth<=cfg.critical: focus="极冷！尽快生火取暖"
 	elif s.pack.x+s.pack.y+s.pack.z==cfg.capacity and not s.at_camp():
 		focus="背包已满，回营卸料" if s.site>=0 else "背包已满，先去选址"
-	elif s.standing(wood) and s.site>=0 and s.shadow(cfg.camps[s.site],cfg.resources[wood][0],cfg.snag_shadow)>0:
+	elif s.standing(wood) and s.site>=0 and s.shadow(s.center(),cfg.resources[wood][0],cfg.snag_shadow)>0:
 		focus="这棵枯树替营地挡风，砍倒后风会变大"
 	elif s.minute>=cfg.nightfall and s.stage<5 and s.site>=0: focus="夜间施工较慢  ·  可先在工地生火" if not s.fire_end else "继续施工，或留在火边守夜"
 	elif s.minute>=cfg.sunset and s.site<0: focus="先探雪选址，生火后仍可施工"
@@ -168,18 +168,22 @@ func field():
 		focus="谷边  ·  打开地图选路"
 	if game.navigating:
 		focus=""
-	if focus and game.direction==Vector2.ZERO:
+	var alarm:String=game.warning()
+	if alarm: focus=alarm
+	if focus and (game.direction==Vector2.ZERO or alarm):
 		var w := font.get_string_size(focus,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+40
 		panel(Rect2(middle-w/2,29,w,49),glass,26)
-		label(Vector2(middle,61),focus,21,paper,true)
-	for i in 2:
-		if s.site>=0 and s.site!=i: continue
+		label(Vector2(middle,61),focus,21,alert if alarm and not alarm.begins_with("已背风") else paper,true)
+	for i in ([s.site] if s.site>=0 else [0,1]):
 		if s.site<0: site_ring(i)
 		var title:String = Sim.site_label(i)
 		if s.site==i and s.at_camp(): continue
 		if s.site==i: title = Sim.NAMES[i]
-		if s.probes.has(i) and s.site<0: title += " · 可建" if s.site_issue(i).is_empty() else " · "+s.site_issue(i)
-		pin(cfg.camps[i],title,gold,(3.32 if i==1 else 2.12) if s.site==i else 1.86)
+		if s.probes.has(i) and s.site<0: title += " · %.2fm" % s.probes[i]
+		pin(s.center() if s.site==i else cfg.camps[i],title,gold,(3.32 if i==1 else 2.12) if s.site==i else 1.86)
+	if s.site<0:
+		for log_at in cfg.log_sites:
+			if log_at.distance_to(s.pos)<cfg.camera_follow_start: pin(log_at,"横倒木",paper,1.58)
 	var nearest := [-1,-1,-1]
 	for i in s.stock.size():
 		if s.stock[i]<=0: continue
@@ -212,14 +216,14 @@ func field():
 		draw_circle(game.stick_start,72,Color("10242e60"))
 		draw_circle(game.stick_start+game.stick_axis*60,29,paper)
 	if game.task:
-		var what:String = {"survey":"测量雪深","collect":s.verb(s.resource()) if game.task=="collect" else "采集","watch":"守火中","build":"施工中","bask":"火边取暖","dry":"烘干衣物","shield":"加固挡风侧"}[game.task]
-		if game.task=="build": what=Sim.STEPS[s.site][s.stage]
+		var what:String = {"survey":"测量雪深","collect":s.verb(s.resource()) if game.task=="collect" else "采集","watch":"守火中","build":"施工中","bask":"火边取暖","dry":"烘干衣物","shield":"加固挡风侧","wall":"立反射墙"}[game.task]
+		if game.task=="build": what=s.step_name()
 		panel(Rect2(middle-120,height-112,240,70))
 		label(Vector2(middle,height-78),what,23,paper,true)
 		draw_rect(Rect2(middle-92,height-61,184*(1-game.left/game.task_span),4),gold)
 		return
 	if game.direction!=Vector2.ZERO: return
-	if s.site<0 and s.probes.is_empty() and s.walked<cfg.return_hint and not s.deep:
+	if s.site<0 and s.samples.is_empty() and s.walked<cfg.return_hint and not s.deep:
 		var hint:="点地行走  ·  横拖环绕  ·  竖拖远近"
 		var w:=font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48
 		panel(Rect2(24,height-84,w,58),glass,30)
@@ -227,22 +231,26 @@ func field():
 	var id:String = game.context()
 	var primary := ""
 	match id:
-		"survey": primary = "探雪 · "+Sim.LOCATIONS[s.nearby()] if s.site<0 and s.nearby()>=0 else "测雪 · 非营址"
+		"survey": primary = "探雪 · "+Sim.LOCATIONS[s.nearby()] if s.site<0 and s.nearby()>=0 else "探雪 · 脚下"
 		"collect": primary = "%s · %d分" % [s.verb(s.resource()),s.harvest_time(s.resource())]
-		"preview": primary = "预览"+Sim.KINDS[s.nearby()]
-		"build": primary = Sim.STEPS[s.site][s.stage]+"  %d分" % s.duration(s.minute,s.stage)
+		"preview": primary = "修建 · "+Sim.KINDS[s.nearby()]
+		"build": primary = s.step_name()+"  %d分" % s.duration(s.minute,s.stage)
 		"unload": primary = "卸下材料"
 		"bed": primary = "查看铺位"
 	button(id,primary,width-276,height-91,250,true)
 	var secondary:bool=id=="collect" and s.stage<5 and not s.at_camp()
-	if secondary:
-		var ready:bool=s.site<0 and s.nearby()>=0 and s.site_issue(s.nearby()).is_empty()
-		var title:="探雪" if s.site<0 and s.nearby()>=0 else "测雪"
-		button("preview" if ready else "survey","预览" if ready else title,width-414,height-91,123)
+	if s.site<0 and id!="preview":
+		button("preview" if id=="collect" else "place","修建",width-414,height-91,123)
+		secondary=true
+		if id=="collect": button("survey","探雪",width-414,height-169,123)
+	elif secondary: button("survey","探雪",width-414,height-91,123)
 	if s.at_camp():
+		if id=="collect":
+			var also:="unload" if s.pack!=Vector3i.ZERO else ("bed" if s.stage==5 else "build")
+			button(also,{"bed":"查看铺位","unload":"卸下材料","build":"继续施工"}[also],width-264,height-236,238)
 		if s.stage<5:
-			var cost:=Sim.items(cfg.costs[s.site][s.stage])
-			var need:=Sim.items((cfg.costs[s.site][s.stage]-s.pile-s.pack).max(Vector3i.ZERO))
+			var cost:=Sim.items(s.cost_at(s.stage))
+			var need:=Sim.items((s.cost_at(s.stage)-s.pile-s.pack).max(Vector3i.ZERO))
 			var hint:="缺 "+need if need else ("消耗 "+cost if cost else "无需材料")
 			panel(Rect2(width-276,height-160,250,58),glass,14)
 			label(Vector2(width-151,height-136),hint,18,gold if need else paper,true)
@@ -282,16 +290,45 @@ func preview():
 	direction_arrow(hub-outward*18,hub+outward*18,gold,3)
 	label(hub+Vector2(29,8),"入口朝"+["南","东","北","西"][s.facing]+"  ·  "+wind_side,22,gold)
 
-	panel(Rect2(24,112,323,252),glass,20)
-	label(Vector2(46,155),Sim.site_label(s.site),26,paper)
-	label(Vector2(46,193),"施工约 %d 分  ·  五道工序" % s.estimate(),20)
-	label(Vector2(46,229),"需要 "+Sim.items(s.remaining()),20)
-	label(Vector2(46,265),s.wind_label(cfg.camps[s.site]),20,muted)
-	label(Vector2(46,301),"预计门火可燃 %d 分" % s.burn_span(),21,gold)
-	label(Vector2(46,337),"开口借热，记得备柴" if not s.site else "高床留热，门火间接增温",19,muted)
-	button("back","返回",24,height-92,150)
-	button("turn","转动入口",width-446,height-92,184)
-	button("confirm","确认营址并开工",width-246,height-92,222,true)
+	var issue:String=s.layout_error
+	var tint:Color=alert if issue and not issue.begins_with("先探") else (gold if issue else moss)
+	var last:=Vector2.ZERO
+	for j in 65:
+		var p:Vector2=s.pos+Vector2.from_angle(TAU*j/64)*cfg.layout_radius
+		var dot:=cam.unproject_position(game.valley.world(p))
+		if j%2: draw_line(last,dot,Color(paper,0.85),2,true)
+		last=dot
+	var axis:Vector2=s.entrance_axis()
+	var half:Vector2=cfg.footprint[s.site]
+	var outline:=PackedVector2Array()
+	for c in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1),Vector2(-1,-1)]:
+		var p:Vector2=s.center()+axis*c.y*half.y+axis.orthogonal()*half.x*c.x
+		outline.append(cam.unproject_position(game.valley.world(p)))
+	draw_polyline(outline,tint,4,true)
+	draw_circle(cam.unproject_position(game.valley.world(s.pos)),7,paper)
+	for i in Sim.KINDS.size():
+		button("kind"+str(i),Sim.KINDS[i],24,112+i*73,164,i==s.site)
+	panel(Rect2(width-292,112,268,206),glass,18)
+	var depth_text:="积雪待测"
+	if s.measured(s.center()): depth_text="雪 %.2f m" % Sim.depth(s.center())
+	label(Vector2(width-270,148),depth_text+" · 坡 %.0f°" % Sim.slope(s.center()),20)
+	label(Vector2(width-270,182),s.wind_label(s.center()),20,frost)
+	label(Vector2(width-270,216),"%d 分 · " % s.estimate()+Sim.items(s.remaining()),19)
+	var desc:="可借树 · 省一根柴" if s.support.is_finite() else "空地需立柱"
+	if s.site==3: desc="沿横干固定入口"
+	if s.site<2: desc="下挖 %.2f m" % s.footing if s.footing else "探雪后估算开挖"
+	if s.site==0 and s.footing: desc+=" · "+("补墙" if s.footing<cfg.dry_wall else "借雪壁")
+	label(Vector2(width-270,250),desc,19,gold)
+	label(Vector2(width-270,286),"门火约 %d 分" % s.burn_span() if s.fire_space else "门火位被挡",19,muted if s.fire_space else alert)
+	var info:String=issue if issue else "拖动选址 · 白点是脚下 · 半径 %d 米" % cfg.layout_radius
+	panel(Rect2(middle-223,height-161,446,51),ink,22)
+	label(Vector2(middle,height-128),info,21,tint,true)
+	button("back","取消",24,height-92,134)
+	button("origin","回到脚下",172,height-92,155)
+	if s.site!=3: button("turn","转动入口",width-446,height-92,184)
+	if s.site<2 and not s.measured(s.center()):
+		button("probe","此处探雪 · %d分" % cfg.survey_minutes,width-246,height-92,222,true)
+	else: button("confirm","确认营址",width-246,height-92,222,true,not issue.is_empty())
 
 func night():
 	var f:Dictionary=s.facts()
@@ -382,6 +419,8 @@ func report():
 				label(Vector2(x+44,y+298),"冷醒时额外散热最多的是"+f.cause+"  ·  每小时多损失 %.1f 点" % f.terms[f.cause],21,frost)
 			else:
 				label(Vector2(x+44,y+298),"睡时有火 %.1f 小时  ·  铺位少损 %.1f 点  ·  火边回暖 %.1f 点" % [s.heated_minutes/60.0,s.saved_heat,s.warmed_outside],22,muted)
+			if s.site>=2:
+				label(Vector2(x+44,y+328),"入口挡风 %d%% · 反射墙回热 %.1f 小时" % [roundi(100*(1-s.wind())),s.wall_minutes_hot/60.0],18,moss)
 			label(Vector2(x+44,y+358),"睡了 %.1f 小时   ·   活动 %d 次   ·   出门 %d 次   ·   剩 %d 柴" % [s.rest_minutes/60.0,s.efforts,s.trips,s.pile.x],22)
 		button("details","看概览" if game.details else "整夜记录",x+44,y+509,180)
 	else:

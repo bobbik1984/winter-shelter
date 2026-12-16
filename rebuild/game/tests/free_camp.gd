@@ -1,0 +1,85 @@
+extends "res://tests/touch.gd"
+## Full touch-only routes, including paid gathering, layout gestures and night care.
+func run():
+	game=load("res://camp.tscn").instantiate()
+	game.record_file="user://ridge-siting-test.cfg"
+	root.add_child(game)
+	game.set_process(false)
+	for kind in [2,3,0]:
+		await free_play(kind)
+		if errors: break
+		await click("retry")
+	# Controlled weather check after the unaided routes.
+	if not errors:
+		route="weather"
+		game.message_time=0
+		game.s.minute=Sim.cfg.snow_event
+		game.s.warmth=Sim.cfg.critical+10
+		await frame(18)
+		expect(game.warning().contains("失温"),"red alert while stationary")
+		await capture("exposed")
+		var exposed:float=game.valley.wind.volume_db
+		game.s.move(Vector2(2.4,-3.85))
+		await frame(18)
+		expect(game.valley.wind.volume_db<exposed-5,"audible lee attenuation")
+		print("WIND exposure=",exposed," lee=",game.valley.wind.volume_db," rate=",game.s.outside_rate())
+		await capture("lee")
+	print("FREE checks=",checks," taps=",count," failures=",errors)
+	game.queue_free()
+	await process_frame
+	await process_frame
+	quit(1 if errors else 0)
+
+func free_play(kind:int):
+	route=["bank","cave","pine","trunk"][kind]
+	var s=game.s
+	await frame(8)
+	await harvest(0,2)
+	await harvest(1,1)
+	await harvest(3,1)
+	var target:Vector2=[Vector2(3.1,-3.85),Sim.cfg.camps[1],Vector2(-6.5,1.5),Sim.cfg.log_sites[1]][kind]
+	await walk([Vector2(4,-2),Sim.cfg.camps[1],Sim.cfg.camps[0],Vector2(3,6)][kind])
+	var standing:Vector2=s.pos
+	await click("place" if game.hud.buttons.has("place") else "preview")
+	if s.phase!=Phase.PREVIEW: return
+	await click("kind"+str(kind))
+	var cam=game.valley.camera
+	var a:Vector2=cam.unproject_position(game.valley.world(standing))/game.hud.size
+	var b:Vector2=cam.unproject_position(game.valley.world(target))/game.hud.size
+	await swipe(a,b)
+	if kind==0: await click("probe")
+	print("LAYOUT ",route," feet ",standing," center ",s.anchor," support ",s.support," depth ",s.footing," error ",s.layout_error)
+	await capture("plan")
+	expect(s.anchor.distance_to(target)<0.1 and s.pos==standing,"free drag")
+	if kind==2: expect(s.support.is_finite(),"borrow pine")
+	if errors: return
+	await click("confirm")
+	expect(s.phase==Phase.FIELD,"confirmed custom layout")
+	if s.phase!=Phase.FIELD: return
+	expect(s.site==kind and s.pack==Vector3i.ZERO,"commit stock")
+	for n in 5:
+		await click("build")
+		expect(s.stage==n+1,"construction stage "+str(n+1))
+		if s.stage!=n+1: return
+		if n==0 or n==2: await inspect_work("step"+str(n+1))
+	await inspect_work("built")
+	if kind>=2:
+		await click("wall")
+		expect(s.reflector,"paid wall")
+	await click("pad")
+	await click("fire")
+	expect(s.flame()>0 and s.padded,"paid fire and mat")
+	await inspect_work("fire")
+	await click("bed")
+	await capture("bed")
+	await click("sleep")
+	for n in 16:
+		for j in 24:
+			if s.phase!=Phase.SLEEP: break
+			await frame(16)
+		if s.phase==Phase.REPORT: break
+		if s.phase!=Phase.WAKE: break
+		await click("warm" if s.stamina>=Sim.cfg.activity_cost else "rest")
+	await capture("report")
+	print("FREE RESULT ",route," ",s.events," low=",s.low," wall minutes=",s.wall_minutes_hot," finish=",Sim.clock(s.finished)," distance=",s.walked)
+	expect(s.phase==Phase.REPORT and s.survived(),"survive to dawn")

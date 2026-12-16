@@ -4,6 +4,8 @@
 
 [组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。候选不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
 
+[GAME] [选址检查](rebuild/game/siting.gd)处理定向占地、林木支撑、倒木与火位。Episode.site 是构型索引，center() 是本局建设坐标，cfg.camps 只提供推荐地标和原始雪坡参考点。锁定时按采样确定 footing，地面着色器、施工几何和坡道落脚共享标高。外景与夜间切面分开渲染，气象与回热由 Episode 计算。
+
 浅谷与深谷共享地形采样、营址和资源索引。`Episode` 按所选范围初始化库存，`path_to` 以 AStarGrid2D 绕开岩堆核心、指定林缘树干和营地占地。只对地图选路与回营规划路线，直接点地和摇杆保持自由控制。摄像机、探雪、雪面网格和等高线图共用 `elevation`。远景网格仅在活动区之外拉伸。外围林带由固定种子的 `stands()` 生成，渲染、寻路与风影共用坐标。路线估时与移动结算共用 `travel()`，通过线段裁剪计算营地内外里程。野外火以坐标和熄灭时间保存在 `trail_fires`，只影响室外失热。门火仍使用独立的 `fire_end` 和铺位蓄热。
 
 [随身手记与山谷图](rebuild/game/trail_hud.gd)是 HUD 的绘制基类，按地图半宽和半高缓存等高线纹理。场景控制器处理暂停、切换挑战、路线取消与解锁写入。[声音脚本](rebuild/game/foley.gd)按固定种子合成短 PCM，使用独立的脚步与交互声道。

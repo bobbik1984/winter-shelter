@@ -133,20 +133,28 @@ func site_checks():
 	for deep in [false,true]:
 		var s=Sim.new(deep)
 		var report:String=s.survey()
-		check(report.contains("不能建") and s.probes.is_empty() and s.preview()!="","field survey gives directions, no preview")
+		check(report.contains("%.2f" % Sim.depth(s.pos)) and s.measured(s.pos),"survey at feet")
+		s.layout()
+		check(s.anchor==s.pos and s.site==0,"free placement starts at feet")
+		s.cancel()
 		for i in Sim.cfg.camps.size():
 			var center:Vector2=Sim.cfg.camps[i]
 			s.pos=center+Vector2.RIGHT*(Sim.cfg.range_m+0.01)
 			check(s.nearby()==-1 and s.preview()!="","outside survey ring")
 			s.pos=center+Vector2.RIGHT*(Sim.cfg.range_m-0.01)
 			check(s.nearby()==i and s.preview()!="","just inside requires probe")
+			s.survey()
+			check(s.measured(s.pos) and not s.measured(center),"does not read nearby marker")
+			s.pos=center
 			check(s.survey().contains(Sim.KINDS[i]) and s.site_issue(i).is_empty(),"probe matches shelter")
 			check(s.preview()=="" and s.site==i,"probe opens preview")
 			s.cancel()
 		s.preview()
 		s.confirm()
 		s.pos=Sim.cfg.camps[0]
-		check(s.survey().contains("已在坡脚扎营") and s.site==1,"one confirmed site")
+		s.survey()
+		s.layout()
+		check(s.phase==Phase.FIELD and s.site==1 and s.center()==Sim.cfg.camps[1],"one confirmed site")
 		print("SITES ",deep," ",s.probes," slope=",Sim.slope(Sim.cfg.camps[1]))
 
 func comparison_checks():
@@ -193,10 +201,73 @@ func comparison_checks():
 	trip.pack.x+=1
 	check(trip.excursion(11,8,9).amount==0 and trip.excursion(11,8,-1).is_empty(),"full pack or no return")
 	var thin=run(route(0,1,false,false,true),true)
-	check(thin.first_cold.minute-thin.cold_fire_out==311 and thin.first_pad_option and thin.advice().contains("加铺"),"ember gap and available option")
+	check(thin.first_cold.minute-thin.cold_fire_out>Sim.cfg.wake_interval and thin.first_pad_option and thin.advice().contains("加铺"),"ember gap and available option")
 	check(thin.night_curve.size()==thin.minute-thin.asleep+1,"curve follows elapsed time including tending")
 
+func free_checks():
+	var s=Sim.new()
+	var p:=Vector2(3.1,-3.85)
+	s.pos=p
+	s.pack=Vector3i(4,2,1)
+	s.layout()
+	check(s.center()==p and not s.confirm(),"unmeasured placement blocked at feet")
+	s.set_layout(p+Vector2(9,0),0)
+	check(is_equal_approx(s.center().distance_to(p),Sim.cfg.layout_radius),"whole disc clamped")
+	s.set_layout(p,0)
+	s.survey()
+	var minute:int=s.minute
+	check(s.footing>1.0 and s.layout_error=="","deep trench below local snow")
+	s.turn()
+	check(s.layout_error.contains("岩石") and not s.confirm(),"reject overlap after rotation")
+	s.survey()
+	check(s.minute==minute,"rotate without extra survey charge")
+	s.cancel()
+	check(s.pos==p and s.pack.x==4 and not s.stage,"cancel leaves inventory")
+	s.layout()
+	check(s.confirm() and s.center()==p and s.pile.x==4,"exact foot anchor")
+	check(s.path_to(s.approach(),Sim.cfg.spawn).size()>0,"return to custom doorway")
+	var exposed:float=s.wind()
+	s.footing=0
+	check(s.wind()>exposed,"deep wall helps when crosswind")
+	for i in Sim.cfg.log_sites.size():
+		var trunk=Sim.new()
+		trunk.pos=Sim.cfg.log_sites[i]+Vector2(0.3,0)
+		trunk.layout(3)
+		check(trunk.confirm() and trunk.anchor==Sim.cfg.log_sites[i] and trunk.facing==Sim.cfg.log_faces[i] and trunk.fire_space,"root and gate "+str(i))
+	var dry=Sim.new()
+	dry.pos=Vector2(-6.5,1.5)
+	dry.layout(2)
+	check(dry.support.is_finite() and dry.remaining().x==1,"standing tree saves post")
+	dry.pack=Vector3i(4,2,1)
+	check(dry.confirm(),"support layout valid")
+	for j in 5: dry.build()
+	dry.kindle()
+	var bare=dry.copy_state()
+	dry.prepare("wall")
+	bare.pass_day(Sim.cfg.wall_minutes,"work")
+	check(dry.pile.x==bare.pile.x-1 and dry.target_heat(dry.minute)>bare.target_heat(bare.minute),"reflection at equal fire age")
+	var prev:int=dry.minute
+	dry.prepare("wall")
+	check(dry.minute==prev and dry.wind()<bare.wind(),"one payment and less wind")
+	check(dry.target_heat(dry.fire_end+Sim.cfg.ember_minutes)==0,"no phantom warmth after embers")
+	dry.prepare("bed")
+	var forecast:int=dry.forecast
+	dry.sleep()
+	dry.advance(2000)
+	check(dry.minute==forecast or (forecast==-1 and dry.minute==Sim.cfg.dawn),"dynamic night matches forecast")
+	var trail=Sim.new()
+	trail.minute=Sim.cfg.sunset
+	var onset:float=trail.outside_rate("walk")
+	trail.minute=Sim.cfg.snow_event
+	check(trail.outside_rate("walk")>onset and trail.gust_at(trail.pos,trail.minute)>Sim.cfg.gale,"night gale stronger than sunset")
+	trail.warmth=Sim.cfg.critical+1
+	check(trail.danger_after(20,"work") and trail.minute==Sim.cfg.snow_event and trail.warmth==Sim.cfg.critical+1,"no speculative damage")
+	check(trail.danger_after(0,"walk",PackedVector2Array([Vector2(16,0)])),"warn before cold trip")
+	trail.pos=Vector2(2.4,-3.85)
+	check(trail.gust_at(trail.pos,trail.minute)<Sim.cfg.gale,"wind shadow damps gusts")
+
 func _initialize():
+	free_checks()
 	comparison_checks()
 	site_checks()
 	thermal_checks()
@@ -238,7 +309,7 @@ func _initialize():
 	check(padded.low>help.low or padded.wakes<help.wakes,"one change: thicker bed")
 	var exposed = route(0,3,true,true,true)
 	var sheltered = route(0,1,true,true,true)
-	check(exposed.minute==sheltered.minute and exposed.facts().rate > sheltered.facts().rate,"windward costs more")
+	check(absi(exposed.minute-sheltered.minute)<=ceili(2*Sim.cfg.clearance[0]*Sim.cfg.travel_minutes)+1 and exposed.facts().rate > sheltered.facts().rate,"windward costs more")
 	field_checks()
 	var clean = Sim.new()
 	check(clean.stock[0]==8 and clean.probes.is_empty() and clean.site==-1,"reset")

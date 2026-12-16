@@ -13,6 +13,7 @@ var trail:=PackedVector2Array()
 var plan:=PackedVector2Array()
 var navigating:=false
 var arrival:=0
+var route_risk:=false
 var home_time:=-1.0
 var choice:=""
 var map_open:=false
@@ -69,6 +70,41 @@ func tell(text:String):
 	message = text
 	message_time = 2.7 if text else 0.0
 
+var risk_key:=""
+var risk_text:=""
+var gust_warning:=false
+var calmer:=0.0
+func warning() -> String:
+	var walking:=direction!=Vector2.ZERO
+	var wind:float=s.gust_at(s.pos,s.minute)
+	var rate:float=s.outside_rate("walk" if walking else task)
+	if wind>=cfg.gale:
+		gust_warning=true
+		calmer=0
+	elif gust_warning and s.local_wind(s.pos)<=cfg.lee_clear and wind<cfg.gale:
+		calmer=2.0
+		gust_warning=false
+	if rate<0: return "正在回暖" if s.warmth<=cfg.wake_at else ""
+	if s.warmth<=cfg.critical: return "极冷 · 立即取暖"
+	if not walking and not task and s.warmth<=cfg.wake_at:
+		var key:=str([s.minute,s.pos,s.stage,s.warmth,s.wet,s.pack,s.pile])
+		if key!=risk_key:
+			risk_key=key
+			risk_text=""
+			var act:=context()
+			if act=="build" and s.danger_after(s.duration(s.minute,s.stage),"work"): risk_text="施工会进入极冷 · 先回暖"
+			elif act=="collect" and s.danger_after(s.harvest_time(s.resource()),"collect"): risk_text="采集会进入极冷 · 先回暖"
+			elif s.site>=0 and not s.at_camp():
+				var path:PackedVector2Array=s.path_to(s.approach())
+				if path.size() and s.danger_after(0,"walk",path): risk_text="返营途中会极冷 · 先取暖"
+		if risk_text: return risk_text
+	if calmer>0: return "已背风 · 仍在失温" if rate>=cfg.rapid_loss else "已背风 · 降温减缓"
+	if rate>=cfg.rapid_loss: return "快速失温 · 尽快避风取暖" if s.warmth<=cfg.cool_at else "降温加快 · 寻找背风处"
+	if wind>=cfg.gale: return "强阵风 · 留意体感"
+	for front in cfg.fronts:
+		if s.minute<front.x and s.minute+cfg.alert_span>=front.x: return "风将增强 · 留好返程时间"
+	return ""
+
 func context() -> String:
 	if s.phase != Phase.FIELD: return ""
 	if s.stage==5 and s.near_fire() and s.pos.distance_to(s.approach())<cfg.range_m:
@@ -86,8 +122,7 @@ func context() -> String:
 
 func chart_points() -> Dictionary:
 	var points:={}
-	for i in 2:
-		if s.site>=0 and s.site!=i: continue
+	for i in ([s.site] if s.site>=0 else [0,1]):
 		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else Sim.site_label(i),-1]
 	for index in cfg.groves:
 		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
@@ -101,6 +136,7 @@ func choose(id:String):
 	if place[2]>=0:
 		dest+=Vector2.DOWN*cfg.pickup_distance
 	plan=s.path_to(dest)
+	route_risk=not plan.is_empty() and s.danger_after(0,"walk",plan)
 	home_time=-1
 	if s.site>=0 and place[2]>=0:
 		var home:PackedVector2Array=s.path_to(s.approach(),dest)
@@ -167,6 +203,7 @@ func activate(id:String):
 		retry()
 		return
 	if id=="back":
+		layout_touch=-1
 		if s.phase == Phase.PREVIEW: s.cancel()
 		elif s.phase == Phase.BED: s.phase = Phase.FIELD
 		details = false
@@ -176,7 +213,7 @@ func activate(id:String):
 	reset_input()
 	match s.phase:
 		Phase.FIELD:
-			if id in ["collect","build","survey","bask","dry","shield","watch"]:
+			if id in ["collect","build","survey","bask","dry","shield","wall","watch"]:
 				task = id
 				task_span = cfg.work_seconds if id == "build" else cfg.gather_seconds
 				if id=="collect":
@@ -187,7 +224,9 @@ func activate(id:String):
 						return
 					if s.chopping(i): task_span=cfg.fell_seconds if s.standing(i) else cfg.chop_seconds
 				left=task_span
-			elif id=="preview": tell(s.preview())
+			elif id=="preview":
+				if s.preview(): s.layout(maxi(s.nearby(),0))
+			elif id=="place": s.layout(maxi(s.nearby(),0))
 			elif id=="unload":
 				s.unload()
 				sounds.cue("brush")
@@ -196,10 +235,15 @@ func activate(id:String):
 			elif id=="trailrest": tell(s.trail_action(true))
 			else: tell(s.prepare(id))
 		Phase.PREVIEW:
-			if id=="turn": s.facing = (s.facing+1)%4
+			if id=="turn": s.turn()
+			if id=="origin": s.set_layout(s.pos,s.site)
+			if id=="probe": s.survey()
+			if id.begins_with("kind"):
+				if s.site==3: s.facing=0
+				s.set_layout(s.anchor,int(id.right(1)))
 			if id=="confirm":
-				s.confirm()
-				s.pos = s.approach()
+				layout_touch=-1
+				if not s.confirm(): return
 				tell("已选址  ·  带回的材料自动卸到工地")
 		Phase.BED:
 			if id=="bed_pad" and s.pad_option:
@@ -243,6 +287,9 @@ func retry(switch_valley:=false):
 	s = Sim.new(not s.deep if switch_valley else s.deep)
 	saved = false
 	step_at=0.0
+	calmer=0.0
+	gust_warning=false
+	risk_key=""
 	details = false
 	night_fraction = 0.0
 	reset_input()
@@ -272,6 +319,7 @@ func record():
 
 func _process(dt):
 	message_time -= dt
+	calmer=maxf(0,calmer-dt)
 	if not paused and not map_open and not stats:
 		if s.phase==Phase.FIELD:
 			var prior:int=s.minute
@@ -306,7 +354,7 @@ func field(dt:float):
 					var chop:bool=s.chopping(s.resource())
 					tell(s.collect())
 					sounds.cue("wood" if chop else "brush")
-				"bask","dry","shield","watch": tell(s.prepare(task))
+				"bask","dry","shield","wall","watch": tell(s.prepare(task))
 			task = ""
 		return
 	var axis := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),
@@ -332,7 +380,7 @@ func field(dt:float):
 		if target.is_finite(): step=minf(step,s.pos.distance_to(target))
 		var to:Vector2 = s.pos+direction*step
 		if s.site>=0:
-			var center:Vector2 = cfg.camps[s.site]
+			var center:Vector2 = s.center()
 			var radius:float = cfg.clearance[s.site]
 			if to.distance_to(center)<radius:
 				var normal := center.direction_to(s.pos)
@@ -374,8 +422,23 @@ func aim(p:Vector2):
 		if target.distance_to(item[0])<cfg.pickup_distance:
 			target=item[0]+item[0].direction_to(s.pos)*cfg.pickup_distance
 			break
-	if s.site>=0 and target.distance_to(cfg.camps[s.site])<cfg.clearance[s.site]:
+	if s.site>=0 and target.distance_to(s.center())<cfg.clearance[s.site]:
 		target = s.approach()
+
+var layout_touch:=-1
+func place_at(p:Vector2):
+	var ray:Vector3=valley.camera.project_ray_normal(p)
+	var origin:Vector3=valley.camera.project_ray_origin(p)
+	if ray.y>=0: return
+	var lo:=0.0
+	var hi:float=(origin.y+cfg.highlands.y*2)/-ray.y
+	for i in 18:
+		var mid:float=(lo+hi)*0.5
+		var pt:=origin+ray*mid
+		if pt.y>Sim.elevation(Vector2(pt.x,pt.z)): lo=mid
+		else: hi=mid
+	var hit:=origin+ray*hi
+	s.set_layout(Vector2(hit.x,hit.z),s.site)
 
 func pointer(id:int, p:Vector2, pressed:bool):
 	if pressed:
@@ -385,6 +448,10 @@ func pointer(id:int, p:Vector2, pressed:bool):
 				return
 		for rect in hud.disabled:
 			if rect.has_point(p): return
+		if not paused and s.phase==Phase.PREVIEW:
+			layout_touch=id
+			place_at(p)
+			return
 		if paused or map_open or stats or s.phase!=Phase.FIELD or task: return
 		if p.x<hud.size.x*0.32 and p.y>hud.size.y*0.58 and id!=99:
 			stick=id
@@ -398,6 +465,7 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			drag_start=p
 			dragged=false
 	else:
+		if id==layout_touch: layout_touch=-1
 		if id==stick:
 			if stick_start.distance_to(p)<8 and stick_axis.length()<0.1: aim(p)
 			stick=-1
@@ -407,6 +475,7 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			if not dragged and s.phase==Phase.FIELD: aim(p)
 
 func motion(id:int,p:Vector2,relative:Vector2):
+	if id==layout_touch and not paused and s.phase==Phase.PREVIEW: place_at(p)
 	if id==stick: stick_axis=((p-stick_start)/65).limit_length()
 	if id==drag and (dragged or p.distance_to(drag_start)>10):
 		if not dragged:

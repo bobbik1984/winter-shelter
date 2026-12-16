@@ -19,7 +19,7 @@ files = ["assets/fonts/DroidSansFallbackFull.ttf", "assets/fonts/DejaVuSans.ttf"
          "assets/fonts/DejaVuSans-LICENSE.txt", "assets/fonts/DroidSansFallback-LICENSE.txt",
          "assets/audio/wind_open.wav", "assets/audio/wind_muffled.wav",
          "assets/models/char_survivor.glb", "scripts/player/hiker_visual.gd"]
-for kind in ("RaisedCave", "SnowTrench"):
+for kind in ("RaisedCave", "SnowTrench", "LeanTo", "FallenLog"):
     for suffix in ("", "_section"):
         files.append(f"assets/models/shelters/{kind}{suffix}.glb")
 for name in files:

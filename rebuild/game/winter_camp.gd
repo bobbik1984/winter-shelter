@@ -1,7 +1,6 @@
 extends "res://brush.gd"
 ## Geometry is local to the entrance frame (+Z out) or the detached side cut (+X).
 var skyline:ImageTexture
-var banks:Dictionary={}
 var sparks:=CPUParticles3D.new()
 var smoke:=CPUParticles3D.new()
 var lamp:OmniLight3D
@@ -136,13 +135,6 @@ func exterior(s,stage:int):
 	rng.seed=cfg.map_seed+s.site
 	var cave:bool=s.site==1
 	var root:Node3D=v.shelter
-	var key:=Vector3i(s.site,s.facing,stage+(6 if s.shielded else 0))
-	if banks.has(key):
-		var cached:=MeshInstance3D.new()
-		cached.mesh=banks[key]
-		cached.material_override=v.vertex_mat
-		root.add_child(cached)
-		return
 	earthworks(root,cave,stage)
 	if cave and stage==5:
 		# Dark tunnel recess, low continuous sill leading out onto the actual slope.
@@ -224,7 +216,38 @@ func exterior(s,stage:int):
 			q.y=point(root.to_global(q)).y-root.position.y
 			lump(q,Vector3(0.32,0.65-j*0.052,0.4),WHITE)
 			bough(q+U*(0.58-j*0.052),Z*0.34-U*0.21,0.22,true)
-	banks[key]=v.finish(root).mesh
+	v.finish(root)
+
+func reflector_logs(base:Vector3):
+	for side in [-1,1]:
+		var foot:Vector3=base+X*(side*0.77)
+		log_piece(foot-U*0.16,foot+U*1.0,0.068)
+	for j in 5:
+		var center:=base+U*(j*0.159+0.08)-Z*0.11
+		log_piece(center-X*0.92,center+X*0.92,0.091,j==4)
+
+func timber(s,stage:int):
+	var root:Node3D=v.shelter
+	rng.seed=cfg.map_seed+s.site
+	# Stretch the ridge to the actual trunk and bed the uprights in the slope.
+	if s.support.is_finite():
+		var p:=root.to_local(v.world(s.support))
+		var end:=Vector3(p.x,1.82,p.z)
+		log_piece(Vector3(signf(p.x)*1.52,1.82,1.0),end,0.082,true)
+		for j in 4: v.limb(end-X*0.21+U*j*0.034,end+X*0.21+U*j*0.034,0.028,0.028,Color("bd955e"))
+	for i in 16:
+		var x:=rand(-1.28,1.28)
+		var p:=Vector3(x,0,rand(-1.03,0.45))
+		p.y=point(root.to_global(p)).y-root.position.y
+		lump(p,Vector3(0.4,0.12,0.32),WHITE,6)
+	if stage>=3:
+		for i in 42:
+			var p:=Vector3(rand(-0.46,0.46),0.11,rand(-1.18,0.29))
+			bough(p,Vector3(rand(-0.41,0.41),0.01,0.54),0.16,false)
+	if s.shielded:
+		for j in 6: lump(Vector3(-1.13,0.16,j*0.22),Vector3(0.34,0.63,0.4),WHITE)
+	if s.reflector: reflector_logs(root.to_local(v.world(s.wall_position())))
+	v.finish(root)
 
 func backdrop_world(cave:bool):
 	var section:Node3D=v.section
@@ -348,8 +371,8 @@ func inside(s,bed_top:float):
 	var axis:Vector3=v.bed_axis
 	var origin:Vector3=v.hiker.position-section.position
 	quilt(origin,axis,bed_top)
-	lump(Vector3(origin.x,bed_top+0.01,origin.z-1.59),Vector3(0.26,0.086,0.223),Color("be8647"),10,0,0.02)
-	if not cave:
+	lump(origin+axis*1.59-U*0.15,Vector3(0.26,0.086,0.223),Color("be8647"),10,0,0.02)
+	if s.site==0:
 		for i in 18:
 			var p:=Vector3(-0.02,1.24,rand(-2.18,0.76))
 			lump(p-X*0.46,Vector3(0.51,rand(0.091,0.19),0.4),WHITE,8)
@@ -360,13 +383,18 @@ func inside(s,bed_top:float):
 			bough(Vector3(-0.46,1.12,0.43),Vector3(rand(-0.26,0.41),rand(-0.39,-0.13),rand(0.49,0.86)),0.175,j%4==0)
 		for j in mini(3,s.pile.x):
 			log_piece(Vector3(-1,0.097+(j/2)*0.175,1.28+j%2*0.22),Vector3(-0.12,0.097+(j/2)*0.175,1.28+j%2*0.22),0.106)
-	else:
+	elif cave:
 		for j in 16:
 			var a:=PI*j/15.0
 			var p:=Vector3(-0.35,2.18*sin(a),2.33*cos(a)-0.24)
 			if p.z>1.3 and p.y<0.93: continue
 			lump(p,Vector3(0.32,0.19,0.28),Color("e3eff8"),8)
 	# At night the only light inside is the inspection candle, extinguished during sleep.
+	if s.reflector: reflector_logs(Vector3(-0.34,0,1.99+cfg.wall_gap))
+	if s.site>=2:
+		for i in 18:
+			var p:=Vector3(rand(-1.45,-0.54),rand(0.04,0.23),rand(-1.73,1.3))
+			bough(p,Z*0.48,0.19,false)
 	var lamp_at:=Vector3(-0.126,height+0.1,-1.825)
 	v.limb(lamp_at-U*0.11,lamp_at+U*0.036,0.057,0.053,Color("ffe4a4"))
 	v.limb(lamp_at+U*0.038,lamp_at+U*0.087,0.009,0.009,BARK)

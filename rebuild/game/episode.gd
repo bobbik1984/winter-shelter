@@ -1,15 +1,18 @@
 extends RefCounted
 ## [GAME] Authoritative simulation. No camera, wall clock or UI dependencies.
 const cfg = preload("res://balance.tres")
-const LOCATIONS = ["林边","坡脚"]
-const KINDS = ["雪沟","高床雪洞"]
-const NAMES = [LOCATIONS[0]+KINDS[0], LOCATIONS[1]+KINDS[1]]
+const SitePlan=preload("res://siting.gd")
+const LOCATIONS = ["林边","坡脚","林间","根盘"]
+const KINDS = ["雪沟","高床雪洞","单坡棚","倒木棚"]
+const NAMES = KINDS
 
 static func site_label(i:int) -> String:
 	return LOCATIONS[i]+" · "+KINDS[i]
 const MATERIAL = ["干柴", "垫料", "桦皮"]
 const STEPS = [["开挖沟槽", "垒起雪墙", "铺设枝床", "架设顶梁", "覆雪封顶"],
-	["掏出入口", "挖冷气槽", "抬高睡台", "留出通风孔", "加固雪顶"]]
+	["掏出入口", "挖冷气槽", "抬高睡台", "留出通风孔", "加固雪顶"],
+	["立柱绑脊","架起斜梁","铺床覆枝","编织侧墙","封严檐口"],
+	["清理根窝","倚木架梁","铺床盖枝","填补风缝","堆雪封边"]]
 enum Phase { FIELD, PREVIEW, BED, SLEEP, WAKE, REPORT }
 var phase := Phase.FIELD
 var pos: Vector2 = cfg.spawn
@@ -19,7 +22,80 @@ var stock: Array[int] = []
 var probes := {}
 var pack := Vector3i.ZERO
 var pile := Vector3i.ZERO
+# site indexes the construction recipe. The two camp flags are suggestions only.
 var site := -1
+var anchor:=Vector2.INF
+var samples: Array[Vector2]=[]
+var reflector:=false
+var support:=Vector2.INF
+var footing:=0.0
+var wall_minutes_hot:=0
+var layout_error:=""
+var fire_space:=true
+var fire_side:=1.0
+
+func center() -> Vector2:
+	return anchor if anchor.is_finite() else cfg.camps[site]
+
+func measured(p:Vector2) -> bool:
+	for sample in samples:
+		if sample.distance_to(p)<=cfg.probe_reach: return true
+	return false
+
+func thinnest() -> float:
+	var half:Vector2=cfg.footprint[site]
+	var axis:=entrance_axis()
+	var minimum:=depth(center())
+	for side in [-1,0,1]:
+		for along in [-1,0,1]:
+			minimum=minf(minimum,depth(center()+axis*half.y*along+axis.orthogonal()*half.x*side))
+	return minimum
+
+func dig() -> float:
+	if site>=2 or site<0: return 0
+	return clampf(thinnest()-cfg.floor_margin,0,cfg.pit_max if site==1 else cfg.trench_max)
+
+func cost_at(index:int) -> Vector3i:
+	if site==2 and index==0 and support.is_finite(): return Vector3i.ZERO
+	return cfg.costs[site][index]
+
+func set_layout(p:Vector2,kind:int):
+	if phase!=Phase.PREVIEW: return
+	site=kind
+	anchor=pos+(p-pos).limit_length(cfg.layout_radius)
+	if site==3:
+		var idx:=SitePlan.nearest_log(anchor)
+		if idx>=0 and pos.distance_to(cfg.log_sites[idx])<=cfg.layout_radius:
+			anchor=cfg.log_sites[idx]
+			facing=cfg.log_faces[idx]
+	support=SitePlan.supports(self) if site==2 else Vector2.INF
+	layout_error=SitePlan.inspect(self)
+	for side in [1.0,-1.0,2.0,-2.0,0.0]:
+		fire_side=side
+		fire_space=SitePlan.clear(self,hearth(),cfg.fire_margin)
+		if fire_space: break
+	footing=dig() if measured(anchor) else 0.0
+	grid_site=-2
+
+func turn():
+	if site!=3: facing=(facing+1)%4
+	set_layout(anchor,site)
+
+func layout(kind:int=0):
+	if site>=0 or phase!=Phase.FIELD: return
+	phase=Phase.PREVIEW
+	set_layout(pos,kind)
+
+func wall_position() -> Vector2:
+	return hearth()+entrance_axis()*cfg.wall_gap
+
+func bonus_wall() -> bool:
+	return site>=2 and reflector
+
+func step_name() -> String:
+	if site==2 and stage==0 and support.is_finite(): return "借树绑脊"
+	return STEPS[site][stage]
+
 var stage := 0
 var facing := 0
 var warmth := 100.0
@@ -130,7 +206,7 @@ func _prepare_grid():
 	for rock in cfg.rocks: _block(rock,cfg.crag_clearance)
 	for tree in stands(): _block(tree,cfg.tree_clearance)
 	for tree in cfg.forest: _block(tree,cfg.tree_clearance)
-	if site>=0: _block(cfg.camps[site],cfg.clearance[site]+cfg.route_cell*0.3)
+	if site>=0: _block(center(),cfg.clearance[site]+cfg.route_cell*0.3)
 
 func _block(center:Vector2,radius:float):
 	var mid:=Vector2i((center/cfg.route_cell).round())
@@ -149,8 +225,8 @@ func path_to(destination:Vector2,from:Vector2=Vector2.INF) -> PackedVector2Array
 	if not trail_grid.is_in_boundsv(goal): return PackedVector2Array()
 	if site>=0 and destination.is_equal_approx(approach()):
 		# Round the landing outward so the route never ends inside the wall.
-		var normal:Vector2=cfg.camps[site].direction_to(destination)
-		goal=Vector2i((cfg.camps[site]/cfg.route_cell).round())+Vector2i(normal.round())*ceili(cfg.clearance[site]/cfg.route_cell+0.3)
+		var normal:Vector2=center().direction_to(destination)
+		goal=Vector2i((center()/cfg.route_cell).round())+Vector2i(normal.round())*ceili(cfg.clearance[site]/cfg.route_cell+0.3)
 	# A direct tap or joystick can stop inside a decorative rock. Exit at the nearest open cell.
 	var path:=PackedVector2Array()
 	if site>=0 and destination.is_equal_approx(approach()) and origin.distance_to(destination)<0.08: return PackedVector2Array([origin])
@@ -231,10 +307,16 @@ static func elevation(p:Vector2) -> float:
 	var outer:Vector3=cfg.highlands
 	var uplift:=outer.y*(sin(p.x*outer.z)*cos(p.y*outer.z)+0.5*sin((p.y-p.x)*outer.z))
 	hills=lerpf(hills,shape.x+uplift+hills*0.15,smoothstep(cfg.relief_end,outer.x,p.length()))
-	return ridge + hills + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
+	return drift(p) + ridge + hills + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
+
+static func drift(p:Vector2) -> float:
+	for bank in cfg.drifts:
+		var r2:float=p.distance_squared_to(Vector2(bank.x,bank.y))/(bank.z*bank.z)
+		if r2<1.0: return bank.w*(1.0-r2)*(1.0-r2)
+	return 0.0
 
 static func depth(p:Vector2) -> float:
-	return cfg.base_depth + cfg.drift_depth * exp(-p.distance_squared_to(cfg.camps[1]) / cfg.drift_extent_squared) + cfg.depth_variation * cos(p.y)
+	return drift(p) + cfg.base_depth + cfg.drift_depth * exp(-p.distance_squared_to(cfg.camps[1]) / cfg.drift_extent_squared) + cfg.depth_variation * cos(p.y)
 
 static func slope(p:Vector2) -> float:
 	var x := elevation(p + Vector2(0.1,0)) - elevation(p - Vector2(0.1,0))
@@ -242,6 +324,7 @@ static func slope(p:Vector2) -> float:
 	return rad_to_deg(atan(Vector2(x,z).length() / 0.2))
 
 func nearby() -> int:
+	if site>=0: return site if pos.distance_to(center())<=cfg.camp_reach[site] else -1
 	for i in 2:
 		var reach:float = cfg.camp_reach[i] if site==i else cfg.range_m
 		if pos.distance_to(cfg.camps[i]) <= reach:
@@ -297,6 +380,9 @@ func shelter_at(p:Vector2) -> Dictionary:
 		for tree in stands():
 			if tree.distance_squared_to(p)<cfg.fir_shadow.length_squared():
 				cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
+	for i in cfg.log_sites.size():
+		var root_plate:Vector2=cfg.log_sites[i]-Vector2.DOWN.rotated(-cfg.log_faces[i]*PI/2)*2.5
+		cover["根盘"]=maxf(cover.get("根盘",0.0),shadow(p,root_plate,cfg.root_shadow))
 	for rock in cfg.rocks:
 		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow))
 	for i in stock.size():
@@ -326,13 +412,28 @@ func wind_label(p:Vector2) -> String:
 	return "%s挡风 %d%%" % [shelter_at(p).source,cut] if cut else "迎风开阔"
 
 func wind() -> float:
-	return exposure()*local_wind(cfg.camps[site])*(cfg.baffle_factor if shielded else 1.0)
+	var cut:=smoothstep(cfg.trench_min,cfg.trench_max,footing) if site==0 else 0.0
+	var screen:float=cfg.wall_wind_factor if reflector else 1.0
+	return exposure()*local_wind(center())*screen*(1.0-cut*cfg.wind_floor_gain)*(cfg.baffle_factor if shielded else 1.0)
+
+# Fronts advance only on the simulation clock. The night forecast uses exactly this curve.
+static func front(at:int) -> float:
+	for event in cfg.fronts:
+		if at>=event.x and at<event.z:
+			return event.w*(smoothstep(event.x,event.y,at) if at<event.y else 1.0-smoothstep(event.y,event.z,at))
+	return 0.0
+
+func gust_at(p:Vector2,at:int) -> float:
+	return local_wind(p)*(1.0+front(at))
+
+func night_weather(at:int) -> float:
+	return wind()*(cfg.gust_chill*front(at)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,at))
 
 func fire_wind() -> float:
 	var wall:=0.0
 	if stage>=cfg.wall_stage or phase==Phase.PREVIEW:
 		wall=maxf(0,1-2*exposure())*cfg.wall_shelter
-	return local_wind(hearth())*(1.0-wall)*(cfg.baffle_factor if shielded else 1.0)
+	return local_wind(hearth())*(cfg.wall_wind_factor if reflector else 1.0)*(1.0-wall)*(cfg.baffle_factor if shielded else 1.0)
 
 func burn_span() -> int:
 	return roundi((cfg.extra_log if fire_end else cfg.fire_minutes)*(1.0-fire_wind()*cfg.fuel_wind_cost))
@@ -343,7 +444,7 @@ func entrance_axis() -> Vector2:
 
 func hearth() -> Vector2:
 	var axis := entrance_axis()
-	return cfg.camps[site]+axis*cfg.fire_distance[site]+axis.rotated(PI/2)*cfg.fire_offset
+	return center()+axis*cfg.fire_distance[site]+axis.rotated(PI/2)*cfg.fire_offset*fire_side
 
 func near_fire() -> bool:
 	return site >= 0 and pos.distance_to(hearth()) <= cfg.fire_reach
@@ -376,7 +477,7 @@ func fuel_cost() -> Vector3i:
 # [GAME] A source transfers warmth through the entrance. The high bed is sheltered
 # from direct radiation. Air heats and cools gradually, even while out gathering.
 func target_heat(at:int) -> float:
-	return cfg.fire_gain*power(at)*cfg.heat_transfer[site]*(1.0-wind()*cfg.wind_leak)
+	return cfg.fire_gain*power(at)*(cfg.heat_transfer[site]+(cfg.reflected if bonus_wall() and at<fire_end else 0.0))*(1.0-wind()*cfg.wind_leak)
 
 func next_heat(current:float,at:int) -> float:
 	var target := target_heat(at)
@@ -387,6 +488,7 @@ func bed_c() -> float:
 
 func tick_clock():
 	if stage==5: heat=next_heat(heat,minute)
+	if bonus_wall() and flame() and phase==Phase.SLEEP: wall_minutes_hot+=1
 	minute+=1
 	if asleep: night_curve.append(warmth)
 	if minute==fire_end: note("门火转为余烬")
@@ -417,8 +519,7 @@ func pit_position() -> Vector2:
 		var p:=pos+Vector2.from_angle(i*TAU/8)*cfg.pickup_distance
 		if not in_bounds(p) or trail_grid.is_point_solid(Vector2i((p/cfg.route_cell).round())): continue
 		var free:=true
-		for j in cfg.camps.size():
-			if p.distance_to(cfg.camps[j])<=cfg.camp_reach[j]: free=false
+		if site>=0 and p.distance_to(center())<=cfg.camp_reach[site]: free=false
 		for item in cfg.resources:
 			if p.distance_to(item[0])<cfg.pickup_distance: free=false
 		if free: return p
@@ -449,7 +550,7 @@ func trail_action(bask:bool) -> String:
 
 func outside_rate(action:String="") -> float:
 	var rate:float=cfg.nighttime_loss if minute>=cfg.sunset else cfg.daytime_loss
-	rate+=wet*cfg.wet_loss+cfg.field_chill*local_wind(pos)
+	rate+=wet*cfg.wet_loss+cfg.field_chill*gust_at(pos,minute)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,minute)
 	if action=="walk": rate-=cfg.movement_heat
 	if action in ["work","collect"]: rate-=cfg.effort_heat
 	if near_fire() and power(minute)>0:
@@ -458,6 +559,23 @@ func outside_rate(action:String="") -> float:
 	elif nearest_fire().is_finite():
 		rate-=cfg.bask_gain if action in ["bask","kindle"] else cfg.fireside_gain
 	return rate
+
+# Forecast paid actions with real minutes on an independent copy, including cooling embers.
+func danger_after(cost:int,action:String,route:=PackedVector2Array()) -> bool:
+	if warmth<=cfg.critical: return false
+	var trial=copy_state()
+	if action=="work" and site>=0 and stage<5:
+		trial.wet+=cfg.build_wet[site]/5.0
+		if site==0 and stage==0: trial.wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
+	if route.is_empty(): trial.pass_day(cost,action)
+	else:
+		for goal in route:
+			while trial.pos.distance_to(goal)>0.001 and trial.phase==Phase.FIELD:
+				var start:Vector2=trial.pos
+				trial.move(start.move_toward(goal,cfg.route_cell))
+				if trial.warmth<=cfg.critical: return true
+				if trial.pos==start: break
+	return trial.warmth<=cfg.critical
 
 func track_low(f:Dictionary):
 	if warmth < low:
@@ -491,25 +609,24 @@ func pass_day(cost:int,action:String=""):
 			finish_night()
 			return
 
-# [GAME] A snow reading elsewhere cannot unlock one of the two predesigned sites.
 func site_issue(i:int) -> String:
-	if site>=0: return "已在"+LOCATIONS[site]+"扎营"
-	if i<0: return "此处不能建，地图上找营址"
-	if not probes.has(i): return "先探雪"
-	if i==1:
-		if depth(cfg.camps[i])<cfg.high_min_depth: return "积雪不够深"
-		if slope(cfg.camps[i])<cfg.high_min_slope: return "坡度不够"
+	if site>=0: return "已在"+KINDS[site]+"扎营"
+	if i<0 or not measured(pos): return "先探雪"
+	if i==1 and depth(pos)<cfg.high_min_depth: return "试试雪沟"
 	return ""
 
 func survey() -> String:
-	if phase != Phase.FIELD: return ""
-	var i := nearby()
-	var point:Vector2 = cfg.camps[i] if i >= 0 else pos
-	if i >= 0: probes[i] = depth(point)
-	pass_day(cfg.survey_minutes)
-	var reason:=site_issue(i)
-	return "%.2f 米  ·  坡度 %.0f°  ·  %s  ·  %s" % [depth(point),slope(point),wind_label(point),
-		reason if reason else "可建"+KINDS[i]+"，点预览"]
+	if phase not in [Phase.FIELD,Phase.PREVIEW]: return ""
+	var point:=anchor if phase==Phase.PREVIEW else pos
+	var i:=nearby() if phase==Phase.FIELD else -1
+	if not measured(point):
+		samples.append(point)
+		pass_day(cfg.survey_minutes)
+	for j in cfg.camps.size():
+		if cfg.camps[j].distance_to(point)<=cfg.probe_reach: probes[j]=depth(point)
+	if phase==Phase.PREVIEW: set_layout(point,site)
+	var suggestion:String=KINDS[i] if i>=0 and site<0 and site_issue(i).is_empty() else "可试摆"
+	return "%.2f 米  ·  坡度 %.0f°  ·  %s  ·  %s" % [depth(point),slope(point),wind_label(point),suggestion]
 
 func standing(i:int) -> bool:
 	return i in cfg.snags and stock[i]==cfg.resources[i][2]
@@ -553,7 +670,7 @@ func collect() -> String:
 	if amount <= 0: return "背包满了，回营地卸料"
 	var spent:=harvest_time(i)
 	var felled:=standing(i)
-	var prior:=local_wind(cfg.camps[site]) if site>=0 else 0.0
+	var prior:=local_wind(center()) if site>=0 else 0.0
 	stock[i] -= amount
 	if felled: breeze.clear()
 	pack[kind] += amount
@@ -562,7 +679,7 @@ func collect() -> String:
 	if felled:
 		note("伐倒枯树")
 		text+="  ·  再劈只需 %d 分" % cfg.split_minutes if stock[i] else ""
-		if site>=0 and local_wind(cfg.camps[site])>prior: text+="  ·  营地风变大了"
+		if site>=0 and local_wind(center())>prior: text+="  ·  营地风变大了"
 	return text
 
 func preview() -> String:
@@ -570,14 +687,16 @@ func preview() -> String:
 	if phase != Phase.FIELD or site >= 0: return ""
 	var reason:=site_issue(i)
 	if reason: return reason
-	site = i
-	phase = Phase.PREVIEW
+	layout(i)
 	return ""
 
 func cancel():
 	if phase == Phase.PREVIEW:
 		phase = Phase.FIELD
 		site = -1
+		anchor=Vector2.INF
+		grid_site=-2
+		footing=0
 		facing = 0
 
 func unload():
@@ -585,19 +704,28 @@ func unload():
 		pile += pack
 		pack = Vector3i.ZERO
 
-func confirm():
-	if phase == Phase.PREVIEW:
-		phase = Phase.FIELD
-		unload()
+func confirm() -> bool:
+	if phase!=Phase.PREVIEW: return false
+	set_layout(anchor,site)
+	if layout_error: return false
+	if path_to(approach(),cfg.pass_spawn if deep else cfg.spawn).is_empty() or (pos.distance_to(center())>cfg.clearance[site] and path_to(approach()).is_empty()):
+		layout_error="入口无可达路线，尝试转向"
+		return false
+	phase=Phase.FIELD
+	pos=approach()
+	unload()
+	return true
 
 func remaining() -> Vector3i:
 	var cost := Vector3i.ZERO
 	for i in range(stage,5):
-		cost += cfg.costs[site][i]
+		cost += cost_at(i)
 	return cost
 
 func duration(start:int, index:int) -> int:
 	var base:int = cfg.work[site][index]
+	if site==0 and index==0: base+=roundi(maxf(0,footing-cfg.dry_wall)*cfg.dig_extra)
+	if site==2 and index==0 and support.is_finite(): base=ceili(base*0.5)
 	if stamina<cfg.tired_at: base=ceili(base*cfg.fatigue_delay)
 	var daytime := clampi(cfg.sunset - start, 0, base)
 	return daytime + ceili((base - daytime) * cfg.dusk_factor)
@@ -610,13 +738,14 @@ func estimate() -> int:
 func build() -> String:
 	if phase != Phase.FIELD or site < 0 or nearby() != site or stage >= 5: return ""
 	unload()
-	var cost:Vector3i = cfg.costs[site][stage]
+	var cost:Vector3i = cost_at(stage)
 	var missing := items((cost - pile).max(Vector3i.ZERO))
 	if not missing.is_empty(): return "还缺 " + missing + "，工地会保留"
 	pile -= cost
 	var spent := duration(minute,stage)
-	var msg:String = STEPS[site][stage] + "  ·  %d 分" % spent
+	var msg:String = step_name() + "  ·  %d 分" % spent
 	wet += cfg.build_wet[site] / 5.0
+	if site==0 and stage==0: wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
 	stage += 1
 	if stage == 5: finished = minute + spent
 	pass_day(spent,"work")
@@ -628,6 +757,7 @@ func flame() -> int:
 func kindle() -> String:
 	if phase!=Phase.FIELD: return "先起身到室外"
 	if not at_camp(): return trail_action(false)
+	if not fire_space: return "门外没有安全火位"
 	unload()
 	var cost:=fuel_cost()
 	var missing:=items((cost-pile).max(Vector3i.ZERO))
@@ -664,6 +794,15 @@ func prepare(action:String) -> String:
 			note("加铺床垫")
 			pass_day(cfg.bed_minutes)
 			return "厚垫已铺  ·  每小时少散热 %.1f" % cfg.ground_loss
+		"wall":
+			if site<2 or reflector or not fire_space: return ""
+			if pile.x<cfg.wall_logs: return "反射墙缺少木材"
+			if not SitePlan.clear(self,wall_position(),cfg.fire_margin): return "火后空间不足，无法立墙"
+			pile.x-=cfg.wall_logs
+			pass_day(cfg.wall_minutes,"work")
+			reflector=true
+			note("火后立反射墙")
+			return "已立墙 · 火旺时回热，火灭后只挡风"
 		"shield":
 			if shielded or wind()<=0: return ""
 			if (cfg.baffle_cost-pile).max(Vector3i.ZERO)!=Vector3i.ZERO: return "缺少挡风材料"
@@ -700,13 +839,18 @@ func prepare(action:String) -> String:
 
 # Rehearse the real action on independent state, including time spent by the fire.
 # Never mutate the player's clock, inventory, history, heat or pending events.
-func pad_trial():
+func copy_state():
 	var trial=get_script().new(deep)
-	for key in ["site","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
+	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
 			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep"]:
 		trial.set(key,get(key))
 	trial.stock=stock.duplicate()
 	trial.trail_fires=trail_fires.duplicate()
+	trial.fraction=fraction
+	return trial
+
+func pad_trial():
+	var trial=copy_state()
 	trial.prepare("pad")
 	return trial
 
@@ -726,6 +870,7 @@ func exposure() -> float:
 	return (1.0 + entrance_axis().dot(cfg.wind_from)) / 2.0
 
 func heat_text() -> String:
+	if flame() and bonus_wall(): return "反射回热至 "+clock(fire_end)
 	if flame(): return ("门火间接增温" if site==1 else "开口借热")+"至 "+clock(fire_end)
 	return ("余烬尚温" if power(minute)>0 else "门火已灭") if fire_end else "门外未点火"
 
@@ -733,17 +878,17 @@ func heat_text() -> String:
 func forecast_cold() -> int:
 	var reserve:=warmth
 	var stored:=heat
-	var loss:float=facts().rate+heat
-	if reserve<=cfg.wake_at and loss>=stored and minute>=next_wake: return minute
+	var loss:float=facts().rate+heat-night_weather(minute)
+	if reserve<=cfg.wake_at and loss+night_weather(minute)>=stored and minute>=next_wake: return minute
 	for at in range(minute,cfg.dawn-1):
-		reserve=clampf(reserve-(loss-stored)/60.0,0,100)
+		reserve=clampf(reserve-(loss+night_weather(at)-stored)/60.0,0,100)
 		stored=next_heat(stored,at)
 		if reserve<=cfg.wake_at and at+1>=next_wake: return at+1
 	return -1
 
 func facts() -> Dictionary:
 	var terms := {"基础散热":float(cfg.loss[site]), "薄垫":0.0 if padded else cfg.ground_loss,
-		"湿衣":wet * cfg.wet_loss, "入口受风":wind() * cfg.wind_loss,
+		"湿衣":wet * cfg.wet_loss, "入口受风":wind() * cfg.wind_loss+night_weather(minute),
 		"积雪":cfg.vent_penalty if blocked else 0.0}
 	var rate := 0.0
 	var reason := ""
@@ -758,7 +903,7 @@ func facts() -> Dictionary:
 		"heat":heat_text(), "terms":terms, "fire":gain}
 
 func approach() -> Vector2:
-	return cfg.camps[site] + entrance_axis() * (cfg.clearance[site]+0.22)
+	return center() + entrance_axis() * (cfg.clearance[site]+0.22)
 
 func sleep():
 	if phase!=Phase.BED: return

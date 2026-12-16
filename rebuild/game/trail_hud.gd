@@ -152,7 +152,7 @@ func header():
 
 func body(rate:float):
 	var cold:bool=s.warmth<=cfg.wake_at
-	var heat_color:=frost if cold else gold
+	var heat_color:=alert if rate>=cfg.rapid_loss else (frost if cold else gold)
 	var at:=Vector2(55,125)
 	panel(Rect2(24,95,268,60),shade,32)
 	gauge(at,"warm",s.warmth/100.0,heat_color)
@@ -163,6 +163,8 @@ func body(rate:float):
 		draw_line(tip+Vector2(0,-8*sign_y),tip+Vector2(0,8*sign_y),heat_color,2.8,true)
 		for side in [-1,1]: draw_line(tip+Vector2(6*side,2*sign_y),tip+Vector2(0,8*sign_y),heat_color,2.8,true)
 	else: draw_line(tip-Vector2(6,0),tip+Vector2(6,0),heat_color,2.6)
+	if rate>=cfg.rapid_loss:
+		for side in [-1,1]: draw_line(tip+Vector2(6*side,-6),tip,alert,2.8,true)
 	gauge(Vector2(196,125),"water",s.wet,frost)
 	gauge(Vector2(257,125),"energy",s.stamina/100.0,moss if s.stamina>=cfg.tired_at else alert)
 	if s.phase!=Phase.FIELD: return
@@ -304,7 +306,7 @@ func atlas():
 	if index<0:
 		var camp_id:=int(game.choice.right(1))
 		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "营址 · 到达后探雪预览"),22)
-		label(Vector2(col,y+234),s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
+		label(Vector2(col,y+234),s.wind_label(s.center()) if s.site>=0 else s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
 	else:
 		var kind:int=cfg.resources[index][1]
 		label(Vector2(col,y+195),"每次 %d %s   ·   余 %d" % [mini(s.stock[index],cfg.rich_yields[index]),Sim.MATERIAL[kind],s.stock[index]],22)
@@ -314,7 +316,7 @@ func atlas():
 		label(Vector2(col,y+234),"附近还有白桦可取皮" if birch else "附近未见白桦",21,muted)
 	draw_line(Vector2(col,y+269),Vector2(x+1136,y+269),rim,2)
 	var duration:int=s.path_minutes(game.plan,s.pos)
-	label(Vector2(col,y+320),"步行约 %d 分  ·  %s 到达" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻",22)
+	label(Vector2(col,y+320),"途中有极冷风险 · 先回暖" if game.route_risk else "步行约 %d 分  ·  %s 到达" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻",22)
 	var trip:Dictionary=s.excursion(index,s.path_cost(game.plan,s.pos),game.home_time)
 	if not trip.is_empty() and not game.plan.is_empty():
 		if trip.amount>0:
@@ -332,5 +334,5 @@ func atlas():
 	else:
 		var late:bool=s.minute<cfg.sunset and s.minute+duration>=cfg.sunset
 		label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
-		label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 不能建造",19,muted)
+		label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆",19,muted)
 	button("go","出发",col,y+516,332,true,game.plan.is_empty())

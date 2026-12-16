@@ -13,7 +13,7 @@ extends Resource
 @export var preview_tree_width := 4.0
 ## [TUNE] Preview only. Reference figure stands clear of the rotating footprint.
 @export var preview_margin := 0.68
-@export var preview_stand := [Vector2(1.85,1.65),Vector2(2.45,2.35)]
+@export var preview_stand := [Vector2(1.85,1.65),Vector2(2.45,2.35),Vector2(2.3,2.1),Vector2(2.3,2.4)]
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
 ## [TUNE] Raised wind lip behind the deep site. Offset, width, depth and height (m).
 @export var snow_lip := Vector4(3.55,4.55,1.48,1.26)
@@ -44,9 +44,9 @@ extends Resource
 @export var camera_follow_start := 7.0
 @export var camera_follow_full := 17.0
 @export var range_m := 2.15
-@export var camp_reach := [2.3, 3.25]
-@export var clearance := [1.5, 2.58]
-@export var fire_distance := [2.55, 3.65]
+@export var camp_reach := [2.3, 3.25, 2.6, 2.6]
+@export var clearance := [1.5, 2.58, 1.86, 1.86]
+@export var fire_distance := [2.55, 3.65, 2.66, 2.75]
 @export var ignition_minutes := 5
 @export var clear_minutes := 8
 @export var wake_interval := 180
@@ -73,19 +73,21 @@ extends Resource
 @export var drift_depth := 1.78
 @export var drift_extent_squared := 14.0
 @export var depth_variation := 0.12
-@export var work := [[10, 12, 12, 12, 9], [26, 28, 23, 16, 12]]
+@export var work := [[10, 12, 12, 12, 9], [26, 28, 23, 16, 12], [12,9,10,8,6], [5,8,9,6,7]]
 ## [GAME] Each vector is fuel, bedding, bark. Costs are committed per stage.
 @export var costs := [
 	[Vector3i.ZERO, Vector3i(1,0,0), Vector3i(0,1,0), Vector3i(1,0,0), Vector3i.ZERO],
-	[Vector3i.ZERO, Vector3i.ZERO, Vector3i(0,1,0), Vector3i(1,0,0), Vector3i.ZERO]]
+	[Vector3i.ZERO, Vector3i.ZERO, Vector3i(0,1,0), Vector3i(1,0,0), Vector3i.ZERO],
+	[Vector3i(1,0,0),Vector3i(1,0,0),Vector3i(0,1,0),Vector3i.ZERO,Vector3i.ZERO],
+	[Vector3i.ZERO,Vector3i(1,0,0),Vector3i(0,1,0),Vector3i.ZERO,Vector3i.ZERO]]
 @export var dusk_factor := 1.5
 @export var fire_cost := Vector3i(2,0,1)
 @export var fire_minutes := 300
 @export var extra_log := 150
 @export var dry_minutes := 25
 @export var bed_minutes := 14
-@export var build_wet := [0.22, 0.48]
-@export var loss := [3.15, 1.50]
+@export var build_wet := [0.22, 0.48, 0.12, 0.10]
+@export var loss := [3.15, 1.50, 4.15, 3.85]
 @export var ground_loss := 2.25
 @export var wind_loss := 2.8
 @export var wet_loss := 3.2
@@ -139,8 +141,8 @@ extends Resource
 @export var ember_power := 0.18
 @export var low_power := 0.5
 ## [GAME] Simulated bed air index in game degrees, not a measured temperature.
-@export var bed_base_c := [-7.0,-2.5]
-@export var heat_transfer := [1.0,0.38]
+@export var bed_base_c := [-7.0,-2.5,-9.0,-8.5]
+@export var heat_transfer := [1.0,0.38,1.38,1.24]
 @export var wind_leak := 0.38
 @export var warm_time := 18.0
 @export var cooling_time := 36.0
@@ -196,3 +198,42 @@ extends Resource
 @export var wall_shelter := 0.62
 @export var wall_stage := 2
 @export var step_sound_distance := 0.92
+
+## [TUNE] Site survey, usable half widths/lengths, support and floor limits in map metres.
+@export var layout_radius := 4.0
+@export var probe_reach := 0.18
+@export var footprint := [Vector2(.79,1.39),Vector2(1.42,1.48),Vector2(1.54,1.03),Vector2(1.13,1.63)]
+@export var support_reach := 3.4
+@export var root_shadow := Vector3(5.5,1.75,0.62)
+@export var log_snap := 1.65
+@export var log_sites := [Vector2(-12,1),Vector2(4,8),Vector2(13.805,-10.718),Vector2(-20.182,8.791),Vector2(-62,-9),Vector2(24.269,39.591)]
+@export var log_faces := [1,1,3,0,1,2]
+@export var door_margin := 0.31
+@export var fire_margin := 0.36
+@export var pitch_limit := 28.0
+@export var cave_limit := 42.0
+@export var trench_min := 0.3
+@export var cave_edge := 1.30
+@export var floor_margin := 0.08
+@export var trench_max := 1.12
+@export var pit_max := 1.62
+@export var dry_wall := 1.0
+@export var dig_extra := 18.0
+@export var wet_per_m := 0.16
+@export var wind_floor_gain := 0.48
+@export var wall_logs := 1
+@export var wall_minutes := 14
+@export var wall_gap := 0.83
+@export var reflected := 0.53
+@export var wall_wind_factor := 0.77
+## [TUNE] Weather events in game minutes. Rise, crest, fade, additional wind.
+@export var fronts := [Vector4(832,853,885,0.55),Vector4(971,1010,1075,0.86),Vector4(1230,1290,1370,1.07),Vector4(1495,1570,1690,1.42)]
+@export var rapid_loss := 12.0
+@export var gale := 1.25
+@export var alert_span := 25
+@export var gust_chill := 1.85
+@export var night_chill := 1.8
+@export var lee_clear := 0.74
+
+## [TUNE] Drifts near distant supply areas. XY centre, radius, additional snow metres.
+@export var drifts := [Vector4(-21,-7,6.5,2.24),Vector4(20,6,6.0,2.35),Vector4(2,-17,6.0,2.5),Vector4(-60,-16,6.5,2.32),Vector4(57,12,6.3,2.4)]
