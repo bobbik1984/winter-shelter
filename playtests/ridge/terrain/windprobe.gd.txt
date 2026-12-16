@@ -1,0 +1,37 @@
+extends SceneTree
+const Sim=preload("res://episode.gd")
+func _initialize():
+	run.call_deferred()
+func run():
+	var scene=load("res://camp.tscn").instantiate()
+	scene.record_file="user://ridge-test.cfg"
+	root.add_child(scene)
+	scene.set_process(false)
+	var s=scene.s
+	var c:Camera3D=scene.valley.camera
+	for pitch in [Sim.cfg.field_pitch_deg]:
+		for i in 16:
+			scene._process(0.06)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../angle%d.png"%int(pitch)))
+		var view:Vector2=scene.hud.size
+		var u:=Vector2(view.x*0.5,0)
+		assert(is_equal_approx(rad_to_deg(asin(c.global_basis.z.y)),pitch))
+		var top:=c.project_ray_normal(u)
+		var middle:=c.project_ray_normal(view*0.5)
+		var sight:=top*(-c.position.y/top.y)-middle*(-c.position.y/middle.y)
+		print("RAYLIMIT ",pitch," ",sight.length())
+	for p in [Sim.cfg.spawn,Sim.cfg.camps[0],Sim.cfg.camps[1],Sim.cfg.rocks[0]+Vector2.RIGHT*1.85,Sim.cfg.forest[0]+Vector2.RIGHT*1.5]:
+		s.pos=p
+		var data:Array=[]
+		for t in [Sim.cfg.start,Sim.cfg.sunset,Sim.cfg.nightfall,Sim.cfg.snow_event]:
+			s.minute=t
+			s.wet=0
+			var normal:float=s.outside_rate("walk")
+			s.wet=Sim.cfg.build_wet[1]
+			data.append([Sim.clock(t),snappedf(normal,0.01),snappedf(s.outside_rate("walk"),0.01)])
+		print("WINDPROBE ",p," ",s.wind_label(p)," vol=",snappedf(lerpf(-26,-8,s.local_wind(p)),0.1)," rate=",data)
+	scene.queue_free()
+	await process_frame
+	quit()

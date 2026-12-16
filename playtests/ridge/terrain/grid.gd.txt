@@ -1,0 +1,22 @@
+extends SceneTree
+const Sim=preload("res://episode.gd")
+func _initialize():
+	var s=Sim.new()
+	for pos in [Vector2(-5,0),Vector2(6,-3),Vector2(6,-1),Vector2(2.4,-3.85),Vector2(3.1,-3.85),Vector2(-7.5,0.8),Vector2(0,4)]:
+		s.pos=pos
+		print("sample ",pos," actual ",snappedf(Sim.depth(pos),0.01)," ",snappedf(Sim.slope(pos),0.1)," ",s.wind_label(pos)," | survey ",s.survey())
+	var data:=[]
+	var objects:=[]
+	for p in s.cfg.rocks: objects.append([p.x,p.y,0,s.cfg.crag_clearance])
+	for p in s.cfg.forest: objects.append([p.x,p.y,1,s.cfg.tree_clearance])
+	for i in s.cfg.resources.size():
+		var r:Array=s.cfg.resources[i]
+		if r[1]==2 or s.standing(i): objects.append([r[0].x,r[0].y,2,s.cfg.tree_clearance])
+	for z in range(-56,49):
+		for x in range(-80,81):
+			var p:=Vector2(x,z)/5
+			data.append([roundi(100*Sim.depth(p)),roundi(10*Sim.slope(p)),roundi(100*(1-s.local_wind(p))),roundi(100*Sim.elevation(p))])
+	var f:=FileAccess.open("res://../grid.json",FileAccess.WRITE)
+	f.store_string(JSON.stringify([objects,data]))
+	f.close()
+	quit()

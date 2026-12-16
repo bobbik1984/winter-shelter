@@ -3,7 +3,7 @@ extends Resource
 @export var map_seed := 686950
 ## [TUNE] Field and placement share one view. The bed camera is independent.
 @export var field_yaw_deg := 45.0
-@export var field_pitch_deg := 33.0
+@export var field_pitch_deg := 30.0
 @export var field_distance := 23.5
 ## [TUNE] One vertical screen of touch travel spans the zoom range.
 @export var field_zoom := Vector2(10,28)

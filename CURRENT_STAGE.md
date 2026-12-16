@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》野外视角和选址复核 · 2026-12-16 · 本地验证
+
+[TUNE] R-CAM 行走与试摆俯角 [33°](playtests/ridge/terrain/angle33.png) → [30°](playtests/ridge/terrain/angle30.png)，偏航 45°、距离 23.5 和睡眠侧视不变。844×390 开局，屏幕中央到上沿的射线在同一水平面上的交点间距从 [30.87](playtests/ridge/terrain/field33.txt) 增至 [38.89](playtests/ridge/terrain/field30.txt) 个场景单位。林木和坡体仍会遮挡。未打包，下载页保留 0.6.0。
+
+[TUNE] Windows Godot 4.7.2 通过 [534 项逻辑](playtests/ridge/terrain/logic.txt)。[844×390](playtests/ridge/terrain/844x390.txt) 和 [1280×720](playtests/ridge/terrain/1280x720.txt) 各 522 项触控通过。1280×576 [首跑](playtests/ridge/terrain/1280x576-first.txt) 开局偏航断言失败一次，原因未明，相同代码[复跑一](playtests/ridge/terrain/1280x576-repeat.txt)、[复跑二](playtests/ridge/terrain/1280x576-repeat2.txt) 均 522 项通过。844×390 林边和坡脚预览采样分别为 24 FPS / GPU 11.84 ms、20 FPS / GPU 15.31 ms。未做 Android 真机验证。
+
+[GAME] R-SITE [选址与风寒设计候选](雪中庇护所_完整游戏策划案.md)依赖营址位置和构型解耦。[采样脚本](playtests/ridge/terrain/grid.gd.txt)复现[探点偏移和岩后拒建](playtests/ridge/terrain/survey.txt)。[独立试摆样稿生成器](playtests/ridge/terrain/siting.py)使用开局地形采样。下一步先验脚下确认、圆内自由移动、占地冲突、探点读数与返营一致，再验浅雪垒墙和深雪下挖。未改变正式选址、挖掘、构型或气象规则。
+
 ## 《隔脊》0.6.0-ridge · 2026-12-16 · 已发布并核验公网下载
 
 [GAME] 游戏改动 `ec838b1`，版本提交 `962a25b`。合入两处营址提示、保留行走视角的朝向选择、竖拖缩放和随地形分步施工。地图可预估采集一次后直接返营的时刻，睡前可对比加铺前后的冷醒预测，晨报显示首次冷醒归因及整夜保暖曲线。[四局与施工实拍](playtests/ridge/decisions/README.md)。
