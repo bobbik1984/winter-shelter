@@ -2,9 +2,9 @@
 
 ## 《隔脊》独立候选
 
-[组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。候选不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
+[组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。Episode 在真实时钟推进时把保暖与衣湿写入 journey，并以 event_minutes 关联事件。预测副本不追加曲线，图表光标和翻页只属于本局界面。[第一关引导](rebuild/game/lesson.gd)从当前 Episode 计算下一步，材料点引用 Balance 中的 lesson_supplies。Camp 负责切换模式、执行动作和保存 lesson_seen。HUD 只绘制本步说明和目标。触屏回放用独立的 ridge-lesson-test.cfg。候选不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
 
-[GAME] [选址检查](rebuild/game/siting.gd)处理定向占地、林木支撑、倒木与火位。Episode.site 是构型索引，center() 是本局建设坐标，cfg.camps 只提供推荐地标和原始雪坡参考点。锁定时按采样确定 footing，地面着色器、施工几何和坡道落脚共享标高。外景与夜间切面分开渲染，气象与回热由 Episode 计算。
+[GAME] [选址检查](rebuild/game/siting.gd)处理定向占地、林木支撑、倒木与火位。Episode.site 是构型索引，center() 是本局建设坐标，cfg.camps 提供地图地标、邻近位置的构型建议和原始雪坡参考点。锁定时按采样确定 footing，地面着色器、施工几何和坡道落脚共享标高。外景与夜间切面分开渲染，气象与回热由 Episode 计算。
 
 浅谷与深谷共享地形采样、营址和资源索引。`Episode` 按所选范围初始化库存，`path_to` 以 AStarGrid2D 绕开岩堆核心、指定林缘树干和营地占地。只对地图选路与回营规划路线，直接点地和摇杆保持自由控制。摄像机、探雪、雪面网格和等高线图共用 `elevation`。远景网格仅在活动区之外拉伸。外围林带由固定种子的 `stands()` 生成，渲染、寻路与风影共用坐标。路线估时与移动结算共用 `travel()`，通过线段裁剪计算营地内外里程。野外火以坐标和熄灭时间保存在 `trail_fires`，只影响室外失热。门火仍使用独立的 `fire_end` 和铺位蓄热。
 

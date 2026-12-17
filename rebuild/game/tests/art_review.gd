@@ -37,6 +37,7 @@ func shot(tag:String, minute:int, phase:int):
 
 func review():
 	game=load("res://camp.tscn").instantiate()
+	game.offer_lesson=false
 	root.add_child(game)
 	game.set_process(false)
 	valley=game.valley

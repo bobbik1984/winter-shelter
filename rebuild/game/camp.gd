@@ -2,6 +2,7 @@ extends Node3D
 const Sim = preload("res://episode.gd")
 const cfg = Sim.cfg
 const Phase = Sim.Phase
+const Lesson=preload("res://lesson.gd")
 const Valley = preload("res://valley.gd")
 const Hud = preload("res://hud.gd")
 var s = Sim.new()
@@ -23,10 +24,25 @@ func map_extent() -> Vector2:
 	return s.boundary if wide else s.local_extent()
 
 func default_place():
-	choose("camp"+str(maxi(s.site,0)))
+	if s.site>=0: choose("camp"+str(s.site))
+	else:
+		choice=""
+		plan.clear()
 
 var stats:=false
 var unlocked:=false
+var lesson:=false
+var offer_lesson:=true
+
+func can_practice() -> bool:
+	return not lesson and not task and s.phase==Phase.FIELD and s.minute==cfg.start
+
+func remember_lesson():
+	var file:=ConfigFile.new()
+	file.load(record_file)
+	file.set_value("ridge","lesson_seen",true)
+	if file.save(record_file)!=OK: tell("教学进度保存失败")
+
 var stick := -1
 var stick_start := Vector2.ZERO
 var stick_axis := Vector2.ZERO
@@ -47,6 +63,10 @@ var saved := false
 var record_file := "user://ridge.cfg"
 var details := false
 var page := 0
+var journal_events:=false
+var cursor:=-1
+var event_index:=-1
+var scrub_touch:=-1
 var slow := 0.0
 var message := ""
 var message_time := 0.0
@@ -54,6 +74,7 @@ var message_time := 0.0
 func _ready():
 	var file:=ConfigFile.new()
 	if file.load(record_file)==OK: unlocked=file.get_value("ridge","deep",false)
+	lesson=offer_lesson and Lesson.offer(file)
 	add_child(sounds)
 	add_child(valley)
 	valley.prepare()
@@ -123,7 +144,7 @@ func context() -> String:
 func chart_points() -> Dictionary:
 	var points:={}
 	for i in ([s.site] if s.site>=0 else [0,1]):
-		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else Sim.site_label(i),-1]
+		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else Sim.LOCATIONS[i],-1]
 	for index in cfg.groves:
 		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
 			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
@@ -156,7 +177,24 @@ func depart(points:PackedVector2Array):
 	message_time=0
 
 func activate(id:String):
-	if id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and s.minute==cfg.start and not task)):
+	if id=="guide_pin": id="guide_walk"
+	if paused and ((id=="practice" and can_practice()) or (id=="restart_lesson" and lesson)):
+		lesson=true
+		retry(false,true)
+		return
+	if id=="forest" and lesson and (paused or s.phase==Phase.REPORT or s.minute==cfg.start):
+		lesson=false
+		retry(false,true)
+		remember_lesson()
+		return
+	if lesson and not paused and not stats and not map_open and id not in ["pause","mute","status","back","stop","details"]:
+		var tip:=Lesson.guide(s)
+		if tip:
+			if task or navigating or id!=tip.id: return
+			if id=="guide_walk":
+				depart(s.path_to(tip.point))
+				return
+	if not lesson and id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and s.minute==cfg.start and not task)):
 		paused=false
 		retry(true)
 		return
@@ -168,7 +206,7 @@ func activate(id:String):
 			wide=not wide
 			default_place()
 		elif map_open and id in chart_points(): choose(id)
-		elif map_open and id=="go": depart(plan)
+		elif map_open and id=="go" and choice: depart(plan)
 		return
 	if s.phase==Phase.FIELD and not task and not paused:
 		if id in ["map","status","stop","home"]:
@@ -195,8 +233,21 @@ func activate(id:String):
 	if id=="page" and s.phase==Phase.REPORT and s.events.size()>10:
 		page=(page+1)%ceili(s.events.size()/10.0)
 		return
+	if id.begins_with("event_") and s.phase==Phase.REPORT and details and journal_events:
+		event_index=int(id.trim_prefix("event_"))
+		cursor=s.event_minutes[event_index]-cfg.start
+		journal_events=false
+		return
+	if id=="events" and s.phase==Phase.REPORT and details:
+		journal_events=not journal_events
+		scrub_touch=-1
+		return
 	if id=="details":
 		page=0
+		cursor=-1
+		event_index=-1
+		journal_events=false
+		scrub_touch=-1
 		details = not details
 		return
 	if id=="retry" and s.phase==Phase.REPORT:
@@ -271,6 +322,7 @@ func activate(id:String):
 	valley.update(s,0,Vector2.ZERO,"")
 
 func reset_input():
+	if paused or s.phase!=Phase.REPORT: scrub_touch=-1
 	navigating=false
 	trail.clear()
 	target = Vector2.INF
@@ -279,12 +331,19 @@ func reset_input():
 	stick_axis = Vector2.ZERO
 	direction = Vector2.ZERO
 
-func retry(switch_valley:=false):
-	if switch_valley: previous={}
+func retry(switch_valley:=false,from_lesson:=false):
+	paused=false
+	map_open=false
+	stats=false
+	layout_touch=-1
+	task=""
+	slow=0.0
+	message_time=0.0
+	if switch_valley or from_lesson or lesson: previous={}
 	elif saved:
 		previous = {"site":s.site,"low":s.low,"wakes":s.wakes,"result":s.result,"stage":s.stage,
 			"facing":s.facing,"pad":s.first_padded,"wet":s.wet,"finished":s.finished}
-	s = Sim.new(not s.deep if switch_valley else s.deep)
+	s = Sim.new(false if from_lesson else (not s.deep if switch_valley else s.deep))
 	saved = false
 	step_at=0.0
 	calmer=0.0
@@ -298,12 +357,18 @@ func retry(switch_valley:=false):
 	valley.tracks.clear()
 	valley.last_step = Vector2.INF
 	valley.update(s,0,direction,"")
+	if from_lesson or lesson: return
 	if switch_valley: tell("深入山谷  ·  这次从南坡出发" if s.deep else "回到浅谷")
 	else: tell("回到同一片山谷  ·  风和物资与上次相同")
 
 func record():
 	if saved: return
 	saved = true
+	if lesson:
+		if s.survived():
+			sounds.cue("ready")
+			remember_lesson()
+		return
 	var record := ConfigFile.new()
 	var path := record_file
 	record.load(path)
@@ -446,6 +511,11 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			if hud.buttons[k].has_point(p):
 				activate(k)
 				return
+		if not paused and s.phase==Phase.REPORT and details and not journal_events and hud.plot.grow(14).has_point(p):
+			event_index=-1
+			scrub_touch=id
+			cursor=hud.sample_at(p.x)
+			return
 		for rect in hud.disabled:
 			if rect.has_point(p): return
 		if not paused and s.phase==Phase.PREVIEW:
@@ -465,6 +535,7 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			drag_start=p
 			dragged=false
 	else:
+		if id==scrub_touch: scrub_touch=-1
 		if id==layout_touch: layout_touch=-1
 		if id==stick:
 			if stick_start.distance_to(p)<8 and stick_axis.length()<0.1: aim(p)
@@ -475,6 +546,7 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			if not dragged and s.phase==Phase.FIELD: aim(p)
 
 func motion(id:int,p:Vector2,relative:Vector2):
+	if id==scrub_touch and s.phase==Phase.REPORT and details: cursor=hud.sample_at(p.x)
 	if id==layout_touch and not paused and s.phase==Phase.PREVIEW: place_at(p)
 	if id==stick: stick_axis=((p-stick_start)/65).limit_length()
 	if id==drag and (dragged or p.distance_to(drag_start)>10):
@@ -499,7 +571,8 @@ func _input(event):
 			KEY_TAB: activate("map")
 			KEY_M: activate("mute")
 			KEY_SPACE,KEY_ENTER:
-				if s.phase==Phase.SLEEP: activate("up")
+				if lesson and not Lesson.guide(s).is_empty(): activate(Lesson.guide(s).id)
+				elif s.phase==Phase.SLEEP: activate("up")
 				elif s.phase==Phase.FIELD: activate(context())
 				elif s.phase==Phase.PREVIEW: activate("confirm")
 				elif s.phase==Phase.BED: activate("sleep")

@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+lesson 90 normal frames FPS=52.3864959254948 mean GPU ms=16.307244375017
+forest 90 normal frames FPS=53.0347672362994 mean GPU ms=16.4963555441962

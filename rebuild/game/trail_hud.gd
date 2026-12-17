@@ -205,7 +205,7 @@ func status_sheet():
 	draw_line(Vector2(a,y+281),Vector2(x+692,y+281),rim,1.8)
 	label(Vector2(a,y+326),"背包  %d / %d      %s" % [s.pack.x+s.pack.y+s.pack.z,cfg.capacity,s.wind_label(s.pos)],23,gold)
 	label(Vector2(a,y+381),s.fire_name()+("    "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("    铺位 %+.1f°C" % s.bed_c() if s.stage==5 else ""),23)
-	var hint:="打开山谷图选路，探雪后可比较两处营址。"
+	var hint:="停步点修建，在脚下或附近试摆。"
 	if s.site>=0:
 		hint="回工地卸料，带上干柴和桦皮就能生火。"
 		if s.stage==5: hint="门火帮助铺位升温，烘干衣物能减少散热。"
@@ -300,12 +300,17 @@ func atlas():
 	var col:=x+806
 	button("zoommap","看营地附近" if game.wide else "看全谷",col,y+29,186,true)
 	button("close","收起",x+1014,y+29,128)
+	if not targets.has(game.choice):
+		label(Vector2(col,y+148),"选择目的地",27,gold)
+		label(Vector2(col,y+203),"点地名查看路线和用时",22,paper)
+		label(Vector2(col,y+250),"沿途停步也能选址",20,muted)
+		return
 	var sel:Array=targets[game.choice]
 	var index:int=sel[2]
 	label(Vector2(col,y+149),sel[1],29,gold)
 	if index<0:
 		var camp_id:=int(game.choice.right(1))
-		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "营址 · 到达后探雪预览"),22)
+		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "地标 · 到达后可探雪"),22)
 		label(Vector2(col,y+234),s.wind_label(s.center()) if s.site>=0 else s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
 	else:
 		var kind:int=cfg.resources[index][1]
@@ -334,5 +339,5 @@ func atlas():
 	else:
 		var late:bool=s.minute<cfg.sunset and s.minute+duration>=cfg.sunset
 		label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
-		label(Vector2(col,y+471),("本局只能选一处开工" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆",19,muted)
+		label(Vector2(col,y+471),("沿途停步也能修建" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆",19,muted)
 	button("go","出发",col,y+516,332,true,game.plan.is_empty())

@@ -14,6 +14,8 @@ extends Resource
 ## [TUNE] Preview only. Reference figure stands clear of the rotating footprint.
 @export var preview_margin := 0.68
 @export var preview_stand := [Vector2(1.85,1.65),Vector2(2.45,2.35),Vector2(2.3,2.1),Vector2(2.3,2.4)]
+## [TUNE] Nearby firewood, bedding and birch indices for the guided clearing.
+@export var lesson_supplies := [0,1,3]
 @export var camps := [Vector2(-5, 0), Vector2(6, -3)]
 ## [TUNE] Raised wind lip behind the deep site. Offset, width, depth and height (m).
 @export var snow_lip := Vector4(3.55,4.55,1.48,1.26)

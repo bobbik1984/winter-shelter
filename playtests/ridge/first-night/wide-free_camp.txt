@@ -1,0 +1,34 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+LAYOUT pine feet (-5.000001, 0.0) center (-6.500108, 1.499929) support (-9.0, 0.8) depth 0.0 error
+FRAME pine_plan fps 1.0 GPU ms 17.7530002593994
+FRAME pine_step1 fps 15.0 GPU ms 24.5060005187988
+FRAME pine_step3 fps 15.0 GPU ms 16.2049999237061
+FRAME pine_built fps 9.0 GPU ms 18.3649997711182
+FRAME pine_fire fps 9.0 GPU ms 19.4969997406006
+FRAME pine_bed fps 12.0 GPU ms 36.2830009460449
+FRAME pine_report fps 12.0 GPU ms 8.36699962615967
+FREE RESULT pine ["13:31  营地完工", "13:45  火后立反射墙", "13:45  加铺床垫", "13:59  点火 · 2 柴", "14:04  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "03:27  冷醒", "03:27  起身活动", "06:27  冷醒", "06:27  起身活动", "07:00  寒冷生还"] low=48.8485805419076 wall minutes=271 finish=13:31 distance=19.2600073888898
+LAYOUT trunk feet (2.978831, 5.957104) center (4.0, 8.0) support (inf, inf) depth 0.0 error
+FRAME trunk_plan fps 20.0 GPU ms 17.8780002593994
+FRAME trunk_step1 fps 20.0 GPU ms 18.4640007019043
+FRAME trunk_step3 fps 19.0 GPU ms 17.1189994812012
+FRAME trunk_built fps 19.0 GPU ms 17.19700050354
+FRAME trunk_fire fps 11.0 GPU ms 18.5690002441406
+FRAME trunk_bed fps 9.0 GPU ms 20.9309997558594
+FRAME trunk_report fps 9.0 GPU ms 9.64000034332275
+FREE RESULT trunk ["13:26  营地完工", "13:40  火后立反射墙", "13:40  加铺床垫", "13:54  点火 · 2 柴", "13:59  入睡", "18:34  门火转为余烬", "19:34  余烬熄灭", "06:56  冷醒", "06:56  起身活动", "07:00  寒冷生还"] low=51.9873399927434 wall minutes=275 finish=13:26 distance=18.3350661471486
+LAYOUT bank feet (3.999999, -2.000002) center (3.099925, -3.850091) support (inf, inf) depth 1.12 error
+FRAME bank_plan fps 9.0 GPU ms 19.5179996490479
+FRAME bank_step1 fps 32.0 GPU ms 18.3680000305176
+FRAME bank_step3 fps 5.0 GPU ms 16.5069999694824
+FRAME bank_built fps 5.0 GPU ms 16.8409996032715
+FRAME bank_fire fps 12.0 GPU ms 18.4120006561279
+FRAME bank_bed fps 7.0 GPU ms 19.7240009307861
+FRAME bank_report fps 7.0 GPU ms 8.36299991607666
+FREE RESULT bank ["13:50  营地完工", "13:50  加铺床垫", "14:04  点火 · 2 柴", "14:09  入睡", "17:55  门火转为余烬", "18:55  余烬熄灭", "02:47  冷醒", "02:47  起身活动", "05:51  冷醒", "05:51  起身活动", "07:00  寒冷生还"] low=51.9491621657219 wall minutes=0 finish=13:50 distance=18.059227026999
+FRAME weather_exposed fps 7.0 GPU ms 8.03999996185303
+WIND exposure=-4.12811708450317 lee=-15.7915458679199 rate=16.676800689353
+FRAME weather_lee fps 23.0 GPU ms 8.32900047302246
+FREE checks=118 taps=71 failures=0

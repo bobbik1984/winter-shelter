@@ -4,6 +4,7 @@ func _initialize():
 	start.call_deferred()
 func start():
 	game = load("res://camp.tscn").instantiate()
+	game.offer_lesson=false
 	root.add_child(game)
 	for i in 60: await process_frame
 	await RenderingServer.frame_post_draw

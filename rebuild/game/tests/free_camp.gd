@@ -3,6 +3,7 @@ extends "res://tests/touch.gd"
 func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-siting-test.cfg"
+	game.offer_lesson=false
 	root.add_child(game)
 	game.set_process(false)
 	for kind in [2,3,0]:

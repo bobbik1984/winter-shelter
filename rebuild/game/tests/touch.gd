@@ -37,6 +37,7 @@ func swipe(a:Vector2,b:Vector2):
 	e.position=a*game.hud.size
 	e.pressed=true
 	root.push_input(e,true)
+	if game.s.phase==Phase.REPORT: await frame(2)
 	var move:=InputEventScreenDrag.new()
 	move.index=e.index
 	move.position=b*game.hud.size
@@ -231,9 +232,28 @@ func play(site:int,improve:=false):
 	game.record()
 	await click("details")
 	await capture("curve")
+	expect(s.journey.size()==s.minute-Sim.cfg.start+1 and s.event_minutes.size()==s.events.size(),"one observation per minute and all events linked")
+	for i in s.events.size():
+		if s.events[i].ends_with("衣物已干"):
+			expect(is_zero_approx(s.journey[s.event_minutes[i]-Sim.cfg.start].y),"dry event uses the final reading")
+	var plot:Rect2=game.hud.plot
+	await swipe(plot.get_center()/game.hud.size,Vector2(plot.end.x,plot.get_center().y)/game.hud.size)
+	expect(game.cursor==s.journey.size()-1,"scrub to dawn")
+	tap(Vector2(plot.position.x,plot.get_center().y))
+	await frame(1)
+	expect(game.cursor==0,"inspect departure")
+	await click("events")
+	expect(game.journal_events,"event list remains accessible")
+	await capture("events")
+	await click("event_1")
+	expect(not game.journal_events and game.cursor==s.event_minutes[1]-Sim.cfg.start and game.event_index==1,"pick the right event even if two share a minute")
+	await click("events")
 	if game.hud.buttons.has("page"):
 		await click("page")
 		expect(game.page==1,"subsequent night events are accessible")
+		await click("event_10")
+		expect(game.cursor==s.event_minutes[10]-Sim.cfg.start,"second page maps to timeline")
+		await capture("later")
 	file.load(game.record_file)
 	expect(runs>0 and file.get_value("ridge","runs",0)==runs,"one result per run")
 	# A rotated, zoomed view must not carry over into the next attempt.
@@ -255,7 +275,7 @@ func check_view():
 		var visible:=false
 		for marker in game.hud.landmarks:
 			if marker[1]==site: visible=true
-		expect(visible,"visible camp marker "+str(site))
+		expect(not visible,"unprobed landmark kept on map only "+str(site))
 
 func arrive():
 	for i in 1400:
@@ -367,6 +387,7 @@ func explore():
 func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file = "user://ridge-test.cfg"
+	game.offer_lesson=false
 	root.add_child(game)
 	game.set_process(false)
 	await frame()
@@ -408,13 +429,10 @@ func run():
 	await capture("pit")
 	game.retry()
 	await frame(2)
-	for marker in game.hud.landmarks:
-		if marker[1]==Sim.cfg.camps[0]:
-			var hit:Rect2=marker[2]
-			tap(hit.position+Vector2(15,hit.size.y/2))
-			break
+	await select_place("camp0")
+	await click("go")
 	await arrive()
-	expect(game.s.nearby()==0,"left edge of camp pin is tappable")
+	expect(game.s.nearby()==0,"landmark reachable from map")
 	await click("survey")
 	# Force a precise position in the overlap without aim snapping to the grass marker.
 	game.s.move(Sim.cfg.camps[0]+Vector2(1,1.8))
@@ -472,6 +490,15 @@ func run():
 		await click("build")
 		expect(game.s.watch_time==Sim.cfg.watch_minutes and game.s.stage==1,"watch then work")
 	expect(count>=56 and checks>=78,"complete both routes")
+	game.retry()
+	game.s.pass_day(Sim.cfg.dawn,"walk")
+	await frame(2)
+	expect(game.s.phase==Phase.REPORT and not game.s.asleep,"end while awake")
+	await click("details")
+	await capture("awake_curve")
+	expect(game.hud.buttons.has("events"),"report available without sleep")
+	await click("details")
+	expect(not game.details,"return to overview")
 	print("TOUCH checks=",checks," taps=",count," failures=",errors)
 	game.queue_free()
 	await process_frame

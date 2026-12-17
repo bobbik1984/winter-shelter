@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME lesson_start fps 24.0 GPU ms 17.8010005950928
+FRAME lesson_snow fps 24.0 GPU ms 17.2670001983643
+FRAME lesson_turn fps 24.0 GPU ms 16.5979995727539
+FRAME lesson_moved fps 24.0 GPU ms 20.6770000457764
+FRAME lesson_confirm fps 16.0 GPU ms 15.3590002059937
+FRAME lesson_find0 fps 16.0 GPU ms 16.8700008392334
+FRAME lesson_take0 fps 16.0 GPU ms 17.2970008850098
+FRAME lesson_find1 fps 16.0 GPU ms 18.5750007629395
+FRAME lesson_take1 fps 16.0 GPU ms 18.0270004272461
+FRAME lesson_find3 fps 13.0 GPU ms 17.0340003967285
+FRAME lesson_take3 fps 13.0 GPU ms 15.3009996414185
+FRAME lesson_stage2 fps 13.0 GPU ms 15.1770000457764
+FRAME lesson_stage5 fps 12.0 GPU ms 15.2200002670288
+FRAME lesson_dry fps 12.0 GPU ms 16.628999710083
+FRAME lesson_bed fps 6.0 GPU ms 15.9549999237061
+FRAME lesson_pad fps 6.0 GPU ms 16.4839992523193
+LESSON ["13:58  营地完工", "13:58  点火 · 2 柴", "14:03  开始烘衣", "14:28  衣物已干", "14:28  加铺床垫", "14:42  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "07:00  安稳过夜"] lowest=62.9546472937706 supplies=(0, 0, 0)
+FRAME lesson_dawn fps 6.0 GPU ms 6.47100019454956
+FRAME lesson_journal fps 6.0 GPU ms 6.42600011825562
+FRAME lesson_forest fps 10.0 GPU ms 7.38199996948242
+FRAME lesson_map fps 10.0 GPU ms 5.625
+GUIDE checks=85 taps=52 failures=0

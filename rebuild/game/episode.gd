@@ -6,8 +6,6 @@ const LOCATIONS = ["林边","坡脚","林间","根盘"]
 const KINDS = ["雪沟","高床雪洞","单坡棚","倒木棚"]
 const NAMES = KINDS
 
-static func site_label(i:int) -> String:
-	return LOCATIONS[i]+" · "+KINDS[i]
 const MATERIAL = ["干柴", "垫料", "桦皮"]
 const STEPS = [["开挖沟槽", "垒起雪墙", "铺设枝床", "架设顶梁", "覆雪封顶"],
 	["掏出入口", "挖冷气槽", "抬高睡台", "留出通风孔", "加固雪顶"],
@@ -134,7 +132,23 @@ var first_padded := false
 var first_pad_option := false
 var first_pad_forecast := -1
 var cold_fire_out := -1
-var night_curve:=PackedFloat32Array()
+# [GAME] Index zero is departure. Each following entry closes one elapsed minute.
+# Keep the sleep score (low) independent of these full-trip observations.
+var journey:=PackedVector2Array()
+var activities:=PackedStringArray()
+var event_minutes:=PackedInt32Array()
+var coldest:=0
+var wettest:=0
+var recording:=true
+
+func observe(activity:String):
+	if not recording: return
+	var idx:=journey.size()
+	journey.append(Vector2(warmth,wet))
+	activities.append(activity)
+	if journey[idx].x<journey[coldest].x: coldest=idx
+	if journey[idx].y>journey[wettest].y: wettest=idx
+
 var trips := 0
 var cold_pending := false
 var rest_minutes := 0
@@ -148,6 +162,7 @@ var grid_site := -2
 
 func _init(far:=false):
 	deep=far
+	observe("出发")
 	boundary=cfg.valley_sizes[int(deep)]
 	if deep: pos=cfg.pass_spawn
 	for i in cfg.resources.size():
@@ -486,11 +501,11 @@ func next_heat(current:float,at:int) -> float:
 func bed_c() -> float:
 	return cfg.bed_base_c[site]-wind()*cfg.wind_chill+heat/cfg.heat_per_degree
 
-func tick_clock():
+func tick_clock(activity:String):
 	if stage==5: heat=next_heat(heat,minute)
 	if bonus_wall() and flame() and phase==Phase.SLEEP: wall_minutes_hot+=1
 	minute+=1
-	if asleep: night_curve.append(warmth)
+	observe(activity)
 	if minute==fire_end: note("门火转为余烬")
 	if fire_end and minute==fire_end+cfg.ember_minutes: note("余烬熄灭")
 	if stage==5 and site==1 and minute>=cfg.snow_event and not vent_due:
@@ -583,7 +598,10 @@ func track_low(f:Dictionary):
 		low_time=minute
 		lowest_facts=f
 
-func pass_day(cost:int,action:String=""):
+const FIELD_ACTIONS={"walk":"赶路","work":"施工","dry":"烘衣","collect":"采集","watch":"守火","bask":"火边取暖","kindle":"照料营火"}
+
+func pass_day(cost:int,action:String="",activity:String=""):
+	if not activity: activity=FIELD_ACTIONS.get(action,"整理营地")
 	for i in cost:
 		if phase==Phase.REPORT: return
 		var rate:=outside_rate(action)
@@ -598,7 +616,7 @@ func pass_day(cost:int,action:String=""):
 		var before:=warmth
 		warmth=clampf(warmth-rate/60.0,0,100)
 		if rate<0: warmed_outside+=warmth-before
-		tick_clock()
+		tick_clock(activity)
 		if minute==cfg.nightfall: note("入夜，仍可行动")
 		if asleep or minute>=cfg.sunset or warmth<=cfg.wake_at:
 			track_low({"minute":minute,"heat":fire_name() if near_fire() else ("野外火" if nearest_fire().is_finite() else "远离火源"),"cause":"夜间外出","rate":rate,"fire":0.0})
@@ -621,7 +639,7 @@ func survey() -> String:
 	var i:=nearby() if phase==Phase.FIELD else -1
 	if not measured(point):
 		samples.append(point)
-		pass_day(cfg.survey_minutes)
+		pass_day(cfg.survey_minutes,"","探雪")
 	for j in cfg.camps.size():
 		if cfg.camps[j].distance_to(point)<=cfg.probe_reach: probes[j]=depth(point)
 	if phase==Phase.PREVIEW: set_layout(point,site)
@@ -743,12 +761,14 @@ func build() -> String:
 	if not missing.is_empty(): return "还缺 " + missing + "，工地会保留"
 	pile -= cost
 	var spent := duration(minute,stage)
-	var msg:String = step_name() + "  ·  %d 分" % spent
+	var operation:=step_name()
+	var msg:String = operation + "  ·  %d 分" % spent
 	wet += cfg.build_wet[site] / 5.0
 	if site==0 and stage==0: wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
 	stage += 1
 	if stage == 5: finished = minute + spent
-	pass_day(spent,"work")
+	pass_day(spent,"work",operation)
+	if stage==5 and minute==finished and phase!=Phase.REPORT: note("营地完工")
 	return msg
 
 func flame() -> int:
@@ -792,14 +812,14 @@ func prepare(action:String) -> String:
 			pile.y-=1
 			padded=true
 			note("加铺床垫")
-			pass_day(cfg.bed_minutes)
+			pass_day(cfg.bed_minutes,"","加铺床垫")
 			return "厚垫已铺  ·  每小时少散热 %.1f" % cfg.ground_loss
 		"wall":
 			if site<2 or reflector or not fire_space: return ""
 			if pile.x<cfg.wall_logs: return "反射墙缺少木材"
 			if not SitePlan.clear(self,wall_position(),cfg.fire_margin): return "火后空间不足，无法立墙"
 			pile.x-=cfg.wall_logs
-			pass_day(cfg.wall_minutes,"work")
+			pass_day(cfg.wall_minutes,"work","立反射墙")
 			reflector=true
 			note("火后立反射墙")
 			return "已立墙 · 火旺时回热，火灭后只挡风"
@@ -809,21 +829,22 @@ func prepare(action:String) -> String:
 			pile-=cfg.baffle_cost
 			shielded=true
 			note("加固迎风侧")
-			pass_day(cfg.baffle_minutes,"work")
+			pass_day(cfg.baffle_minutes,"work","加固挡风侧")
 			return "挡风侧已加固  ·  入口散热降低"
 		"dry","bask":
 			var span:int=cfg.dry_minutes if action=="dry" else cfg.bask_minutes
 			if flame()<span: return "先添柴，火还不够久"
 			pos=approach()
-			note("烘干衣物" if action=="dry" else "火边取暖")
+			note("开始烘衣" if action=="dry" else "火边取暖")
 			pass_day(span,action)
+			if action=="dry" and is_zero_approx(wet) and phase!=Phase.REPORT: note("衣物已干")
 			if stage<5: return "保暖 %+.1f  ·  衣湿 %d%%" % [warmth-before,roundi(wet*100)]
 			return "保暖 %+.1f  ·  衣湿 %d%%  ·  铺位 %.1f°C" % [warmth-before,roundi(wet*100),bed_c()]
 		"clear":
 			if blocked:
 				blocked=false
 				note("清理通风口")
-				pass_day(cfg.clear_minutes)
+				pass_day(cfg.clear_minutes,"","清理通风口")
 				return "通风口已疏通"
 		"bed":
 			pos=approach()
@@ -841,6 +862,7 @@ func prepare(action:String) -> String:
 # Never mutate the player's clock, inventory, history, heat or pending events.
 func copy_state():
 	var trial=get_script().new(deep)
+	trial.recording=false
 	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
 			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep"]:
 		trial.set(key,get(key))
@@ -913,7 +935,6 @@ func sleep():
 		first_padded=padded
 		first_pad_option=pad_option
 		first_pad_forecast=pad_forecast
-		night_curve.append(warmth)
 		low=warmth
 		low_time=minute
 		lowest_facts=facts()
@@ -936,7 +957,9 @@ func get_up():
 	rescue_until=0
 
 func note(what:String, at:int = -1):
-	events.append(clock(minute if at < 0 else at) + "  " + what)
+	var when:=minute if at<0 else at
+	events.append(clock(when)+"  "+what)
+	event_minutes.append(when)
 
 func wake(why:String):
 	phase = Phase.WAKE
@@ -967,7 +990,7 @@ func advance(amount:int):
 		saved_heat+=warmth-no_fire
 		if flame(): heated_minutes+=1
 		var had_event:=vent_due
-		tick_clock()
+		tick_clock("睡眠")
 		rest_minutes+=1
 		stamina=minf(100,stamina+cfg.sleep_recovery)
 		track_low(last_facts)
@@ -1018,7 +1041,7 @@ func respond(action:String):
 		_: return
 	next_wake=minute+cfg.wake_interval
 	for i in cost:
-		tick_clock()
+		tick_clock("起身活动" if action=="warm" else "清理通风口")
 		if minute>=cfg.dawn:
 			finish_night()
 			return

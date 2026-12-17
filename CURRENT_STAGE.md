@@ -1,5 +1,19 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》R-FIRST-NIGHT · 2026-12-17 · 本地候选
+
+[GAME] 在全程回顾之上加可跳过的第一关。新档从[林边教学](playtests/ridge/first-night/start.png)开始，沿金圈探雪、[转入口](playtests/ridge/first-night/turn.png)、[取材](playtests/ridge/first-night/find1.png)、[搭雪沟](playtests/ridge/first-night/stage2.png)，点门火并烘衣。[睡前](playtests/ridge/first-night/bed.png)预报 02:57 冷醒，[加铺](playtests/ridge/first-night/pad.png)后预报无需因寒冷起身。按这条路线 13:58 完工，14:42 入睡，19:35 余烬熄灭，07:00 [安稳过夜](playtests/ridge/first-night/dawn.png)。教学后[进入森林](playtests/ridge/first-night/forest.png)，[地图不预选目的地](playtests/ridge/first-night/map.png)。教学和森林使用相同的浅谷地形，教学不带入正式成绩。规则见[核心玩法](CORE_GAMEPLAY.md)，入口与重练见[试玩说明](rebuild/README.md)。
+
+[TUNE] 本机 Windows Godot 4.7.2 [604 项逻辑](playtests/ridge/first-night/run_all.txt)。844×390 的[教学](playtests/ridge/first-night/lesson_touch.txt)、[常规](playtests/ridge/first-night/touch.txt)、[自由选址](playtests/ridge/first-night/free_camp.txt)与 1280×576 的[教学](playtests/ridge/first-night/wide-lesson_touch.txt)、[常规](playtests/ridge/first-night/wide-touch.txt)、[自由选址](playtests/ridge/first-night/wide-free_camp.txt)各通过 85、561、118 项检查。含取消、重练、跳过、完成后重启与旧记录保留。另用[采样脚本](playtests/ridge/first-night/lesson_perf.gd.txt)在 844×390 各预热 45 帧并[连续渲染 90 帧](playtests/ridge/first-night/lesson_perf.txt)，教学开局 52.4 FPS / GPU 16.31 ms，自由开局 53.0 FPS / GPU 16.50 ms。自动触控回放含快进和截屏，性能单独采样。未做新玩家或 Android 真机验收。本轮未构建或部署 APK，线上仍为 0.7.0。
+
+## 《隔脊》R-JOURNAL · 2026-12-17 · 本地候选
+
+[GAME] 以 0.7.0 为基线。[野外开局](playtests/ridge/journal/_start.png)移除预设营址标记与圆圈，林边和坡脚仅在[地图](playtests/ridge/journal/_map.png)标地名，保留点选寻路、探雪插旗和已建营地指引。取消试摆不丢失探点。见[核心玩法](CORE_GAMEPLAY.md)和[视觉约定](VISUAL_LANGUAGE.md)。
+
+[GAME] 晨报进入[全程回顾](playtests/ridge/journal/near_curve.png)，可拖动或从[事件记录](playtests/ridge/journal/near_events.png)跳转。按分钟查看保暖与衣湿，未新增舒适度评分。林边路线 00:49 冷醒，01:03 保暖最低，01:37 [开始烘衣](playtests/ridge/journal/near_later.png)，02:02 衣干回铺。另检验[睡前已烘干的高床洞](playtests/ridge/journal/far_curve.png)与[未入睡提前结束](playtests/ridge/journal/scout_awake_curve.png)。全程记录随重试清空。
+
+[TUNE] 本机 Windows Godot 4.7.2 [逻辑](playtests/ridge/journal/run_all.txt) 574 项。844×390 [触控](playtests/ridge/journal/touch.txt)与[自由选址](playtests/ridge/journal/free_camp.txt)、1280×576 [触控](playtests/ridge/journal/wide-touch.txt)与[自由选址](playtests/ridge/journal/wide-free_camp.txt)各 561 + 118 项通过，覆盖跨帧拖动、同分钟事件、翻页和同图重试。初次控制台启动窗口测试超时，后用同版 Godot 图形程序跑通。844×390 林边曲线采样 25 FPS，GPU 16.60 ms。[宽屏对照](playtests/ridge/journal/wide-near_curve.png)。未做手机真机测试，未打包或部署，下载页仍为下方 0.7.0。
+
 ## 《隔脊》0.7.0-ridge · 2026-12-16 · 已发布并核验公网下载
 
 [GAME] 游戏源码 `612770b`。浅谷和深谷停步点「修建」，默认在脚下试摆。点击或拖动换位置，入口单独转向。探雪决定可挖深度，施工时切开雪面，床位和冷气槽随开挖下沉。林间单坡棚可借树省料，倒木棚需靠近地图上的整根横干。木棚可立反射墙，门火燃烧时增加铺位得热。阵风影响风声和失热，快速掉温显示双下箭头。下方选址候选及 0.6.0 均为历史记录。当前规则见[核心玩法](CORE_GAMEPLAY.md)。

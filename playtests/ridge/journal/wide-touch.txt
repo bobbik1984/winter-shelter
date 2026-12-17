@@ -1,0 +1,81 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME _start fps 2.0 GPU ms 8.21599960327148
+FRAME _map fps 46.0 GPU ms 16.1359996795654
+FRAME _wide fps 11.0 GPU ms 15.8299999237061
+FRAME _pit fps 11.0 GPU ms 13.4969997406006
+FRAME _custom_field fps 12.0 GPU ms 7.7960000038147
+FRAME _custom_west fps 12.0 GPU ms 8.0290002822876
+FRAME near_field fps 12.0 GPU ms 13.3889999389648
+FRAME near_face0 fps 22.0 GPU ms 14.0170001983643
+FRAME near_face2 fps 22.0 GPU ms 14.789999961853
+FRAME near_face3 fps 22.0 GPU ms 17.0069999694824
+FRAME near_preview fps 22.0 GPU ms 18.8159999847412
+FRAME near_step1 fps 10.0 GPU ms 17.8610000610352
+FRAME near_step2 fps 10.0 GPU ms 15.8680000305176
+FRAME near_step3 fps 20.0 GPU ms 11.5649995803833
+FRAME near_step4 fps 20.0 GPU ms 11.3959999084473
+FRAME near_built fps 20.0 GPU ms 6.65700006484985
+FRAME near_hearth fps 16.0 GPU ms 7.53399991989136
+FRAME near_bed fps 16.0 GPU ms 14.1459999084473
+FRAME near_wake fps 16.0 GPU ms 8.14999961853027
+FRAME near_fire fps 16.0 GPU ms 15.0970001220703
+FRAME near_care fps 20.0 GPU ms 8.12199974060059
+FRAME near_report fps 20.0 GPU ms 9.74400043487549
+RESULT near ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:49  冷醒", "00:49  起身照料营地", "01:03  点火 · 1 柴", "01:08  火边取暖", "01:23  加铺床垫", "01:37  开始烘衣", "02:02  衣物已干", "02:02  回铺入睡", "03:22  门火转为余烬", "04:22  余烬熄灭", "07:00  寒冷生还"] low=48.7888064038324 finish=13:52 distance=30.0253232419491
+FRAME near_curve fps 20.0 GPU ms 13.8579998016357
+FRAME near_events fps 20.0 GPU ms 2.82800006866455
+FRAME near_later fps 20.0 GPU ms 2.70300006866455
+FRAME repeat_field fps 20.0 GPU ms 2.91000008583069
+FRAME repeat_face0 fps 26.0 GPU ms 3.36999988555908
+FRAME repeat_face2 fps 26.0 GPU ms 7.31699991226196
+FRAME repeat_face3 fps 26.0 GPU ms 12.3739995956421
+FRAME repeat_preview fps 26.0 GPU ms 16.1389999389648
+FRAME repeat_step1 fps 10.0 GPU ms 13.75
+FRAME repeat_step2 fps 10.0 GPU ms 13.1000003814697
+FRAME repeat_step3 fps 23.0 GPU ms 12.4770002365112
+FRAME repeat_step4 fps 23.0 GPU ms 12.1029996871948
+FRAME repeat_built fps 23.0 GPU ms 13.0640001296997
+FRAME repeat_hearth fps 23.0 GPU ms 12.585000038147
+FRAME repeat_bed fps 17.0 GPU ms 13.4879999160767
+FRAME repeat_padded fps 17.0 GPU ms 7.03499984741211
+FRAME repeat_report fps 17.0 GPU ms 7.29199981689453
+RESULT repeat ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  加铺床垫", "14:11  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "07:00  安稳过夜"] low=53.3852706775458 finish=13:52 distance=21.8607432171702
+FRAME repeat_curve fps 17.0 GPU ms 13.1330003738403
+FRAME repeat_events fps 17.0 GPU ms 7.61999988555908
+FRAME far_field fps 17.0 GPU ms 5.57000017166138
+FRAME far_face0 fps 24.0 GPU ms 7.11700010299683
+FRAME far_face2 fps 24.0 GPU ms 16.8110008239746
+FRAME far_face3 fps 24.0 GPU ms 15.1490001678467
+FRAME far_preview fps 7.0 GPU ms 18.6509990692139
+FRAME far_step1 fps 7.0 GPU ms 15.1000003814697
+FRAME far_step2 fps 7.0 GPU ms 13.210000038147
+FRAME far_felled fps 7.0 GPU ms 14.3470001220703
+FRAME far_step3 fps 19.0 GPU ms 10.2259998321533
+FRAME far_step4 fps 19.0 GPU ms 11.28600025177
+FRAME far_built fps 19.0 GPU ms 9.77999973297119
+FRAME far_hearth fps 21.0 GPU ms 9.58100032806396
+FRAME far_bed fps 21.0 GPU ms 9.15100002288818
+FRAME far_wake fps 21.0 GPU ms 36.5130004882813
+FRAME far_fire fps 21.0 GPU ms 5.59299993515015
+FRAME far_care fps 19.0 GPU ms 5.22200012207031
+FRAME far_report fps 19.0 GPU ms 16.1100006103516
+RESULT far ["13:30  伐倒枯树", "14:58  营地完工", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  开始烘衣", "15:42  衣物已干", "15:42  入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=87.509903839581 finish=14:58 distance=35.3775991648436
+FRAME far_curve fps 19.0 GPU ms 15.7220001220703
+FRAME far_events fps 19.0 GPU ms 6.58300018310547
+FRAME far_later fps 19.0 GPU ms 6.60099983215332
+FRAME deep_start fps 19.0 GPU ms 6.71600008010864
+FRAME deep_chart fps 24.0 GPU ms 14.5590000152588
+FRAME deep_timber fps 16.0 GPU ms 13.9949998855591
+FRAME deep_notes fps 16.0 GPU ms 7.72700023651123
+DEEP ["12:39  发现西岭倒木", "14:17  营地完工", "14:17  点火 · 2 柴", "14:22  开始烘衣", "14:47  衣物已干", "14:47  入睡", "18:54  门火转为余烬", "19:54  余烬熄灭", "03:16  冷醒", "03:16  起身活动", "06:16  冷醒", "06:16  起身活动", "07:00  寒冷生还"] finish=14:17 distance=53.3480472415686
+FRAME deep_report fps 25.0 GPU ms 4.19099998474121
+FRAME deep_wide fps 25.0 GPU ms 3.98200011253357
+FRAME deep_edge fps 15.0 GPU ms 9.98700046539307
+TOUCH RETURN projected=13:02 actual=13:02
+FRAME scout_both fps 16.0 GPU ms 8.26299953460693
+FRAME scout_dusk fps 16.0 GPU ms 17.5459995269775
+FRAME scout_watch fps 33.0 GPU ms 7.43699979782104
+FRAME scout_awake_curve fps 33.0 GPU ms 14.0109996795654
+TOUCH checks=561 taps=250 failures=0

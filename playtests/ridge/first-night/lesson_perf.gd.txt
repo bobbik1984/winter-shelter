@@ -1,0 +1,21 @@
+extends SceneTree
+func _initialize():
+	run.call_deferred()
+func run():
+	var game=load("res://camp.tscn").instantiate()
+	game.record_file="user://ridge-first-night-perf-test.cfg"
+	ConfigFile.new().save(game.record_file)
+	root.add_child(game)
+	for mode in ["lesson","forest"]:
+		for i in 45: await RenderingServer.frame_post_draw
+		var ms:=Time.get_ticks_msec()
+		var gpu:=0.0
+		for i in 90:
+			await RenderingServer.frame_post_draw
+			gpu+=RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
+		print(mode," 90 normal frames FPS=",90000.0/(Time.get_ticks_msec()-ms)," mean GPU ms=",gpu/90.0)
+		if game.lesson: game.activate("forest")
+	game.queue_free()
+	await process_frame
+	await process_frame
+	quit()
