@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》0.8.0-ridge · 2026-12-17 · 已发布并核验公网下载
+
+[GAME] 源码 `1a4a668`，包含下方 R-FIRST-NIGHT 和 R-JOURNAL。首次开局有可跳过的教学，已有正式局数的存档进入自由森林。开局未耗时前可从暂停菜单重练。未扎营时地图不预选路线，晨报可拖动回顾全程保暖和衣湿。保留原版 0.9.4 的入口。
+
+[GAME] [下载页](https://test.bobbik.org/winter/download/) · [Android ARM64 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-1a4a668.apk) · [发布页预览](playtests/ridge/080/download.png)。包名 `org.bobbik.wintershelter.ridge`，versionCode 10。[v2/v3 签名与原正式证书核对](playtests/ridge/080/apk-checks.txt)通过。先上传签名包并检查服务器哈希，再更新下载页。匿名解析真实按钮，分段[回下载完整文件](playtests/ridge/080/public.txt)，共 29,969,450 字节，与本地文件逐字节一致。SHA-256 `023f97ea98292353d2245dc56d1ae0c19a78a33314ba8c2f8bdaef5cd6c2ffe3`。
+
+[TUNE] Godot [4.7.2](playtests/ridge/080/local-run_all.txt) 和 X1T [4.3](playtests/ridge/080/logic43.txt) 各 604 项逻辑通过。本地[教学](playtests/ridge/080/local-lesson_touch.txt)、[常规](playtests/ridge/080/local-touch.txt)、[自由选址](playtests/ridge/080/local-free_camp.txt)和从最终 APK 提取资源后在 4.3 复跑的[教学](playtests/ridge/080/apk-lesson.txt)、[常规](playtests/ridge/080/apk-touch.txt)、[自由选址](playtests/ridge/080/apk-free.txt)分别通过 85、561、118 项检查。教学 14:42 入睡，07:00 安稳过夜。X1T 软件渲染只作功能检查，尚未在 Android 真机上验收覆盖安装、触感及帧率。
+
 ## 《隔脊》R-FIRST-NIGHT · 2026-12-17 · 本地候选
 
 [GAME] 在全程回顾之上加可跳过的第一关。新档从[林边教学](playtests/ridge/first-night/start.png)开始，沿金圈探雪、[转入口](playtests/ridge/first-night/turn.png)、[取材](playtests/ridge/first-night/find1.png)、[搭雪沟](playtests/ridge/first-night/stage2.png)，点门火并烘衣。[睡前](playtests/ridge/first-night/bed.png)预报 02:57 冷醒，[加铺](playtests/ridge/first-night/pad.png)后预报无需因寒冷起身。按这条路线 13:58 完工，14:42 入睡，19:35 余烬熄灭，07:00 [安稳过夜](playtests/ridge/first-night/dawn.png)。教学后[进入森林](playtests/ridge/first-night/forest.png)，[地图不预选目的地](playtests/ridge/first-night/map.png)。教学和森林使用相同的浅谷地形，教学不带入正式成绩。规则见[核心玩法](CORE_GAMEPLAY.md)，入口与重练见[试玩说明](rebuild/README.md)。

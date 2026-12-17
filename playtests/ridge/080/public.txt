@@ -1,0 +1,9 @@
+Anonymous GET https://test.bobbik.org/winter/download/ HTTP 200
+Buttons ['winter-shelter-ridge-1a4a668.apk', 'winter-shelter-0f1c587.apk']
+Full HTTPS download via byte ranges HTTP 206
+https://test.bobbik.org/winter/download/winter-shelter-ridge-1a4a668.apk
+0.8.0-ridge (1a4a668)
+0.9.4 download retained
+29969450 bytes
+SHA256 023f97ea98292353d2245dc56d1ae0c19a78a33314ba8c2f8bdaef5cd6c2ffe3
+Public button download matches signed original byte for byte.

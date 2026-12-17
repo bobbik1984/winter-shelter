@@ -1,0 +1,36 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+LAYOUT pine feet (-5.000001, 0) center (-6.500106, 1.49993) support (-9, 0.8) depth 0 error
+FRAME pine_plan fps 1 GPU ms 1157.6689453125
+FRAME pine_step1 fps 1 GPU ms 1176.15295410156
+FRAME pine_step3 fps 1 GPU ms 758.14697265625
+FRAME pine_built fps 1 GPU ms 859.622009277344
+FRAME pine_fire fps 1 GPU ms 1261.66796875
+FRAME pine_bed fps 1 GPU ms 1242.72900390625
+FRAME pine_report fps 1 GPU ms 711.325012207031
+FREE RESULT pine ["13:31  营地完工", "13:45  火后立反射墙", "13:45  加铺床垫", "13:59  点火 · 2 柴", "14:04  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "03:27  冷醒", "03:27  起身活动", "06:27  冷醒", "06:27  起身活动", "07:00  寒冷生还"] low=48.8485741050183 wall minutes=271 finish=13:31 distance=19.2600073888898
+LAYOUT trunk feet (2.97883, 5.957104) center (4, 8) support (inf, inf) depth 0 error
+FRAME trunk_plan fps 1 GPU ms 1161.81396484375
+FRAME trunk_step1 fps 1 GPU ms 1133.97705078125
+FRAME trunk_step3 fps 1 GPU ms 877.767028808594
+FRAME trunk_built fps 1 GPU ms 956.211975097656
+FRAME trunk_fire fps 1 GPU ms 1190.79895019531
+FRAME trunk_bed fps 1 GPU ms 1201.53100585938
+FRAME trunk_report fps 2 GPU ms 619.676025390625
+FREE RESULT trunk ["13:26  营地完工", "13:40  火后立反射墙", "13:40  加铺床垫", "13:54  点火 · 2 柴", "13:59  入睡", "18:34  门火转为余烬", "19:34  余烬熄灭", "06:56  冷醒", "06:56  起身活动", "07:00  寒冷生还"] low=51.9873399927434 wall minutes=275 finish=13:26 distance=18.3350661471486
+LAYOUT bank feet (4.000001, -2) center (3.099924, -3.850092) support (inf, inf) depth 1.12 error
+FRAME bank_plan fps 1 GPU ms 1148.30200195312
+FRAME bank_step1 fps 1 GPU ms 1139.71899414062
+FRAME bank_step3 fps 1 GPU ms 910.9990234375
+FRAME bank_built fps 1 GPU ms 908.567993164062
+FRAME bank_fire fps 1 GPU ms 958.577026367188
+FRAME bank_bed fps 1 GPU ms 1150.96997070312
+FRAME bank_report fps 2 GPU ms 623.825988769531
+FREE RESULT bank ["13:50  营地完工", "13:50  加铺床垫", "14:04  点火 · 2 柴", "14:09  入睡", "17:55  门火转为余烬", "18:55  余烬熄灭", "02:47  冷醒", "02:47  起身活动", "05:51  冷醒", "05:51  起身活动", "07:00  寒冷生还"] low=51.9491657027568 wall minutes=0 finish=13:50 distance=18.0592267587781
+FRAME weather_exposed fps 2 GPU ms 617.851013183594
+WIND exposure=-4.12811708450317 lee=-15.7915458679199 rate=16.676800689353
+FRAME weather_lee fps 1 GPU ms 635.117004394531
+FREE checks=118 taps=71 failures=0

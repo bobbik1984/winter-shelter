@@ -1,0 +1,16 @@
+STAGE VERIFIED
+WIND camp cover 36 felled 22 lee burn 277 west 262
+RIDGE checks=604 failures=0
+V2 V3 PASS
+V2 V3 PASS
+RELEASE CERT MATCH dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+ASSETS 176
+MANIFEST PASS org.bobbik.wintershelter.ridge 0.8.0-ridge 10
+APK FILE PASS 29969450 023f97ea98292353d2245dc56d1ae0c19a78a33314ba8c2f8bdaef5cd6c2ffe3
+DELTA 6722484 ce5a8dfe58f1f70bfebf2387b5414e4a70194a953d56cdcd7ddafdf6e38e4156
+APK080 29969450 023f97ea98292353d2245dc56d1ae0c19a78a33314ba8c2f8bdaef5cd6c2ffe3
+GUIDE checks=85 taps=52 failures=0
+TOUCH checks=561 taps=250 failures=0
+FREE checks=118 taps=71 failures=0
+VERIFIED_080
+STATUS080 0

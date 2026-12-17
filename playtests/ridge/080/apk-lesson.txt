@@ -1,0 +1,27 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+FRAME lesson_start fps 1 GPU ms 871.223022460938
+FRAME lesson_snow fps 1 GPU ms 910.181030273438
+FRAME lesson_turn fps 2 GPU ms 900.190979003906
+FRAME lesson_moved fps 1 GPU ms 936.028015136719
+FRAME lesson_confirm fps 1 GPU ms 1065.27697753906
+FRAME lesson_find0 fps 1 GPU ms 1031.89904785156
+FRAME lesson_take0 fps 1 GPU ms 1109.36303710938
+FRAME lesson_find1 fps 1 GPU ms 924.869995117188
+FRAME lesson_take1 fps 1 GPU ms 897.643005371094
+FRAME lesson_find3 fps 1 GPU ms 1017.97802734375
+FRAME lesson_take3 fps 1 GPU ms 1332.05102539062
+FRAME lesson_stage2 fps 1 GPU ms 1011.06597900391
+FRAME lesson_stage5 fps 1 GPU ms 974.309020996094
+FRAME lesson_dry fps 1 GPU ms 1070.50903320312
+FRAME lesson_bed fps 1 GPU ms 1078.81201171875
+FRAME lesson_pad fps 1 GPU ms 960.557983398438
+LESSON ["13:58  营地完工", "13:58  点火 · 2 柴", "14:03  开始烘衣", "14:28  衣物已干", "14:28  加铺床垫", "14:42  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "07:00  安稳过夜"] lowest=62.9546472937706 supplies=(0, 0, 0)
+FRAME lesson_dawn fps 1 GPU ms 686.656005859375
+FRAME lesson_journal fps 2 GPU ms 586.671020507812
+FRAME lesson_forest fps 2 GPU ms 565.656982421875
+FRAME lesson_map fps 1 GPU ms 531.294006347656
+GUIDE checks=85 taps=52 failures=0
