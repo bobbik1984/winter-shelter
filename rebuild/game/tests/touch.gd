@@ -65,8 +65,21 @@ func walk(point:Vector2):
 	await frame(2)
 	expect(game.s.pos.distance_to(point)<=Sim.cfg.range_m or (game.s.site>=0 and point==Sim.cfg.camps[game.s.site] and game.s.nearby()==game.s.site),"missed destination "+str(point))
 
+func check_layout():
+	var bounds:=Rect2(Vector2.ZERO,game.hud.size)
+	var keys:Array=game.hud.buttons.keys()
+	for i in keys.size():
+		var a:Rect2=game.hud.buttons[keys[i]]
+		if keys[i]=="guide_pin": continue
+		expect(bounds.encloses(a),"button clipped "+str(keys[i])+" "+str(a))
+		for j in range(i+1,keys.size()):
+			if keys[j]=="guide_pin": continue
+			var b:Rect2=game.hud.buttons[keys[j]]
+			expect(not a.intersects(b),"button overlap "+str(keys[i])+" & "+str(keys[j]))
+
 func capture(tag:String):
 	await frame(2)
+	check_layout()
 	var path := ProjectSettings.globalize_path("res://../"+route+"_"+tag+".png")
 	root.get_texture().get_image().save_png(path)
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())

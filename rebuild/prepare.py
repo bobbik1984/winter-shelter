@@ -21,7 +21,10 @@ stage.mkdir(parents=True, exist_ok=True)
 files = ["assets/fonts/DroidSansFallbackFull.ttf", "assets/fonts/DejaVuSans.ttf",
          "assets/fonts/DejaVuSans-LICENSE.txt", "assets/fonts/DroidSansFallback-LICENSE.txt",
          "assets/audio/wind_open.wav", "assets/audio/wind_muffled.wav",
-         "assets/models/char_survivor.glb", "scripts/player/hiker_visual.gd"]
+         "assets/models/char_survivor.glb", "scripts/player/hiker_visual.gd",
+         "assets/models/fallen_log_A.glb", "assets/models/fallen_log_B.glb",
+         "assets/models/rock_outcrop_A.glb", "assets/models/rock_outcrop_B.glb", "assets/models/rock_outcrop_C.glb",
+         "assets/models/spruce_near_A.glb", "assets/models/spruce_near_B.glb", "assets/models/spruce_near_C.glb"]
 for kind in ("RaisedCave", "SnowTrench", "LeanTo", "FallenLog"):
     for suffix in ("", "_section"):
         files.append(f"assets/models/shelters/{kind}{suffix}.glb")

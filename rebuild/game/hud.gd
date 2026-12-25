@@ -19,7 +19,7 @@ func _draw():
 	if game.paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("0b1c29bb"))
 		panel(Rect2(middle-330,height/2-167,660,334))
-		label(Vector2(middle,height/2-103),"隔 脊    /    0.8.0-ridge",32,gold,true)
+		label(Vector2(middle,height/2-103),"隔 脊    /    0.9.0-ridge",32,gold,true)
 		label(Vector2(middle,height/2-42),"点地行走，横拖环绕，竖拖远近，左下控制方向",23,paper,true)
 		label(Vector2(middle,height/2+2),"WASD 移动    Q / E 环绕    空格 动手    P 探雪",21,muted,true)
 		label(Vector2(middle,height/2+42),"进入森林将结束练习，重新出发。" if game.lesson else "野外火暖身，门火暖床。越背风，柴越耐烧。",22,muted,true)
@@ -80,31 +80,38 @@ func camp_actions():
 	var need:=Sim.items((s.fuel_cost()-have).max(Vector3i.ZERO))
 	var fire: String="添柴" if s.flame() else ("复燃" if s.fire_end else "生火")
 	var cost:=Sim.items(s.fuel_cost())
-	button("fire","门外无火位" if not s.fire_space else fire+" · "+("缺"+need if need else cost),width-560,height-91,268,false,not need.is_empty() or not s.fire_space)
-	var x:=width-575
+	# Keep a generous 20px safety gutter between the primary right-thumb button (width-270) and camp maintenance buttons.
+	button("fire","门外无火位" if not s.fire_space else fire+" · "+("缺"+need if need else cost),width-548,height-91,258,false,not need.is_empty() or not s.fire_space)
+	var x:=width-562
 	if s.blocked:
-		x-=160
-		button("clear","疏通风口",x,height-91,160,true)
+		x-=148
+		button("clear","疏通风口",x,height-91,148,true)
 		x-=14
 	if s.flame():
-		x-=158
-		button("bask","烤火 %d分" % cfg.bask_minutes,x,height-91,158,s.warmth<=cfg.wake_at,s.flame()<cfg.bask_minutes)
+		x-=148
+		button("bask","烤火 %d分" % cfg.bask_minutes,x,height-91,148,s.warmth<=cfg.wake_at,s.flame()<cfg.bask_minutes)
 		x-=14
 		if s.wet>0:
-			x-=158
-			button("dry","烘衣 %d分" % cfg.dry_minutes,x,height-91,158,false,s.flame()<cfg.dry_minutes)
+			x-=148
+			button("dry","烘衣 %d分" % cfg.dry_minutes,x,height-91,148,false,s.flame()<cfg.dry_minutes)
 			x-=14
+	if s.stage==5 and not s.padded:
+		x-=136
+		button("pad","加铺 · 1草",x,height-91,136,false,have.y<1)
+	# Secondary camp upgrades sit cleanly left of the primary right-thumb column (never stacked over "查看铺位").
+	var sx:=width-290
+	if s.stage==5 and not s.shielded and s.wind()>0:
+		sx-=212
+		button("shield","挡风 · 1柴1草",sx,height-172,212,false,have.x<cfg.baffle_cost.x or have.y<cfg.baffle_cost.y)
+		sx-=14
 	if s.flame() and s.minute>=cfg.sunset:
 		var span:=mini(cfg.watch_minutes,mini(s.flame(),cfg.dawn-s.minute))
-		button("watch","守火 %d分 · 耗体力" % span,width-503,height-168,220)
-	if s.stage<5: return
-	if s.site>=2 and not s.reflector and s.fire_space:
-		button("wall","反射墙 · %d柴 %d分" % [cfg.wall_logs,cfg.wall_minutes],width-736,height-168,220,false,have.x<cfg.wall_logs)
-	if not s.padded:
-		x-=142
-		button("pad","加铺 · 1草",x,height-91,142,false,have.y<1)
-	if not s.shielded and s.wind()>0:
-		button("shield","挡风 · 1柴1草",width-265,height-168,239,false,have.x<cfg.baffle_cost.x or have.y<cfg.baffle_cost.y)
+		sx-=218
+		button("watch","守火 %d分 · 耗体力" % span,sx,height-172,218)
+		sx-=14
+	if s.stage==5 and s.site>=2 and not s.reflector and s.fire_space:
+		sx-=218
+		button("wall","反射墙 · %d柴 %d分" % [cfg.wall_logs,cfg.wall_minutes],sx,height-172,218,false,have.x<cfg.wall_logs)
 	if s.flame() and s.flame()<(cfg.dry_minutes if s.wet>0 else cfg.bask_minutes):
 		label(Vector2(width-495,height-115),"火将熄灭，先添柴",20,gold)
 
@@ -147,13 +154,14 @@ func lesson_field(tip:Dictionary):
 			draw_circle(screen,7,gold)
 			direction_arrow(screen-Vector2(0,85),screen-Vector2(0,32),gold,4)
 			buttons["guide_pin"]=Rect2(screen-Vector2(54,93),Vector2(108,143))
-	var box:=Rect2(middle-521,height-131,1042,108)
+	# Align right-thumb primary button with free-play primary button zone (width-270, height-91).
+	var box:=Rect2(24,height-119,width-48,100)
 	panel(box,ink,22)
 	var left:=box.position.x+30
 	var text:String=tip.tip
 	var title:String=tip.title
 	if game.task:
-		draw_rect(Rect2(left,height-45,656*(1.0-game.left/game.task_span),4),gold)
+		draw_rect(Rect2(left,height-38,minf(680.0,box.size.x-340.0)*(1.0-game.left/game.task_span),4),gold)
 		title="进行中"
 	elif traveling:
 		text="走到目标旁，再动手。"
@@ -162,19 +170,19 @@ func lesson_field(tip:Dictionary):
 		text="%d / %d    " % [s.stage+1,Sim.STEPS[s.site].size()]+text
 	if tip.id=="guide_walk" and not buttons.has("guide_pin") and not traveling: text="目标在视野外，点右侧按钮前往。"
 	if s.warmth<=cfg.critical: text="极冷！可从暂停菜单重新练习。"
-	label(Vector2(left,height-68),text,24,paper)
+	label(Vector2(left,height-60),text,24,paper)
 	if game.task or traveling:
-		label(Vector2(box.end.x-166,height-69),title,24,gold,true)
+		label(Vector2(width-147,height-61),title,24,gold,true)
 	else:
-		button(tip.id,title,box.end.x-314,height-111,291,true)
+		button(tip.id,title,width-284,height-101,246,true)
 
 func lesson_preview():
 	var tip:=Lesson.guide(s)
 	panel(Rect2(middle-104,97,208,48),shade,22)
 	label(Vector2(middle,129),"第一关   ·   选址",22,gold,true)
-	panel(Rect2(middle-500,height-124,1000,102),ink,20)
-	label(Vector2(middle-470,height-65),tip.tip,23,paper)
-	button(tip.id,tip.title,middle+222,height-105,252,true)
+	panel(Rect2(24,height-119,width-48,100),ink,20)
+	label(Vector2(54,height-60),tip.tip,23,paper)
+	button(tip.id,tip.title,width-284,height-101,246,true)
 	button("back","取消",24,112,144)
 	icon_key("pause","pause",width-55)
 
@@ -215,10 +223,26 @@ func field():
 		focus=""
 	var alarm:String=game.warning()
 	if alarm: focus=alarm
+	var urgent:bool=alarm!="" and not alarm.begins_with("已背风")
+	var live_rate:float=s.outside_rate("walk" if game.direction!=Vector2.ZERO else ("work" if game.task=="build" else game.task))
+	if s.warmth<=cfg.critical or live_rate>=cfg.rapid_loss:
+		# Subtle low-cost screen-edge frost/cold warning pulse legible even when muted.
+		var pulse:=0.16+0.10*sin(game.valley.time*3.6)
+		var edge_col:=Color(0.95,0.34,0.22,pulse) if s.warmth<=cfg.critical else Color(0.56,0.83,1.0,pulse*0.85)
+		var band:=14.0
+		draw_rect(Rect2(0,0,width,band),edge_col)
+		draw_rect(Rect2(0,height-band,width,band),edge_col)
+		draw_rect(Rect2(0,band,band,height-band*2),edge_col)
+		draw_rect(Rect2(width-band,band,band,height-band*2),edge_col)
 	if focus and (game.direction==Vector2.ZERO or alarm):
-		var w := font.get_string_size(focus,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+40
-		panel(Rect2(middle-w/2,29,w,49),glass,26)
-		label(Vector2(middle,61),focus,21,alert if alarm and not alarm.begins_with("已背风") else paper,true)
+		var shown:String=("!  "+focus) if urgent else focus
+		var w := font.get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+44
+		if urgent:
+			panel(Rect2(middle-w/2,27,w,52),Color("291418f2"),26,Color("ff734a"),2)
+			label(Vector2(middle,60),shown,21,Color("ffd4bf"),true)
+		else:
+			panel(Rect2(middle-w/2,29,w,49),glass,26)
+			label(Vector2(middle,61),shown,21,paper,true)
 	if s.site>=0 and not s.at_camp():
 		pin(s.center(),Sim.NAMES[s.site],gold,3.32 if s.site==1 else 2.12)
 	if s.site<0:
@@ -272,25 +296,25 @@ func field():
 		"build": primary = s.step_name()+"  %d分" % s.duration(s.minute,s.stage)
 		"unload": primary = "卸下材料"
 		"bed": primary = "查看铺位"
-	button(id,primary,width-276,height-91,250,true)
+	button(id,primary,width-270,height-91,246,true)
 	var secondary:bool=id=="collect" and s.stage<5 and not s.at_camp()
 	if s.site<0 and id!="preview":
-		button("preview" if id=="collect" else "place","修建",width-414,height-91,123)
+		button("preview" if id=="collect" else "place","修建",width-412,height-91,124)
 		secondary=true
-		if id=="collect": button("survey","探雪",width-414,height-169,123)
-	elif secondary: button("survey","探雪",width-414,height-91,123)
+		if id=="collect": button("survey","探雪",width-412,height-172,124)
+	elif secondary: button("survey","探雪",width-412,height-91,124)
 	if s.at_camp():
 		if id=="collect":
 			var also:="unload" if s.pack!=Vector3i.ZERO else ("bed" if s.stage==5 else "build")
-			button(also,{"bed":"查看铺位","unload":"卸下材料","build":"继续施工"}[also],width-264,height-236,238)
+			button(also,{"bed":"查看铺位","unload":"卸下材料","build":"继续施工"}[also],width-270,height-248,246)
 		if s.stage<5:
 			var cost:=Sim.items(s.cost_at(s.stage))
 			var need:=Sim.items((s.cost_at(s.stage)-s.pile-s.pack).max(Vector3i.ZERO))
 			var hint:="缺 "+need if need else ("消耗 "+cost if cost else "无需材料")
-			panel(Rect2(width-276,height-160,250,58),glass,14)
-			label(Vector2(width-151,height-136),hint,18,gold if need else paper,true)
+			panel(Rect2(width-270,height-164,246,58),glass,14)
+			label(Vector2(width-147,height-140),hint,18,gold if need else paper,true)
 			for step in 5:
-				draw_rect(Rect2(width-259+step*44,height-122,39,5),gold if step<s.stage else (frost if step==s.stage else rim))
+				draw_rect(Rect2(width-254+step*44,height-126,39,5),gold if step<s.stage else (frost if step==s.stage else rim))
 		camp_actions()
 	else:
 		var pit:Vector2=s.nearest_fire()

@@ -1,9 +1,37 @@
 extends "res://brush.gd"
 ## Procedural snow, timberline, loose stones, and foraging sites.
 var powder:=ShaderMaterial.new()
+var crag_mat:=ShaderMaterial.new()
+var grains_tex:ImageTexture
 var occlusion:PackedFloat32Array
 const SIDE:=353
 const STEP:=0.68 # Mesh sample spacing, including the valley rim.
+
+func load_glb_mesh(path:String) -> Mesh:
+	var scene:PackedScene=load(path)
+	var inst:Node=scene.instantiate()
+	var found:MeshInstance3D=null
+	for child in inst.find_children("*","MeshInstance3D",true,false):
+		found=child
+		break
+	var mesh:Mesh=found.mesh if found else null
+	inst.free()
+	return mesh
+
+func make_grains():
+	var tex:=Image.create(256,256,false,Image.FORMAT_RGB8)
+	# Three independent scales in one sampler, no external texture dependencies.
+	var noise:=FastNoiseLite.new()
+	noise.seed=cfg.map_seed
+	noise.frequency=0.088
+	var a:=noise.get_seamless_image(256,256)
+	noise.frequency=0.22
+	var b:=noise.get_seamless_image(256,256)
+	for y in 256:
+		for x in 256:
+			tex.set_pixel(x,y,Color(a.get_pixel(x,y).r,b.get_pixel(x,y).r,rng.randf()))
+	tex.generate_mipmaps()
+	grains_tex=ImageTexture.create_from_image(tex)
 
 func shade(p:Vector3,rx:float,rz:float,weight:float):
 	var u:=p.x/STEP+floori(SIDE/2.0)
@@ -47,20 +75,8 @@ func snowfield():
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	ground.mesh=mesh
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tex:=Image.create(256,256,false,Image.FORMAT_RGB8)
-	# Three independent scales in one sampler, no external texture dependencies.
-	var noise:=FastNoiseLite.new()
-	noise.seed=cfg.map_seed
-	noise.frequency=0.088
-	var a:=noise.get_seamless_image(256,256)
-	noise.frequency=0.22
-	var b:=noise.get_seamless_image(256,256)
-	for y in 256:
-		for x in 256:
-			tex.set_pixel(x,y,Color(a.get_pixel(x,y).r,b.get_pixel(x,y).r,rng.randf()))
-	tex.generate_mipmaps()
 	powder.shader=preload("res://powder.gdshader")
-	powder.set_shader_parameter("grains",ImageTexture.create_from_image(tex))
+	powder.set_shader_parameter("grains",grains_tex)
 	powder.set_shader_parameter("slope",cfg.camps[1])
 	ground.material_override=powder
 	v.add_child(ground)
@@ -98,6 +114,11 @@ func pine(variant:int)->ArrayMesh:
 	return mesh
 
 func grove():
+	var near_spruces:Array[Mesh]=[
+		load_glb_mesh("res://assets/models/spruce_near_A.glb"),
+		load_glb_mesh("res://assets/models/spruce_near_B.glb"),
+		load_glb_mesh("res://assets/models/spruce_near_C.glb"),
+	]
 	for i in 6: v.tree_meshes.append(pine(i))
 	# Outside the clearing the same silhouette needs fewer small twigs.
 	for i in 3:
@@ -130,11 +151,17 @@ func grove():
 				if p.distance_to(item[0])<2.25: clear=true
 			if clear or (absf(p.x)<2.0 and p.y>0 and p.y<18): continue
 		var tree:=MeshInstance3D.new()
-		tree.mesh=v.tree_meshes[i%6 if p.length()<13.0 else (6+i%3)]
-		tree.material_override=v.vertex_mat
+		var near_ring:bool=p.length()<13.0 and (i%6)!=5
+		if near_ring:
+			tree.mesh=near_spruces[i%3]
+			tree.material_override=v.glb_mat
+			tree.rotation.y=rand(-0.58,0.58)
+		else:
+			tree.mesh=v.tree_meshes[i%6 if p.length()<13.0 else (6+i%3)]
+			tree.material_override=v.vertex_mat
+			tree.rotation.y=rand(0,TAU)
 		tree.position=v.world(p)
-		tree.rotation.y=rand(0,TAU)
-		var size:=rand(0.65,1.37) if i>=edge.size() else rand(0.51,0.93)
+		var size:=rand(0.65,1.37) if i>=edge.size() else rand(0.56,0.96)
 		tree.scale=Vector3.ONE*size
 		v.add_child(tree)
 		v.trees.append(tree)
@@ -155,21 +182,42 @@ func grove():
 				v.limb(start,start+dir(k*2.4)*0.36+U*rand(0.2,0.56),0.035,0.009,BARK)
 
 func crags():
-	for ridge in cfg.rocks:
+	var rock_meshes:Array[Mesh]=[
+		load_glb_mesh("res://assets/models/rock_outcrop_A.glb"),
+		load_glb_mesh("res://assets/models/rock_outcrop_B.glb"),
+		load_glb_mesh("res://assets/models/rock_outcrop_C.glb"),
+	]
+	crag_mat.shader=preload("res://crag.gdshader")
+	crag_mat.set_shader_parameter("grains",grains_tex)
+	crag_mat.set_shader_parameter("wind_dir",-cfg.wind_from.normalized())
+	var buckets:Array=[[],[],[]]
+	for idx in cfg.rocks.size():
+		var ridge:Vector2=cfg.rocks[idx]
 		var center:Vector3=v.world(ridge)
-		shade(center,3.65,2.39,0.72)
-		for j in 21:
-			var d:=sqrt(rng.randf())
-			var p:=point(center+dir(rand(0,TAU))*Vector3(2.36,1,1.46)*d)
-			var radius:float=lerpf(1.51,0.25,d)*rand(0.61,1.31)
-			if j==0: radius=1.29
-			var r:=Vector3(radius,radius*rand(0.49,1.35),radius*rand(0.52,0.85))
-			var col:=Color("353743").lerp(Color("69646b"),rng.randf())
-			lump(p,r,col,7,0.27,0.19)
-			lump(p+U*r.y*0.78-X*r.x*0.06,r*Vector3(0.83,0.37,0.9),WHITE,8,0.27)
-			if j%2==0:
-				lump(p+X*r.x*0.76,r*Vector3(1.06,0.39,0.86),WHITE)
-			shade(p,r.x*1.9,r.z*1.8,0.58)
+		shade(center,3.65,2.39,0.78)
+		# Compose each outcrop cluster from 1 hero crag + 3 grounded shoulder slabs (3 draw calls total via MultiMesh).
+		for j in 4:
+			var ang:=rand(0,TAU)
+			var dist:=0.0 if j==0 else rand(0.85,1.85)
+			var p:=point(center+dir(ang)*Vector3(dist*1.15,1.0,dist*0.82))
+			var sx:=rand(1.38,1.76) if j==0 else rand(0.68,1.16)
+			var sy:=sx*rand(0.92,1.28) if j==0 else sx*rand(0.62,1.05)
+			var sz:=sx*rand(0.82,1.14)
+			var rot:=Basis(Vector3.UP,rand(0,TAU))*Basis.from_scale(Vector3(sx,sy,sz))
+			var xf:=Transform3D(rot,p-U*0.08)
+			buckets[(idx+j)%3].append(xf)
+			shade(p,sx*1.55,sz*1.45,0.62)
+	for b in 3:
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=rock_meshes[b]
+		mm.instance_count=buckets[b].size()
+		for k in buckets[b].size():
+			mm.set_instance_transform(k,buckets[b][k])
+		var inst:=MultiMeshInstance3D.new()
+		inst.multimesh=mm
+		inst.material_override=crag_mat
+		v.add_child(inst)
 	for i in 93:
 		var p:Vector3=v.world(Vector2(rand(-15,15),rand(-11,9)))
 		if absf(p.x)<7.5 and p.z>-2.4: continue
@@ -184,6 +232,10 @@ func crags():
 	v.finish(v)
 
 func gatherables():
+	var log_meshes:Array[Mesh]=[
+		load_glb_mesh("res://assets/models/fallen_log_A.glb"),
+		load_glb_mesh("res://assets/models/fallen_log_B.glb"),
+	]
 	for index in cfg.resources.size():
 		var item:Array=cfg.resources[index]
 		var p:Vector3=v.world(item[0])
@@ -214,21 +266,20 @@ func gatherables():
 						v.limb(a,b,0.052,0.022,BARK)
 						v.limb(a.lerp(b,0.42),b+dir(j)*0.37+U*0.08,0.028,0.007,BARK)
 				else:
-					var axis:=dir(rand(0,TAU))
-					var a:=point(p-axis*1.25)+U*0.13
-					var b:=point(p+axis*1.65)+U*0.17
-					var fork:=a.lerp(b,0.62)
-					v.limb(a,fork,0.23,0.14,BARK)
-					v.limb(fork,b,0.15,0.058,BARK)
-					v.limb(fork,b+axis.cross(U)*0.59+U*0.16,0.09,0.016,BARK)
-					for k in (10 if index in cfg.rich_yields else 5):
-						var tip:=a+dir(k*2.4)*rand(0.29,0.7)+U*rand(0.06,0.67)
-						v.limb(a,tip,0.076,0.014,BARK)
-					for j in 12:
-						var base:=a.lerp(b,rand(0.05,0.92))
-						var end:=base+dir(j*2.4)*rand(0.28,0.8)+U*rand(0.12,0.43)
-						v.limb(base,end,0.056,0.017,BARK,true)
-						v.limb(base.lerp(end,0.62),end+Z*0.2+U*0.08,0.026,0.007,BARK)
+					var log_node:=MeshInstance3D.new()
+					log_node.mesh=log_meshes[index%2]
+					log_node.material_override=v.glb_mat
+					var yaw_ang:=rand(0,TAU)
+					var axis_v:=dir(yaw_ang)
+					var slope_y:=point(p+axis_v*1.1).y-point(p-axis_v*1.1).y
+					var pitch_ang:=clampf(atan2(slope_y,2.2),-0.26,0.26)
+					log_node.position=p-U*0.04
+					log_node.rotation=Vector3(0,yaw_ang,pitch_ang)
+					var sc:=1.12 if index in cfg.rich_yields else 0.96
+					log_node.scale=Vector3.ONE*sc
+					v.add_child(log_node)
+					v.supplies.append(log_node)
+					continue
 			1:
 				for j in (78 if index in cfg.rich_yields else 44):
 					var d:=dir(j*2.4)
@@ -259,6 +310,7 @@ func gatherables():
 func build():
 	occlusion.resize(SIDE*SIDE)
 	occlusion.fill(1.0)
+	make_grains()
 	grove()
 	crags()
 	gatherables()

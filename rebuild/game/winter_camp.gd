@@ -137,14 +137,27 @@ func exterior(s,stage:int):
 	var root:Node3D=v.shelter
 	earthworks(root,cave,stage)
 	if cave and stage==5:
-		# Dark tunnel recess, low continuous sill leading out onto the actual slope.
-		lump(Vector3(0,0.45,1.55),Vector3(0.68,0.72,0.12),Color("132338"),12)
+		# Deepened dark tunnel portal right inside the arch brow + recessed blue-ice inner ring + flanking spoil berms.
+		lump(Vector3(0,0.48,1.76),Vector3(0.64,0.70,0.14),Color("0d1829"),12)
+		lump(Vector3(0,0.44,1.90),Vector3(0.54,0.58,0.10),Color("15263d"),10)
 		for j in 16:
 			var a:=PI*j/16.0
 			var b:=PI*(j+1)/16.0
-			var start:=Vector3(cos(a)*0.71,0.36+sin(a)*0.76,2.01-sin(a)*0.19)
-			var end:=Vector3(cos(b)*0.71,0.36+sin(b)*0.76,2.01-sin(b)*0.19)
-			v.limb(start,end,0.15,0.15,WHITE)
+			var start:=Vector3(cos(a)*0.76,0.34+sin(a)*0.82,2.08-sin(a)*0.12)
+			var end:=Vector3(cos(b)*0.76,0.34+sin(b)*0.82,2.08-sin(b)*0.12)
+			v.limb(start,end,0.16,0.16,WHITE)
+			var inner_a:=Vector3(cos(a)*0.62,0.32+sin(a)*0.68,1.98-sin(a)*0.10)
+			var inner_b:=Vector3(cos(b)*0.62,0.32+sin(b)*0.68,1.98-sin(b)*0.10)
+			v.limb(inner_a,inner_b,0.08,0.08,Color("5e7d9b"))
+		# Asymmetric packed spoil berms & threshold pine twigs so doorway is readable at wide distance.
+		for side:float in [-1.0, 1.0]:
+			var bx:float=side*1.08
+			var bp:=Vector3(bx,0.0,2.50+side*0.18)
+			bp.y=point(root.to_global(bp)).y-root.position.y
+			lump(bp+U*0.16,Vector3(0.46,0.30,0.76),WHITE,7,side*0.18)
+			lump(bp+Vector3(side*0.28,0.08,0.48),Vector3(0.34,0.20,0.40),Color("d5e4f2"),6)
+		bough(Vector3(0.46,0.05,2.24),Vector3(-0.34,0.04,0.46),0.14,false)
+		bough(Vector3(-0.42,0.05,2.36),Vector3(0.28,0.03,0.38),0.13,false)
 	# The bedding stays visible in the working cut until the final roof is packed.
 	if 3<=stage and stage<5:
 		var bed:=Vector3(-0.38,0.50 if cave else 0.19,-1.53)

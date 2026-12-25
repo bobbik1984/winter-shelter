@@ -377,8 +377,16 @@ def cave(raised):
         parts += gear_parts(-1.05, 0.65, 70.0)
         # 第 5 阶段：入口挡风的雪砖
         parts.append(Part("doorblock", lambda: lumpy(bm_box((0.32, 0.32, 2.75), (0.5, 0.64, 0.32), 0.05), 0.02, 4.0, 9), "Snow", (5, 5)))
-    # 通风管（第 4 阶段）+ 第二根（只在 vent_count >= 2 时显示，见 shelter_site.gd）
-    parts.append(Part("vent", lambda: bm_cyl((0, 1.84 if raised else 1.39, 0.1), (0, 2.78 if raised else 2.30, 0.1), 0.045, 0.045, 10), "Metal", (4, 5)))
+    # 通风管（第 4 阶段）+ 醒目防雪帽 + 第二根（只在 vent_count >= 2 时显示，见 shelter_site.gd）
+    parts.append(Part("vent", lambda: bm_cyl((0, 1.84 if raised else 1.39, 0.1), (0, 2.86 if raised else 2.34, 0.1), 0.048, 0.045, 10), "Metal", (4, 5)))
+    if raised:
+        # Sculpted overhanging snow brow arch cleanly framing the dark tunnel doorway (never plugging it!).
+        parts.append(Part("brow", lambda: merge(
+            lambda: lumpy(bm_ell((0.0, 1.24, 2.04), (0.86, 0.24, 0.38), 14, 8), 0.04, 2.8, 31),
+            lambda: lumpy(bm_ell((-0.88, 0.54, 2.08), (0.28, 0.56, 0.42), 12, 8), 0.04, 2.8, 32),
+            lambda: lumpy(bm_ell((0.88, 0.52, 2.06), (0.28, 0.54, 0.40), 12, 8), 0.04, 2.8, 33),
+        )(), "Snow", (5, 5), sec=False, cut="none"))
+        parts.append(Part("ventcap", lambda: bm_cyl((0, 2.82, 0.1), (0, 2.94, 0.1), 0.088, 0.068, 10), "Bag", (4, 5), sec=False, cut="none"))
     parts.append(Part("vent2", lambda: bm_cyl((-0.55, 0.9, -0.8), (-0.55, 2.62 if raised else 2.18, -0.8), 0.045, 0.045, 10), "Metal", (4, 5), sec=False,
                       cutters=[]))
     parts.append(Part("offcuts", merge(bough_clump((1.15, 0.08, 2.3), 0.9, (1, 0, 0.4)), bough_clump((1.3, 0.14, 2.0), 0.8, (0.6, 0, -1))), "Bough", (3, 5), sec=False, cut="none"))
@@ -650,20 +658,54 @@ def fallen_log():
     as a round log; ribs lean on both sides, thatch, bed inside, snow banked on the windward (-X) side."""
     parts = []
     lx = -0.27
-    parts.append(Part("log", lambda: bm_cyl((lx, 1.47, -2.3), (lx, 1.53, 2.7), 0.23, 0.18, 16), "Wood", (1, 5)))
-    parts.append(Part("rootplate", lambda: lumpy(bm_ell((lx, 1.0, -2.48), (0.75, 0.85, 0.18), 16, 8), 0.06, 3.0, 61), "Wood", (1, 5)))
-    # The root plate fans into the snow behind the trunk. A surviving fork
-    # supports the other end so the ridge reads as a fallen tree before roofing.
+    # Multi-segment gnarled trunk with subtle natural bow & bark relief (keeps exact shelter clearance).
+    def gnarled_log():
+        segs = [
+            ((lx - 0.02, 1.44, -2.35), (lx - 0.04, 1.47, -0.95), 0.26, 0.23),
+            ((lx - 0.04, 1.47, -0.95), (lx - 0.01, 1.52, 0.65), 0.23, 0.205),
+            ((lx - 0.01, 1.52, 0.65), (lx + 0.02, 1.54, 2.05), 0.205, 0.18),
+            ((lx + 0.02, 1.54, 2.05), (lx + 0.06, 1.48, 2.82), 0.18, 0.12),
+        ]
+        bm = merge(*[lambda a=a, b=b, r1=r1, r2=r2: bm_cyl(a, b, r1, r2, 12) for a, b, r1, r2 in segs])()
+        return lumpy(bm, 0.024, 3.2, 59)
+    parts.append(Part("log", gnarled_log, "Wood", (1, 5)))
+    # Multi-lobe irregular earthy rootball instead of a flat pancake disc.
+    def rootball():
+        return merge(
+            lambda: lumpy(bm_ell((lx, 0.96, -2.52), (0.68, 0.86, 0.29), 12, 7), 0.12, 2.8, 61),
+            lambda: lumpy(bm_ell((lx - 0.36, 0.64, -2.62), (0.46, 0.56, 0.26), 10, 6), 0.10, 3.1, 62),
+            lambda: lumpy(bm_ell((lx + 0.34, 0.78, -2.58), (0.42, 0.52, 0.24), 10, 6), 0.09, 3.1, 63),
+        )()
+    parts.append(Part("rootplate", rootball, "Wood", (1, 5)))
+    parts.append(Part("rootsnow", lambda: merge(
+        lambda: lumpy(bm_ell((lx - 0.06, 1.46, -2.55), (0.58, 0.26, 0.28), 10, 6), 0.06, 3.2, 67),
+        lambda: lumpy(bm_ell((lx - 0.02, 1.69, -1.25), (0.17, 0.09, 0.85), 10, 5), 0.025, 3.4, 68),
+        lambda: lumpy(bm_ell((lx + 0.01, 1.72, 0.72), (0.15, 0.08, 0.92), 10, 5), 0.025, 3.4, 69),
+    )(), "Snow", (1, 5), sec=False, cut="none"))
+    # Tangled crooked roots fanning into the snow + supporting forked limb at the crown end.
     roots = []
-    for i, sign in enumerate([-1, 1, -1, 1, -1]):
-        start = (lx + sign * 0.18, 0.53 + i * 0.17, -2.52)
-        joint = (lx + sign * (0.55 + 0.08 * i), 0.22 + i * 0.12, -2.74)
-        toe = (joint[0] + sign * 0.32, -0.09 + i * 0.10, -2.90 - 0.09 * i)
-        roots.extend([lambda a=start, b=joint: bm_cyl(a, b, 0.13, 0.075, 7),
-                      lambda a=joint, b=toe: bm_cyl(a, b, 0.08, 0.018, 6)])
-    roots.append(lambda: bm_cyl((lx, 1.48, 1.72), (lx + 0.65, -0.09, 1.94), 0.13, 0.095, 8))
+    for i, (sx, sy, sz, jx, jy, jz, tx, ty, tz) in enumerate([
+        (-0.26, 0.42, -2.54, -0.68, 0.16, -2.84, -1.04, -0.14, -3.02),
+        (0.24, 0.56, -2.56, 0.66, 0.24, -2.82, 0.96, -0.10, -2.96),
+        (-0.42, 1.12, -2.52, -0.88, 0.92, -2.82, -1.16, 0.42, -2.98),
+        (0.32, 1.24, -2.54, 0.76, 1.14, -2.76, 1.02, 0.68, -2.92),
+        (-0.08, 1.56, -2.56, -0.28, 1.84, -2.86, -0.44, 1.98, -3.05),
+        (0.18, 0.26, -2.58, 0.48, -0.02, -2.86, 0.74, -0.18, -3.10),
+    ]):
+        a = (lx + sx, sy, sz)
+        b = (lx + jx, jy, jz)
+        c = (lx + tx, ty, tz)
+        roots.extend([lambda a=a, b=b: bm_cyl(a, b, 0.11, 0.062, 6),
+                      lambda a=b, b=c: bm_cyl(a, b, 0.062, 0.018, 5)])
+    # Supporting forked prop limb & crown split at +Z
+    roots.append(lambda: bm_cyl((lx + 0.02, 1.50, 1.72), (lx + 0.42, 0.72, 1.86), 0.125, 0.092, 7))
+    roots.append(lambda: bm_cyl((lx + 0.42, 0.72, 1.86), (lx + 0.68, -0.12, 1.98), 0.092, 0.062, 6))
+    roots.append(lambda: bm_cyl((lx + 0.04, 1.50, 2.25), (lx - 0.36, 1.78, 2.92), 0.085, 0.024, 6))
     parts.append(Part("groundroots", merge(*roots), "Wood", (1, 5), cut="drop"))
-    parts.append(Part("stubs", merge(*[lambda z=z, s=s: bm_cyl((lx, 1.56, z), (lx + s * 0.45, 1.93, z + 0.2), 0.035, 0.02, 6) for z, s in ((-1.2, -1), (0.4, -1), (1.6, -1))]), "Wood", (1, 5)))
+    parts.append(Part("stubs", merge(*[
+        lambda z=z, s=s, dy=dy: bm_cyl((lx, 1.54, z), (lx + s * 0.46, 1.54 + dy, z + 0.24), 0.042, 0.016, 6)
+        for z, s, dy in ((-1.35, -1, 0.34), (-0.35, 1, 0.26), (0.65, -1, 0.38), (1.55, -1, 0.28))
+    ]), "Wood", (1, 5)))
     ribs = []
     for zz in [-1.9 + i * 0.4 for i in range(11)]:
         for sx in (-1, 1):

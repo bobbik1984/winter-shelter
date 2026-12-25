@@ -9,6 +9,7 @@ var sky := Environment.new()
 var hiker = Hiker.new()
 var surface := SurfaceTool.new()
 var vertex_mat := StandardMaterial3D.new()
+var glb_mat := StandardMaterial3D.new()
 var survey_flags:=[]
 var trunks:=[]
 var markers := []
@@ -83,6 +84,10 @@ func prepare():
 	vertex_mat.vertex_color_is_srgb = true
 	vertex_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	vertex_mat.roughness = 1.0
+	glb_mat.vertex_color_use_as_albedo = true
+	glb_mat.vertex_color_is_srgb = false
+	glb_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glb_mat.roughness = 0.94
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var environment := WorldEnvironment.new()
 	environment.environment = sky
@@ -181,13 +186,24 @@ func model(id:int,cut:bool) -> Node3D:
 	for part in obj.find_children("*","MeshInstance3D",true,false):
 		# Exteriors have separate materials, only cutaways carry vertex colours.
 		if cut: part.material_override = mat
+		elif id==1:
+			var key:String=part.name
+			if "brow" in key or "ventcap" in key or "vent" in key:
+				var tone:=vertex_mat.duplicate() as StandardMaterial3D
+				tone.vertex_color_use_as_albedo=false
+				if "ventcap" in key: tone.albedo_color=Color("cf5629")
+				elif "vent" in key: tone.albedo_color=Color("4b5d6e")
+				else: tone.albedo_color=Color("e6f0f8")
+				part.material_override=tone
 		elif id>=2:
 			var tone:=vertex_mat.duplicate() as StandardMaterial3D
+			tone.vertex_color_use_as_albedo=false
 			var key:String=part.name
-			tone.albedo_color=Color("685241")
+			tone.albedo_color=Color("6b5442")
+			if "rootplate" in key: tone.albedo_color=Color("47372d")
+			if "rootsnow" in key or "snow" in key: tone.albedo_color=Color("e3edf4")
 			if "thatch" in key or "roofmat" in key or "weave" in key: tone.albedo_color=Color("425552")
 			if "grass" in key or "lashings" in key: tone.albedo_color=Color("b79c65")
-			if "snow" in key: tone.albedo_color=Color("e3edf4")
 			part.material_override=tone
 	return obj
 
@@ -394,6 +410,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 	sun.look_at(-Vector3(east,maxf(0.08,altitude),-north),Vector3.UP)
 	sun.light_energy *= smoothstep(-0.07,0.08,altitude)
 	land.powder.set_shader_parameter("sunlight",1.0-darkness)
+	if land.crag_mat.shader: land.crag_mat.set_shader_parameter("sunlight",1.0-darkness)
 	var preview:bool=s.phase==Sim.Phase.PREVIEW
 	var field_anchor:=world(s.pos)
 	var walker:Vector2=s.pos

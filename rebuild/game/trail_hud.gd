@@ -27,17 +27,20 @@ func label(at:Vector2, value:String, px:=22, color:=paper, centered:=false):
 	if centered: at.x -= font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x/2
 	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
-func panel(rect:Rect2,color:=ink,r:=12):
-	var key := str([color,r])
+func panel(rect:Rect2,color:=ink,r:=12,border:=Color.TRANSPARENT,border_w:=0):
+	var key := str([color,r,border,border_w])
 	if not boxes.has(key):
 		var box := StyleBoxFlat.new()
 		box.bg_color = color
 		box.set_corner_radius_all(r)
+		if border_w > 0:
+			box.border_color = border
+			box.set_border_width_all(border_w)
 		boxes[key] = box
 	draw_style_box(boxes[key],rect)
 
 func button(id:String,txt:String,x:float,y:float,w:float,primary:=false,disabled:=false):
-	var rect := Rect2(x,y,w,62)
+	var rect := Rect2(x,y,w,64)
 	panel(rect,Color("31424be6") if disabled else (accent if primary else glass),14)
 	var px:=22
 	while px>16 and font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w-24:
@@ -84,8 +87,9 @@ func glyph(name:String,at:Vector2,c:Color,scale_factor:=1.0):
 			stroke([7,-6,12,-6],c)
 			stroke([7,-1,10,-1],c)
 		"water":
-			stroke([0,-12,-7,-1,-8,5,-5,10,0,12,5,10,8,5,7,-1,0,-12],c)
-			stroke([-4,3,-3,6,0,8],c,1.8)
+			# Winter coat silhouette + moisture droplet so players read wet clothes, not thirst.
+			stroke([-12,-3,-7,-11,-3,-8,3,-8,7,-11,12,-3,9,1,6,-1,6,11,-6,11,-6,-1,-9,1,-12,-3],c,2.2)
+			stroke([0,-3,-4,4,-3,8,0,10,3,8,4,4,0,-3],c,2.0)
 		"energy":
 			draw_colored_polygon(PackedVector2Array([Vector2(5,-14),Vector2(-10,2),Vector2(-2,2),Vector2(-5,14),Vector2(10,-3),Vector2(2,-3)]),c)
 		"pack":
@@ -167,6 +171,11 @@ func body(rate:float):
 		for side in [-1,1]: draw_line(tip+Vector2(6*side,-6),tip,alert,2.8,true)
 	gauge(Vector2(196,125),"water",s.wet,frost)
 	gauge(Vector2(257,125),"energy",s.stamina/100.0,moss if s.stamina>=cfg.tired_at else alert)
+	if s.wet>=0.15:
+		var wet_txt:="衣湿 %d%%" % roundi(s.wet*100)
+		var ww:=font.get_string_size(wet_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+24
+		panel(Rect2(300,107,ww,36),shade,18,Color(frost,0.6),1)
+		label(Vector2(300+ww/2.0,131),wet_txt,18,frost,true)
 	if s.phase!=Phase.FIELD: return
 	var load_count:int=s.pack.x+s.pack.y+s.pack.z
 	panel(Rect2(24,164,268,58),shade,30)
