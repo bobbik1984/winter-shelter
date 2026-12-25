@@ -28,6 +28,8 @@ var inside := false
 var seen := ""
 var wind := AudioStreamPlayer.new()
 var snow := CPUParticles3D.new()
+var work_fx := CPUParticles3D.new()
+var work_fx_mat := StandardMaterial3D.new()
 var time := 0.0
 var footprint: ArrayMesh
 var tree_meshes := []
@@ -164,9 +166,45 @@ func prepare():
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flake.material = white
 	snow.mesh = flake
+	# Reusable lightweight one-shot tactile work burst (<= 14 particles).
+	add_child(work_fx)
+	work_fx.one_shot = true
+	work_fx.emitting = false
+	work_fx.explosiveness = 0.88
+	work_fx.amount = 14
+	work_fx.lifetime = 0.55
+	work_fx.direction = Vector3(0,1,0)
+	work_fx.spread = 68.0
+	work_fx.initial_velocity_min = 1.1
+	work_fx.initial_velocity_max = 2.5
+	work_fx.gravity = Vector3(0,-5.4,0)
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.06,0.06,0.06)
+	work_fx_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chip.material = work_fx_mat
+	work_fx.mesh = chip
 	add_child(wind)
 	wind.finished.connect(_loop_wind)
 	air(false)
+
+func burst(at:Vector2,kind:String):
+	if inside: return
+	work_fx.position = world(at)+Vector3.UP*0.36
+	match kind:
+		"wood":
+			work_fx_mat.albedo_color = Color("b68652")
+			work_fx.gravity = Vector3(0,-6.2,0)
+			work_fx.initial_velocity_max = 2.6
+		"spark":
+			work_fx_mat.albedo_color = Color("ffd56e")
+			work_fx.gravity = Vector3(0,1.4,0)
+			work_fx.initial_velocity_max = 1.9
+		_:
+			work_fx_mat.albedo_color = Color("e6f2fc")
+			work_fx.gravity = Vector3(0,-5.0,0)
+			work_fx.initial_velocity_max = 2.2
+	work_fx.restart()
+	work_fx.emitting = true
 
 func _loop_wind():
 	wind.play()
@@ -407,10 +445,19 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var east := -cos(dec)*sin(hour)
 	var north := cos(lat)*sin(dec)-sin(lat)*cos(dec)*cos(hour)
 	var altitude := sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(hour)
-	sun.look_at(-Vector3(east,maxf(0.08,altitude),-north),Vector3.UP)
+	var sun_vec:=Vector3(east,maxf(0.08,altitude),-north).normalized()
+	sun.look_at(-sun_vec,Vector3.UP)
 	sun.light_energy *= smoothstep(-0.07,0.08,altitude)
 	land.powder.set_shader_parameter("sunlight",1.0-darkness)
-	if land.crag_mat.shader: land.crag_mat.set_shader_parameter("sunlight",1.0-darkness)
+	land.powder.set_shader_parameter("evening",evening)
+	land.powder.set_shader_parameter("sun_dir",sun_vec)
+	var wind_blow:Vector2=-s.active_wind().normalized() if s.has_method("active_wind") else -cfg.wind_from.normalized()
+	land.powder.set_shader_parameter("wind_dir",wind_blow)
+	if land.crag_mat.shader:
+		land.crag_mat.set_shader_parameter("sunlight",1.0-darkness)
+		land.crag_mat.set_shader_parameter("wind_dir",wind_blow)
+	if camp.flame_mat:
+		camp.flame_mat.set_shader_parameter("wind_dir",wind_blow)
 	var preview:bool=s.phase==Sim.Phase.PREVIEW
 	var field_anchor:=world(s.pos)
 	var walker:Vector2=s.pos
@@ -428,8 +475,10 @@ func update(s,dt:float,motion:Vector2,action:String):
 	var floor_y:float=shelter.position.y if shelter else 0.0
 	land.powder.set_shader_parameter("dig",Vector4(axis.x,axis.y,floor_y,float(s.site) if s.stage else -1.0))
 	var intensity:=clampf(s.power(s.minute),0.1,1.45)
-	flame.scale.y = intensity*(1+sin(time*18)*0.15)
-	fire.light_energy = intensity*(1.12+darkness*0.95)*(1.0+sin(time*15)*0.08+cos(time*24)*0.055)
+	flame.scale.y = intensity*(1+sin(time*14)*0.11)
+	if camp.flame_mat: camp.flame_mat.set_shader_parameter("intensity",intensity)
+	fire.light_color = Color("d84919").lerp(Color("ff9b34"),clampf(intensity,0.0,1.0))
+	fire.light_energy = intensity*(1.12+darkness*0.95)*(1.0+sin(time*12)*0.07+cos(time*21)*0.045)
 	if inside:
 		camp.light_section(s,darkness)
 		sun.light_energy *= 0.26

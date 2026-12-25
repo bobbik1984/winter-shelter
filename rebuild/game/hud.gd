@@ -19,7 +19,7 @@ func _draw():
 	if game.paused:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("0b1c29bb"))
 		panel(Rect2(middle-330,height/2-167,660,334))
-		label(Vector2(middle,height/2-103),"隔 脊    /    0.9.0-ridge",32,gold,true)
+		label(Vector2(middle,height/2-103),"隔 脊    /    0.9.5-ridge",32,gold,true)
 		label(Vector2(middle,height/2-42),"点地行走，横拖环绕，竖拖远近，左下控制方向",23,paper,true)
 		label(Vector2(middle,height/2+2),"WASD 移动    Q / E 环绕    空格 动手    P 探雪",21,muted,true)
 		label(Vector2(middle,height/2+42),"进入森林将结束练习，重新出发。" if game.lesson else "野外火暖身，门火暖床。越背风，柴越耐烧。",22,muted,true)

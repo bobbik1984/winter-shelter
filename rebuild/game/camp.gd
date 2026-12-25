@@ -282,9 +282,21 @@ func activate(id:String):
 				s.unload()
 				sounds.cue("brush")
 				tell("材料已放在营地")
-			elif id in ["fire","trailfire"] and direction==Vector2.ZERO: tell(s.kindle())
-			elif id=="trailrest": tell(s.trail_action(true))
-			else: tell(s.prepare(id))
+			elif id in ["fire","trailfire"] and direction==Vector2.ZERO:
+				var msg:String=s.kindle()
+				tell(msg)
+				if s.flame()>0 or not s.trail_fires.is_empty():
+					sounds.cue("spark")
+					valley.burst(s.hearth() if s.at_camp() else s.pos,"spark")
+			elif id=="trailrest":
+				tell(s.trail_action(true))
+				sounds.cue("warm")
+				valley.burst(s.pos,"spark")
+			else:
+				tell(s.prepare(id))
+				if id=="pad":
+					sounds.cue("brush")
+					valley.burst(s.center() if s.site>=0 else s.pos,"wood")
 		Phase.PREVIEW:
 			if id=="turn": s.turn()
 			if id=="origin": s.set_layout(s.pos,s.site)
@@ -410,16 +422,27 @@ func field(dt:float):
 		left -= dt
 		if left <= 0:
 			match task:
-				"survey": tell(s.survey())
+				"survey":
+					tell(s.survey())
+					sounds.cue("probe")
+					valley.burst(s.pos,"snow")
 				"build":
 					var prior:int=s.stage
 					tell(s.build())
-					if s.stage>prior: sounds.cue("ready" if s.stage==5 else "brush")
+					if s.stage>prior:
+						sounds.cue("ready" if s.stage==5 else ("dig" if s.site<2 else "wood"))
+						valley.burst(s.center(),"snow" if s.site<2 else "wood")
 				"collect":
-					var chop:bool=s.chopping(s.resource())
+					var idx:int=s.resource()
+					var chop:bool=s.chopping(idx)
+					var at_pt:Vector2=cfg.resources[idx][0] if idx>=0 else s.pos
 					tell(s.collect())
 					sounds.cue("wood" if chop else "brush")
-				"bask","dry","shield","wall","watch": tell(s.prepare(task))
+					valley.burst(at_pt,"wood" if chop else "snow")
+				"bask","dry","shield","wall","watch":
+					tell(s.prepare(task))
+					sounds.cue("warm" if task in ["bask","dry","watch"] else "wood")
+					valley.burst(s.hearth() if task in ["bask","dry","watch"] else s.center(),"spark" if task in ["bask","dry","watch"] else "wood")
 			task = ""
 		return
 	var axis := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),

@@ -6,8 +6,12 @@ uniform vec2 walker;
 uniform vec3 camp;
 uniform vec4 dig; // Door direction, surveyed floor height, site.
 uniform vec2 slope;
+uniform vec2 wind_dir = vec2(1.0, 0.0);
+uniform vec3 sun_dir = vec3(-0.6, 0.35, 0.7);
 uniform float sunlight = 1.0;
+uniform float evening = 0.0;
 uniform sampler2D grains : repeat_enable, filter_linear_mipmap;
+
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 	// Shave through the existing bank at the sill. Blend back to undisturbed snow.
@@ -24,27 +28,43 @@ void vertex() {
 	}
 	wp.y=VERTEX.y;
 }
+
 void fragment(){
 	vec2 p=wp.xz;
-	// Cross-wind fluting, larger patches of compacted blue ice and fine glitter.
-	vec3 a=texture(grains,p*vec2(.019,.044)).rgb-.5;
-	vec3 b=texture(grains,p*vec2(.062,.21)+a.r*.04).rgb-.5;
+	// Wind-aligned sastrugi fluting so snow ripples faithfully track the active wind direction.
+	vec2 wd=normalize(wind_dir);
+	vec2 wp_w=vec2(dot(p,wd), dot(p,vec2(-wd.y,wd.x)));
+	vec3 a=texture(grains,wp_w*vec2(.019,.044)).rgb-.5;
+	vec3 b=texture(grains,wp_w*vec2(.062,.21)+a.r*.04).rgb-.5;
 	vec3 c=texture(grains,p*.69).rgb-.5;
-	float furrow=sin(p.y*6.+p.x*.8+2.6*a.r+1.2*b.g);
-	vec2 bump=vec2(a.r*.10+b.g*.052+c.b*.042, a.g*.15+b.r*.1+c.r*.038+furrow*.042);
+	float furrow=sin(wp_w.y*5.6+wp_w.x*.65+2.6*a.r+1.2*b.g);
+	vec2 local_bump=vec2(a.r*.10+b.g*.052+c.b*.042, a.g*.15+b.r*.1+c.r*.038+furrow*.046);
+	vec2 bump=wd*local_bump.x + vec2(-wd.y,wd.x)*local_bump.y;
 	// Curved wind lips along the natural shoulder above the deep probe.
 	vec2 offset=p-slope;
 	float lip=offset.y+.16*offset.x*offset.x+2.2+a.g*.6;
 	float shelf=exp(-.16*lip*lip-.045*offset.x*offset.x);
 	bump.y+=shelf*(.19+.13*sin(lip*4.+b.r));
+	vec3 world_n=normalize(vec3(bump.x,1.0,bump.y));
 	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
+
+	// Enriched cold-blue contact AO around tree bases, rock feet, hiker, and camp spoil banks.
 	float ao=COLOR.r;
 	vec2 foot=(p-walker)*vec2(1.9,2.45);
-	float shadow=.58*exp(-dot(foot,foot));
-	float bank=1.-smoothstep(camp.z*.54,camp.z*1.36,distance(camp.xy,p));
-	ao*=1.-clamp(shadow+bank*.58,0.,.78);
+	float shadow=.60*exp(-dot(foot,foot));
+	float bank=1.-smoothstep(camp.z*.52,camp.z*1.38,distance(camp.xy,p));
+	ao*=1.-clamp(shadow+bank*.62,0.,.82);
 	float spark=pow(max(0.,c.b*2.),24.)*smoothstep(.05,.48,b.r);
-	vec3 hue=mix(vec3(.31,.47,.69),vec3(.97,.988,1.),ao);
-	ALBEDO=hue*(.97+.052*a.r+.032*b.r+.025*c.g+.011*furrow);
-	EMISSION=rim*(spark*.55*sunlight+.025*ao);
+
+	vec3 shadow_blue=mix(vec3(.24,.40,.65), vec3(.28,.36,.58), evening);
+	vec3 snow_white=mix(vec3(.965,.985,1.), vec3(1.,.95,.90), evening*.38);
+	vec3 hue=mix(shadow_blue, snow_white, smoothstep(0.05, 0.96, ao));
+
+	// Subtle warm grazing sunlight on wind-carved crests without blowing out snow readability.
+	float sun_graze=pow(clamp(dot(world_n, normalize(sun_dir)), 0.0, 1.0), 1.6);
+	vec3 warm_rim=mix(vec3(1.0,.91,.78), vec3(1.0,.72,.46), evening);
+	hue=mix(hue, hue*warm_rim*1.06, sun_graze*sunlight*(0.16+0.26*evening)*ao);
+
+	ALBEDO=hue*(.97+.052*a.r+.032*b.r+.025*c.g+.012*furrow);
+	EMISSION=rim*(spark*.58*sunlight+.024*ao) + warm_rim*(sun_graze*evening*sunlight*0.045*ao);
 }

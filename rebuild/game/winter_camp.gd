@@ -11,55 +11,73 @@ var inner_snow:CPUParticles3D
 var backdrop:MeshInstance3D
 var lamp_glass:MeshInstance3D
 
+var flame_mat:ShaderMaterial
+
 func hearth():
-	# The firelight lives outside the door. Ash, charcoal and wood stay below the glow.
+	# The firelight lives outside the door. Ash, charcoal and glowing coals stay below the flame.
 	for i in 13:
 		var a:=dir(TAU*i/13)*rand(0.38,0.46)
-		lump(a,Vector3(0.12,rand(0.08,0.16),0.12),Color("4d4241"),5)
+		lump(a,Vector3(0.12,rand(0.08,0.16),0.12),Color("463c3c"),5)
 	for i in 7:
 		var axis:=dir(i*2.39)
-		log_piece(axis*0.32,axis*(-0.12)+U*rand(0.14,0.35),0.063)
+		log_piece(axis*0.34,axis*(-0.11)+U*rand(0.14,0.34),0.064)
 	v.finish(v.flame)
-	var hot:=v.vertex_mat.duplicate() as StandardMaterial3D
-	hot.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in 13:
-		var root:=dir(i*2.39)*rand(0.036,0.24)+U*0.13
-		var h:=rand(0.32,0.71)
-		var mid:=root*0.75+U*h*0.52
-		v.limb(root,mid,0.079,0.085,Color("ffe957"))
-		v.limb(mid,mid+U*h*0.69+X*rand(0.02,0.15),0.087,0.002,Color("ff7721"))
-	for i in 17:
-		var p:=dir(i*2.39)*rand(0.14,0.28)+U*0.14
-		v.limb(p,p+U*rand(0.05,0.36)+X*0.036,0.052,0.005,Color("fff7c3"))
-	v.finish(v.flame).material_override=hot
+	# Glowing ember bed at the core of the firepit
+	var coal_mat:=v.vertex_mat.duplicate() as StandardMaterial3D
+	coal_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in 9:
+		var cpos:=dir(i*2.4)*rand(0.04,0.22)+U*0.07
+		lump(cpos,Vector3(0.09,0.048,0.09),Color("d64514").lerp(Color("ff922e"),rand(0,1)),5)
+	v.finish(v.flame).material_override=coal_mat
+	# Sculpted multi-height organic flame tongues (tall central flame + dancing side tongues + bright inner heart).
+	flame_mat=ShaderMaterial.new()
+	flame_mat.shader=preload("res://flame.gdshader")
+	flame_mat.set_shader_parameter("wind_dir",-cfg.wind_from.normalized())
+	for i in 9:
+		var ang:=TAU*i/9.0+rand(-0.22,0.22)
+		var ring_r:=0.05 if i==0 else rand(0.11,0.25)
+		var root:=dir(ang)*ring_r+U*0.11
+		var h:=0.72 if i==0 else (rand(0.46,0.62) if i%2==0 else rand(0.28,0.42))
+		var bulge:=dir(ang)*(ring_r*1.18)+U*(0.11+h*0.44)
+		var tip:=dir(ang)*(ring_r*0.52)+U*(0.11+h)+X*rand(0.03,0.12)
+		v.limb(root,bulge,0.088,0.072,Color("ff6e1a"),false,5)
+		v.limb(bulge,tip,0.072,0.008,Color("ffbc36"),false,5)
+	for i in 6:
+		var ang:=TAU*i/6.0+0.3
+		var p:=dir(ang)*rand(0.03,0.14)+U*0.13
+		var h:=rand(0.24,0.44)
+		v.limb(p,p*0.75+U*(0.13+h*0.52),0.064,0.048,Color("ffe36e"),false,5)
+		v.limb(p*0.75+U*(0.13+h*0.52),p*0.3+U*(0.13+h)+X*0.04,0.048,0.006,Color("fff7be"),false,5)
+	v.finish(v.flame).material_override=flame_mat
 	for cloud in [smoke,sparks]:
 		var mist:bool=cloud==smoke
 		v.flame.add_child(cloud)
 		cloud.position.y=0.66 if mist else 0.28
-		cloud.amount=18 if mist else 32
+		# Strictly bounded mobile particle budget: <= 14 smoke, <= 24 sparks.
+		cloud.amount=14 if mist else 24
 		cloud.direction=Vector3(0.35,1,0)
-		cloud.spread=15
-		cloud.lifetime=2.45 if mist else 1.3
+		cloud.spread=16
+		cloud.lifetime=2.45 if mist else 1.25
 		cloud.preprocess=2.5
 		cloud.initial_velocity_min=0.47
-		cloud.initial_velocity_max=1.24
+		cloud.initial_velocity_max=1.22
 		cloud.gravity=Vector3(0.79,0,0)
 		var dots:=SphereMesh.new()
 		dots.radial_segments=6
 		dots.rings=3
-		dots.radius=0.14 if mist else 0.014
+		dots.radius=0.14 if mist else 0.015
 		dots.height=0.28 if mist else 0.038
-		var mat:=hot.duplicate() as StandardMaterial3D
+		var mat:=coal_mat.duplicate() as StandardMaterial3D
 		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		dots.material=mat
 		cloud.mesh=dots
 		var gradient:=Gradient.new()
-		gradient.colors=PackedColorArray([Color("a1abb512"),Color("d3e2e900")] if mist else [Color("fff898"),Color("ff421500")])
+		gradient.colors=PackedColorArray([Color("a1abb514"),Color("d3e2e900")] if mist else [Color("fff698"),Color("ff4c1800")])
 		cloud.color_ramp=gradient
 		var scale_curve:=Curve.new()
 		scale_curve.max_value=3
 		scale_curve.add_point(Vector2(0,0.6 if mist else 1))
-		scale_curve.add_point(Vector2(1,2.4 if mist else 0.05))
+		scale_curve.add_point(Vector2(1,2.3 if mist else 0.06))
 		cloud.scale_amount_curve=scale_curve
 
 # Cross sections through the piled snow. The outside edge follows this hillside
@@ -333,22 +351,33 @@ func backdrop_world(cave:bool):
 		v.triangle(line[1],line[2],line[3],WHITE)
 		v.triangle(line[0],line[0]-U*2.2,line[2],Color("b0c7df"))
 		v.triangle(line[2],line[0]-U*2.2,line[2]-U*2.2,Color("b0c7df"))
-	# Irregular strata break up the straight edge below the sleeping platform.
-	for i in 6:
-		var a:=Vector3(-0.86,-0.105-i*0.14,-0.24)
-		var shade:=Color("aec8e0").lerp(Color("486183"),i*0.19)
-		lump(a,Vector3(0.94+0.024*i,0.186,7),shade,28,0,0.06)
-		for j in 70:
-			var line:=PackedVector3Array()
-			for k in 2:
-				var z:float=(j+k)*0.2-7.0
-				var q:=Vector3(0.29+0.034*sin(z*4),-0.1-i*0.14+0.038*sin(z*3)+0.016*cos(z*8),z)
-				line.append(q)
-			v.triangle(line[1],line[0],line[1]-U*0.15,shade)
-			v.triangle(line[0],line[0]-U*0.15,line[1]-U*0.15,shade)
-	for j in 51:
-		var p:=Vector3(rand(-0.06,0.09),rand(-0.135,-0.103),rand(-4.7,4.7))
-		lump(p,Vector3(0.18,rand(0.085,0.142),0.31),WHITE,6)
+	# Crisp architectural snow-strata cross-section below the sleeping platform (smooth compacted layers + fine bedding seams).
+	var strata_colors:Array[Color]=[Color("dce9f5"),Color("bfd5ea"),Color("92b2d1"),Color("6284a8"),Color("3b5878")]
+	var strata_heights:Array[float]=[0.02,-0.16,-0.38,-0.64,-0.98,-1.45]
+	for band in strata_colors.size():
+		var top_y:float=strata_heights[band]
+		var bot_y:float=strata_heights[band+1]
+		var col:Color=strata_colors[band]
+		var seam_col:Color=col.darkened(0.14)
+		for j in 36:
+			var z0:float=-7.2+j*0.4
+			var z1:float=z0+0.4
+			var w0:float=0.014*sin(z0*0.95+band*1.3)
+			var w1:float=0.014*sin(z1*0.95+band*1.3)
+			var t0:=Vector3(0.14,top_y+w0,z0)
+			var t1:=Vector3(0.14,top_y+w1,z1)
+			var b0:=Vector3(0.14,bot_y+w0,z0)
+			var b1:=Vector3(0.14,bot_y+w1,z1)
+			if band>0:
+				var s0:=Vector3(0.145,top_y+w0-0.016,z0)
+				var s1:=Vector3(0.145,top_y+w1-0.016,z1)
+				v.triangle(t1,t0,s1,seam_col)
+				v.triangle(t0,s0,s1,seam_col)
+			v.triangle(t1,t0,b1,col)
+			v.triangle(t0,b0,b1,col)
+			if band==0:
+				v.triangle(t0,t1,Vector3(-1.35,top_y+w0,z0),WHITE)
+				v.triangle(t1,Vector3(-1.35,top_y+w1,z1),Vector3(-1.35,top_y+w0,z0),WHITE)
 	v.finish(section)
 	inner_snow=CPUParticles3D.new()
 	section.add_child(inner_snow)
@@ -445,8 +474,10 @@ func light_section(s,darkness:float):
 	lamp.light_energy=1.12+sin(v.time*13)*0.054
 	var strength:float=s.power(s.minute)
 	door_flame.visible=strength>0
-	door_flame.scale.y=maxf(0.1,strength)*(0.64+sin(v.time*17)*0.071)
-	embers.light_energy=strength*(2.67+sin(v.time*14)*0.2)
+	door_flame.scale.y=maxf(0.14,strength)*(0.64+sin(v.time*14)*0.055)
+	if flame_mat: flame_mat.set_shader_parameter("intensity",strength)
+	embers.light_color=Color("d9481a").lerp(Color("ff882e"),clampf(strength,0.0,1.0))
+	embers.light_energy=strength*(2.67+sin(v.time*11)*0.18)
 	bounce.visible=s.heat>0.01
 	bounce.light_energy=(s.heat/cfg.fire_gain)*(0.82+sin(v.time*11)*0.08)
 	var mat:ShaderMaterial=backdrop.mesh.material
