@@ -1,8 +1,16 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-## 《隔脊》0.9.0 → 1.0.0 升级路线 · 2026-12-25 · 施工中
+## 《隔脊》1.0.0-ridge · 2026-12-25 · 已发布并核验公网下载
 
-[GAME] 用户于 2026-12-25 批准《隔脊》从 `0.8.0-ridge`（`25b4a08`）升级至 `1.0.0-ridge` 的四阶段计划（详见 [生产计划](PRODUCTION_PLAN.md)、[视觉规范](VISUAL_LANGUAGE.md)、[核心玩法](CORE_GAMEPLAY.md)）：M1 英雄地物 Blender 换血 + M3 界面防误读防误触（→ `0.9.0-ridge`，`versionCode 11`）→ M2 雪地光影/剖面地层/火焰粒子/劳作手感（→ `0.9.5-ridge`，`versionCode 12`）→ M4 三类气象模板/半夜转向风/随机风向种子/留守次夜/手记里程碑（→ `1.0.0-ridge`，`versionCode 13`）。
+[GAME] 源码 `39739fe`，完整落地 2026-12-25 获批的 `0.9.0 → 1.0.0` 四阶段升级（M1+M3 `88f13bb`、M2 `fa162c6`、M4 `39739fe`）：
+- **M1 英雄地物换血**：便携 Blender 4.2.9 程序化低模替换近景积雪云杉（`spruce_near_A/B/C.glb`，478 tris）、风化折面岩体（`rock_outcrop_A/B/C.glb` + `crag.gdshader`，124 tris，3 次 MultiMesh 批绘覆盖全谷）、横倒木与根盘（`fallen_log_A/B.glb` 364 tris + `FallenLog.glb` 雪帽根盘）及高床雪洞暗腔门檐与通风管帽（`RaisedCave.glb`）。[森林开局](playtests/ridge/100/lesson_forest.png) · [高床洞完工](playtests/ridge/100/far_built.png)。
+- **M3 界面防误读与防误触**：衣湿改「衣物+水滴」组合矢量图标并在 `≥15%` 时浮现 `衣湿 XX%` 标签；营地完工右下动作区隔离右拇指主按钮（`挡风`/`反射墙`/`守火` 移至主按钮左侧，绝不叠压 `查看铺位`）；极冷/快速失温改暖红高亮边框与屏边微霜脉动；教学与自由模式主按钮共享右拇指区域。[烘衣提示](playtests/ridge/100/lesson_dry.png) · [单坡棚动作区](playtests/ridge/100/pine_fire.png) · [极冷告警](playtests/ridge/100/weather_exposed.png)。
+- **M2 光影、剖面地层、火焰与劳作手感**：`powder.gdshader` 接入随真实风向旋转的风蚀雪纹、低角度斜阳暖金边缘与强化冷蓝接触 AO；剖面底边替换为平滑压实冰雪地层切面；篝火升级为多高度有机火舌 + `flame.gdshader` 摇曳 + 发光炭床（火星 ≤24、烟雾 ≤14）；新增探雪/铲雪/点火/烤火 4 组拟音与可复用轻粒子（≤14 粒）。[单坡棚剖面](playtests/ridge/100/pine_bed.png)。
+- **M4 气象变数、转向风、随机种子、留守次夜与规律印记**：开局暂停页支持切换三类气象模板（暴风降雪夜 / 晴冷静夜 -26°C 无堵口 / 02:00 转向 90° 风）与随机风向种子（同图再试保留当前条件）；生还晨报新增「留守次夜」完整承接旧营地、残余库存与已伐挡风枯树后果迎战升级转向暴风雪；随身手记记录 6 项野外规律印记（零数值成长）。[气象与种子](playtests/ridge/100/weather_pause_m4.png) · [随身手记印记](playtests/ridge/100/weather_notes_m4.png) · [晨报留守入口](playtests/ridge/100/bank_report.png)。
+
+[GAME] [下载页](https://test.bobbik.org/winter/download/) · [Android ARM64 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-39739fe.apk)。包名 `org.bobbik.wintershelter.ridge`，versionCode 11。[签名与全量验收](playtests/ridge/100/apk-checks.txt)通过（正式证书 `dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5`，v2/v3 验签通过）。先直传 APK 至 VPS1 核对服务端哈希，再仅替换《隔脊》卡片保留原版 `0.9.4`。本机无登录解析公网真实按钮并[完整回下载](playtests/ridge/100/public.txt)，共 30,134,887 字节（28.74 MB），SHA-256 `88c0f3fc84f86a5f36efea5e90cfa6a1ed55428fce50282f194115096f7cc631`，与签名包逐字节一致。
+
+[TUNE] Windows Godot 4.7.2 与 X1T Godot 4.3 均通过 **705 项逻辑测试**（含三气象、02:00 转向风睡前预测一致性、种子复现与次日修营状态继承）。Windows 844×390 与 1280×576 及 X1T 从最终签名 APK 解包资源在 Godot 4.3 复跑的教学、常规、自由选址/次日修营触控检查（含全帧按钮防重叠/防裁切断言）各通过 **321、2,837、762 项**（0 失败）。Windows Iris Xe 844×390 连续 90 帧稳态基准：教学 **60.0 FPS / GPU 8.96 ms**，自由森林 **60.0 FPS / GPU 10.63 ms**（较 0.8.0 基线 16.31 / 16.50 ms 下降 36%–45%）。X1T 软件渲染只作功能复测，**Android 真机覆盖安装、触感、音质与持续帧率待用户实机验收**。
 
 ## 《隔脊》0.8.0-ridge · 2026-12-17 · 已发布并核验公网下载
 

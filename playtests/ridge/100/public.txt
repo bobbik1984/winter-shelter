@@ -1,0 +1,16 @@
+=== 1. Upload APK first (uncompressed over direct Beijing IP) ===
+=== 2. Verify server APK size and SHA-256 ===
+30134887
+88c0f3fc84f86a5f36efea5e90cfa6a1ed55428fce50282f194115096f7cc631
+SERVER APK VERIFIED 30134887 88c0f3fc84f86a5f36efea5e90cfa6a1ed55428fce50282f194115096f7cc631
+=== 3. Update ONLY the Ridge card in index.html, preserving 0.9.4 ===
+DOWNLOAD PAGE UPDATED
+Anonymous GET https://test.bobbik.org/winter/download/ HTTP 200
+Buttons ['winter-shelter-ridge-39739fe.apk', 'winter-shelter-0f1c587.apk']
+Single HTTPS GET HTTP 200
+https://test.bobbik.org/winter/download/winter-shelter-ridge-39739fe.apk
+1.0.0-ridge (39739fe)
+0.9.4 download retained
+30134887 bytes
+SHA256 88c0f3fc84f86a5f36efea5e90cfa6a1ed55428fce50282f194115096f7cc631
+Public button download matches signed original byte for byte.
