@@ -531,11 +531,13 @@ func update(s,dt:float,motion:Vector2,action:String):
 		hiker.rotation.y=atan2(aim_at.x,aim_at.y)
 	hiker.set_motion(motion.length()*cfg.pace,action=="survey" or (resource>=0 and not chop),action=="build" or chop,"Chop" if chop else "Dig")
 	var gust:float=s.gust_at(s.pos,s.minute)
-	wind.volume_db=lerpf(wind.volume_db,lerpf(-30,-9,s.local_wind(s.pos))+minf(5,Sim.front(s.minute)*4),minf(dt*7,1))
+	var wf:Vector2=s.active_wind()
+	wind.volume_db=lerpf(wind.volume_db,lerpf(-30,-9,clampf(s.local_wind(s.pos)*s.wind_scale(),0.0,1.2))+minf(5,Sim.front(s.minute)*4),minf(dt*7,1))
 	wind.pitch_scale=lerpf(wind.pitch_scale,clampf(0.76+0.27*gust,0.78,1.36),minf(dt*5,1))
-	snow.gravity=Vector3(maxf(0,gust-1)*4,-0.15,0)
-	snow.direction=Vector3(-cfg.wind_from.x*gust,-0.79,-cfg.wind_from.y*gust).normalized()
-	snow.position = field_anchor+Vector3(-6,6,0)
+	snow.gravity=Vector3(-wf.x*maxf(0,gust-1)*4,-0.15,-wf.y*maxf(0,gust-1)*4)
+	snow.direction=Vector3(-wf.x*maxf(0.25,gust),-0.79,-wf.y*maxf(0.25,gust)).normalized()
+	snow.speed_scale=0.45 if s.weather_id==1 else 1.0
+	snow.position = field_anchor+Vector3(wf.x*6,6,wf.y*6)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	follow=lerpf(follow,1.0,smoothstep(cfg.camera_follow_start,cfg.camera_follow_full,s.pos.length()))
 	# Follow the simulated position in both field and preview, never the reference figure.

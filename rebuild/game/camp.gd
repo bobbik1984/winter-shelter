@@ -33,6 +33,18 @@ var stats:=false
 var unlocked:=false
 var lesson:=false
 var offer_lesson:=true
+var weather_id := 0
+var seed_val:int = cfg.map_seed
+var wind_origin:Vector2 = cfg.wind_from
+var milestones:Dictionary = {}
+const MILESTONE_LABELS := {
+	"lee_zero_wake": "背风零冷醒",
+	"reflector_heat": "反射墙回热",
+	"clear_cold": "晴冷夜生还",
+	"wind_shift": "转向风生还",
+	"day2_hold": "两晚留守",
+	"deep_valley": "深谷生还",
+}
 
 func can_practice() -> bool:
 	return not lesson and not task and s.phase==Phase.FIELD and s.minute==cfg.start
@@ -73,7 +85,10 @@ var message_time := 0.0
 
 func _ready():
 	var file:=ConfigFile.new()
-	if file.load(record_file)==OK: unlocked=file.get_value("ridge","deep",false)
+	if file.load(record_file)==OK:
+		unlocked=file.get_value("ridge","deep",false)
+		for k in MILESTONE_LABELS:
+			if file.get_value("milestones",k,false): milestones[k]=true
 	lesson=offer_lesson and Lesson.offer(file)
 	add_child(sounds)
 	add_child(valley)
@@ -194,6 +209,24 @@ func activate(id:String):
 			if id=="guide_walk":
 				depart(s.path_to(tip.point))
 				return
+	if paused and not lesson and s.minute==cfg.start and not task and id in ["weather","reseed","reset_seed"]:
+		if id=="weather":
+			weather_id=(weather_id+1)%cfg.weather_names.size()
+		elif id=="reseed":
+			seed_val=int((seed_val*1103515245+12345)&0x7fffffff)%900000+100000
+			var dirs:Array[Vector2]=[Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]
+			wind_origin=dirs[seed_val%4]
+		elif id=="reset_seed":
+			weather_id=0
+			seed_val=cfg.map_seed
+			wind_origin=cfg.wind_from
+		s=Sim.new(s.deep,weather_id,seed_val,wind_origin)
+		valley.update(s,0,Vector2.ZERO,"")
+		tell(s.weather_brief()+"  ·  种子 #"+str(seed_val))
+		return
+	if not lesson and id=="day2" and s.phase==Phase.REPORT and s.survived() and s.day_num==1:
+		start_day2_run()
+		return
 	if not lesson and id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and s.minute==cfg.start and not task)):
 		paused=false
 		retry(true)
@@ -343,6 +376,29 @@ func reset_input():
 	stick_axis = Vector2.ZERO
 	direction = Vector2.ZERO
 
+func start_day2_run():
+	paused=false
+	map_open=false
+	stats=false
+	details=false
+	saved=false
+	layout_touch=-1
+	task=""
+	slow=0.0
+	night_fraction=0.0
+	step_at=0.0
+	calmer=0.0
+	gust_warning=false
+	risk_key=""
+	reset_input()
+	s.start_day2()
+	for mark in valley.tracks: mark.queue_free()
+	valley.tracks.clear()
+	valley.last_step=Vector2.INF
+	valley.seen=""
+	valley.update(s,0,Vector2.ZERO,"")
+	tell("第 2 日晨 · 留守旧营迎转向暴风雪")
+
 func retry(switch_valley:=false,from_lesson:=false):
 	paused=false
 	map_open=false
@@ -351,11 +407,15 @@ func retry(switch_valley:=false,from_lesson:=false):
 	task=""
 	slow=0.0
 	message_time=0.0
+	if from_lesson or lesson:
+		weather_id=0
+		seed_val=cfg.map_seed
+		wind_origin=cfg.wind_from
 	if switch_valley or from_lesson or lesson: previous={}
 	elif saved:
 		previous = {"site":s.site,"low":s.low,"wakes":s.wakes,"result":s.result,"stage":s.stage,
 			"facing":s.facing,"pad":s.first_padded,"wet":s.wet,"finished":s.finished}
-	s = Sim.new(false if from_lesson else (not s.deep if switch_valley else s.deep))
+	s = Sim.new(false if from_lesson else (not s.deep if switch_valley else s.deep),weather_id,seed_val,wind_origin)
 	saved = false
 	step_at=0.0
 	calmer=0.0
@@ -368,10 +428,11 @@ func retry(switch_valley:=false,from_lesson:=false):
 	for mark in valley.tracks: mark.queue_free()
 	valley.tracks.clear()
 	valley.last_step = Vector2.INF
+	valley.seen=""
 	valley.update(s,0,direction,"")
 	if from_lesson or lesson: return
 	if switch_valley: tell("深入山谷  ·  这次从南坡出发" if s.deep else "回到浅谷")
-	else: tell("回到同一片山谷  ·  风和物资与上次相同")
+	else: tell("回到同一片山谷  ·  "+s.weather_brief())
 
 func record():
 	if saved: return
@@ -389,6 +450,14 @@ func record():
 		sounds.cue("ready")
 		unlocked=true
 		record.set_value("ridge","deep",true)
+		if s.rest_minutes>0 and s.wakes==0: milestones["lee_zero_wake"]=true
+		if s.wall_minutes_hot>0: milestones["reflector_heat"]=true
+		if s.weather_id==1: milestones["clear_cold"]=true
+		if s.weather_id==2: milestones["wind_shift"]=true
+		if s.day_num>=2: milestones["day2_hold"]=true
+		if s.deep: milestones["deep_valley"]=true
+		for k in milestones:
+			record.set_value("milestones",k,true)
 	if s.rest_minutes>0:
 		var key:String = ("深谷" if s.deep else "")+Sim.NAMES[s.site]
 		record.set_value("best",key,maxf(s.low,record.get_value("best",key,0.0)))

@@ -327,7 +327,135 @@ func lesson_checks():
 	s.advance(Sim.cfg.dawn-s.minute)
 	check(s.survived() and s.wakes==0 and not s.flame(),"sleep through the night even after fire is gone")
 
+func weather_and_day2_checks():
+	# 1. Three weather templates: 0=blizzard baseline, 1=clear frigid (-26C, calm, no vent clog), 2=shifting wind.
+	for wid in 3:
+		var s=Sim.new(false,wid,Sim.cfg.map_seed,Vector2.LEFT)
+		check(s.weather_id==wid and s.weather_name()==Sim.cfg.weather_names[wid],"weather template "+str(wid))
+		check(not s.weather_brief().is_empty() and not s.wind_brief().is_empty(),"weather/wind labels present "+str(wid))
+	var blizzard=Sim.new(false,0)
+	var frigid=Sim.new(false,1)
+	var shift=Sim.new(false,2)
+	check(frigid.cold_extra()>blizzard.cold_extra() and frigid.wind_scale()<blizzard.wind_scale(),"frigid is colder and calmer")
+	check(not frigid.has_vent_clog() and blizzard.has_vent_clog() and shift.has_vent_clog(),"vent clog rule per weather")
+	# Verify clear frigid raised cave does NOT clog vent at snow_event while baseline blizzard DOES.
+	for wid in [0,1]:
+		var cave=Sim.new(false,wid)
+		cave.site=1
+		cave.stage=5
+		cave.facing=1
+		cave.padded=true
+		cave.pos=cave.approach()
+		cave.minute=Sim.cfg.snow_event-15
+		cave.prepare("bed")
+		cave.sleep()
+		cave.advance(40)
+		if wid==1: check(not cave.blocked and not cave.vent_due,"clear frigid night has zero snowfall vent clog")
+		else: check(cave.blocked and cave.vent_due,"blizzard clogs cave vent")
+	# 2. Shifting wind: rotates 90 deg at wind_shift_minute, updates exposure & matches bedtime forecast across 02:00.
+	var sw=Sim.new(false,2,Sim.cfg.map_seed,Vector2.LEFT)
+	check(sw.active_wind(Sim.cfg.wind_shift_minute-1)==Vector2.LEFT,"pre-shift west wind")
+	check(sw.active_wind(Sim.cfg.wind_shift_minute)==Vector2.UP,"post-shift north wind")
+	sw.site=0
+	sw.stage=5
+	sw.facing=2 # North-facing doorway: crosswind before shift, direct headwind after 02:00!
+	sw.pos=sw.approach()
+	sw.minute=Sim.cfg.wind_shift_minute-45
+	var exp_before:float=sw.exposure(Sim.cfg.wind_shift_minute-1)
+	var exp_after:float=sw.exposure(Sim.cfg.wind_shift_minute)
+	check(is_equal_approx(exp_before,0.5) and is_equal_approx(exp_after,1.0),"north door becomes direct headwind after west->north shift")
+	sw.prepare("bed")
+	var predicted_wake:int=sw.forecast
+	check(predicted_wake>0,"shifting wind headwind predicts cold wake")
+	sw.sleep()
+	sw.advance(Sim.cfg.dawn-sw.minute)
+	check(sw.wind_shifted,"shift triggered during sleep")
+	check(sw.events.any(func(e): return e.contains("风向转为北风")),"shift logged in event timeline")
+	if sw.phase==Phase.WAKE:
+		check(absi(sw.minute-predicted_wake)<=1,"bedtime forecast matches exact shifting-wind wake minute")
+	# 3. Reproducible custom seeds, cardinal wind origins & copy_state isolation.
+	var seeds:=[123456, 246810, 555777, 888999]
+	var cardinals:=[Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]
+	for idx in seeds.size():
+		var a=Sim.new(false,2,seeds[idx],cardinals[idx])
+		var b=Sim.new(false,2,seeds[idx],cardinals[idx])
+		check(a.stock==b.stock and a.wind_origin==b.wind_origin and a.wind_after==b.wind_after,"reproducible seed "+str(seeds[idx]))
+		check(absf(a.wind_origin.dot(a.wind_after))<0.01,"shifted wind is perpendicular "+str(idx))
+		check(not Sim.wind_label_dir(cardinals[idx]).is_empty() and not Sim.wind_arrow_text(cardinals[idx]).is_empty(),"cardinal label "+str(idx))
+		var cp=a.copy_state()
+		check(cp.weather_id==a.weather_id and cp.seed_val==a.seed_val and cp.wind_origin==a.wind_origin and cp.wind_after==a.wind_after,"copy_state preserves weather and seed "+str(idx))
+		for face in 4:
+			a.site=0
+			a.facing=face
+			check(a.exposure()>=0.0 and a.exposure()<=1.0,"valid exposure "+str([idx,face]))
+			check(a.exposure(Sim.cfg.wind_shift_minute)>=0.0 and a.exposure(Sim.cfg.wind_shift_minute)<=1.0,"valid post-shift exposure "+str([idx,face]))
+			check(not a.wind_brief().is_empty(),"wind brief valid "+str([idx,face]))
+	# Verify shifting wind forecast matches padded vs unpadded bed comparison across 02:00 shift.
+	for wid in 3:
+		var tsim=Sim.new(false,wid,Sim.cfg.map_seed,Vector2.LEFT)
+		tsim.site=0
+		tsim.stage=5
+		tsim.facing=1
+		tsim.pos=tsim.approach()
+		tsim.pile=Vector3i(3,2,1)
+		tsim.kindle()
+		tsim.prepare("bed")
+		check(tsim.pad_option,"pad option available for weather "+str(wid))
+		var pf:int=tsim.pad_forecast
+		tsim.pad_from_bed()
+		check(tsim.forecast==pf and tsim.padded,"pad forecast matches actual for weather "+str(wid))
+		check(tsim.bed_c()<20.0 and tsim.bed_c()>-40.0,"sane bed index for weather "+str(wid))
+	# 4. Day-2 Storm Reinforcement Mode preserves built camp, remaining pile, felled snags & depleted stock.
+	var d1=Sim.new(false,0)
+	var camp:Vector2=Sim.cfg.camps[0]
+	d1.move(camp)
+	d1.survey()
+	d1.preview()
+	d1.facing=1
+	d1.confirm()
+	# Fell windbreak snag #9 on Day 1!
+	d1.move(Sim.cfg.resources[9][0])
+	d1.collect()
+	check(not d1.standing(9),"snag 9 felled on day 1")
+	var stock_after_d1:Array[int]=d1.stock.duplicate()
+	d1.move(camp)
+	d1.pile=Vector3i(5,2,2)
+	for st in 5: d1.build()
+	check(d1.stage==5,"built trench on day 1")
+	d1.prepare("pad")
+	d1.kindle()
+	d1.prepare("dry")
+	d1.prepare("bed")
+	d1.sleep()
+	d1.advance(Sim.cfg.dawn-d1.minute)
+	check(d1.survived(),"survived night 1 cleanly")
+	var pile_end_d1:Vector3i=d1.pile
+	var anchor_d1:Vector2=d1.center()
+	var wind_d1_felled:float=d1.local_wind(camp)
+	d1.start_day2()
+	check(d1.day_num==2 and d1.phase==Phase.FIELD and d1.minute==Sim.cfg.start,"entered day 2 morning")
+	check(d1.site==0 and d1.stage==5 and d1.padded and d1.center()==anchor_d1,"day 2 preserves built shelter and padding")
+	check(d1.pile==pile_end_d1 and d1.stock==stock_after_d1 and not d1.standing(9),"day 2 preserves pile, depleted stock, and felled windbreak snag")
+	check(is_equal_approx(d1.local_wind(camp),wind_d1_felled),"felled windbreak consequence carries into day 2")
+	check(d1.weather_id==2 and d1.cold_extra()>0 and d1.wind_scale()>1.0,"day 2 escalates to shifting blizzard")
+	check(d1.fire_end==0 and d1.heat==0.0 and d1.journey.size()==1,"day 2 resets overnight fire and starts fresh journey")
+	var d2_cp=d1.copy_state()
+	check(d2_cp.day_num==2 and d2_cp.weather_id==2,"copy_state preserves day 2 escalation")
+	# Survive Day 2 by reinforcing & stoking.
+	d1.pile+=Vector3i(4,1,2)
+	d1.kindle()
+	d1.prepare("bed")
+	d1.sleep()
+	for step in 12:
+		d1.advance(2000)
+		if d1.phase==Phase.REPORT: break
+		if d1.blocked: d1.respond("clear")
+		elif d1.pile.x>0 and d1.fire_end: d1.respond("wood")
+		else: d1.respond("warm")
+	check(d1.survived() and d1.day_num==2 and d1.wind_shifted,"survived escalated day 2 shifting storm")
+
 func _initialize():
+	weather_and_day2_checks()
 	lesson_checks()
 	free_checks()
 	comparison_checks()

@@ -239,3 +239,17 @@ extends Resource
 
 ## [TUNE] Drifts near distant supply areas. XY centre, radius, additional snow metres.
 @export var drifts := [Vector4(-21,-7,6.5,2.24),Vector4(20,6,6.0,2.35),Vector4(2,-17,6.0,2.5),Vector4(-60,-16,6.5,2.32),Vector4(57,12,6.3,2.4)]
+
+## [GAME] 1.0 Weather templates: 0=Blizzard/Snowfall (baseline), 1=Clear Frigid (-26C), 2=Shifting Wind.
+## [TUNE] Extra hourly cold loss, wind multiplier, snowfall vent-clog flag (1/0), shift minute (-1 = none).
+@export var weather_names := ["暴风降雪夜", "晴冷静夜", "半夜转向风"]
+@export var weather_notes := ["强阵风 · 夜间降雪易堵通风口", "极寒 -26°C · 微风无降雪，重隔热", "02:00 风向偏转 90° · 留双风向余量"]
+@export var weather_cold := [0.0, 1.45, 0.35]
+@export var weather_wind := [1.0, 0.42, 0.92]
+@export var weather_clog := [true, false, true]
+@export var wind_shift_minute := 1560
+## [TUNE] Day-2 storm reinforcement escalation (preserves built camp, pile and felled trees).
+@export var day2_cold_bonus := 0.75
+@export var day2_wind_boost := 1.22
+@export var day2_min_warmth := 68.0
+@export var day2_min_stamina := 65.0

@@ -195,30 +195,37 @@ func body(rate:float):
 
 func status_sheet():
 	draw_rect(Rect2(Vector2.ZERO,size),veil)
-	var x:=middle-368
-	var y:=height/2-258
-	panel(Rect2(x,y,736,516),ink,30)
-	label(Vector2(x+42,y+62),"随身手记",31,gold)
-	label(Vector2(x+236,y+59),("日落 " + Sim.clock(cfg.sunset)) if s.minute<cfg.sunset else ("黎明 "+Sim.clock(cfg.dawn)),21)
-	button("close","收起",x+570,y+23,130)
+	var x:=middle-384
+	var y:=height/2-286
+	panel(Rect2(x,y,768,572),ink,30)
+	label(Vector2(x+42,y+58),"随身手记",31,gold)
+	var day_tag:="第 %d 日 · " % s.day_num if s.day_num>1 else ""
+	label(Vector2(x+208,y+56),day_tag+s.weather_brief(),20,frost)
+	button("close","收起",x+602,y+21,130)
 	var a:=x+44
-	var b:=x+382
+	var b:=x+396
 	var rate:float=s.outside_rate()
 	var notes:=["保暖已满" if s.warmth>=100 and rate<=0 else "保暖 %d   每小时 %+.1f" % [roundi(s.warmth),-rate],"衣湿 %d%%   %s" % [roundi(s.wet*100),"可烘衣" if s.wet>0 else "干燥"],"体力 %d   %s" % [roundi(s.stamina),"疲惫" if s.stamina<cfg.tired_at else "充足"]]
 	for i in 3:
-		var row:=y+128+i*55
+		var row:=y+122+i*52
 		glyph(["warm","water","energy"][i],Vector2(a+14,row),[gold,frost,moss][i])
-		label(Vector2(a+46,row+8),notes[i],22)
+		label(Vector2(a+46,row+8),notes[i],21)
 		glyph(MATERIAL_ICONS[i],Vector2(b+16,row),[gold,moss,paper][i])
 		label(Vector2(b+46,row+8),"%s   随身 %d   营地 %d" % [Sim.MATERIAL[i],s.pack[i],s.pile[i]],21)
-	draw_line(Vector2(a,y+281),Vector2(x+692,y+281),rim,1.8)
-	label(Vector2(a,y+326),"背包  %d / %d      %s" % [s.pack.x+s.pack.y+s.pack.z,cfg.capacity,s.wind_label(s.pos)],23,gold)
-	label(Vector2(a,y+381),s.fire_name()+("    "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("    铺位 %+.1f°C" % s.bed_c() if s.stage==5 else ""),23)
-	var hint:="停步点修建，在脚下或附近试摆。"
-	if s.site>=0:
-		hint="回工地卸料，带上干柴和桦皮就能生火。"
-		if s.stage==5: hint="门火帮助铺位升温，烘干衣物能减少散热。"
-	label(Vector2(a,y+457),hint,21,muted)
+	draw_line(Vector2(a,y+268),Vector2(x+724,y+268),rim,1.8)
+	label(Vector2(a,y+308),"背包 %d / %d  ·  %s  ·  %s" % [s.pack.x+s.pack.y+s.pack.z,cfg.capacity,s.wind_label(s.pos),("日落 " + Sim.clock(cfg.sunset)) if s.minute<cfg.sunset else ("黎明 "+Sim.clock(cfg.dawn))],21,gold)
+	label(Vector2(a,y+354),s.fire_name()+("  ·  "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("  ·  铺位 %+.1f°C" % s.bed_c() if s.stage==5 else "")+"  ·  种子 #"+str(s.seed_val),20)
+	label(Vector2(a,y+396),cfg.weather_notes[s.weather_id],19,muted)
+	draw_line(Vector2(a,y+418),Vector2(x+724,y+418),rim,1.2)
+	label(Vector2(a,y+448),"野外规律印记（%d / %d）" % [game.milestones.size(),game.MILESTONE_LABELS.size()],19,gold)
+	var keys:Array=game.MILESTONE_LABELS.keys()
+	for idx in keys.size():
+		var k:String=keys[idx]
+		var got:bool=game.milestones.get(k,false)
+		var mx:=a+(idx%3)*232
+		var my:=y+464+(idx/3)*44
+		panel(Rect2(mx,my,218,34),Color("1e3a42ee") if got else Color("172833aa"),12,Color(moss,0.75) if got else Color(rim,0.45),1)
+		label(Vector2(mx+109,my+23),("✓ " if got else "· ")+game.MILESTONE_LABELS[k],17,moss if got else muted,true)
 
 func terrain_chart() -> Texture2D:
 	var key:=Vector2i(game.map_extent())
@@ -244,7 +251,7 @@ func atlas():
 	var center:=chart.get_center()
 	var unit:Vector2=chart.size/(game.map_extent()*2.0)
 	label(Vector2(x+31,y+36),("%s   /   %d × %d 米" % ["深谷" if s.deep else "浅谷",game.map_extent().x*2,game.map_extent().y*2]),21,gold)
-	label(Vector2(x+553,y+36),"北 ↑      西风 →",20,muted)
+	label(Vector2(x+440,y+36),"北 ↑   "+s.wind_brief(),19,frost)
 	draw_texture_rect(terrain_chart(),chart,false)
 	if game.wide:
 		for t in Sim.stands():

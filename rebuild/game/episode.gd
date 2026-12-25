@@ -159,16 +159,129 @@ var boundary:Vector2
 var discovered := {}
 var trail_grid := AStarGrid2D.new()
 var grid_site := -2
+# [GAME] 1.0 Weather template (0=blizzard baseline, 1=clear frigid, 2=shifting wind),
+# reproducible seed, active wind origin, and Day-2 storm reinforcement state.
+var weather_id := 0
+var seed_val:int = cfg.map_seed
+var wind_origin:Vector2 = cfg.wind_from
+var wind_after:Vector2 = cfg.wind_from
+var wind_shifted := false
+var day_num := 1
 
-func _init(far:=false):
+static func wind_label_dir(w:Vector2) -> String:
+	if w.x < -0.5: return "西风"
+	if w.x > 0.5: return "东风"
+	if w.y < -0.5: return "北风"
+	return "南风"
+
+static func wind_arrow_text(w:Vector2) -> String:
+	if w.x < -0.5: return "西风 →"
+	if w.x > 0.5: return "东风 ←"
+	if w.y < -0.5: return "北风 ↓"
+	return "南风 ↑"
+
+func active_wind(at:int = -1) -> Vector2:
+	var t:int = minute if at < 0 else at
+	if weather_id == 2 and t >= cfg.wind_shift_minute:
+		return wind_after
+	return wind_origin
+
+func wind_scale() -> float:
+	var base:float = cfg.weather_wind[weather_id]
+	return base * (cfg.day2_wind_boost if day_num >= 2 else 1.0)
+
+func cold_extra() -> float:
+	var base:float = cfg.weather_cold[weather_id]
+	return base + (cfg.day2_cold_bonus if day_num >= 2 else 0.0)
+
+func has_vent_clog() -> bool:
+	return bool(cfg.weather_clog[weather_id])
+
+func weather_name() -> String:
+	return cfg.weather_names[weather_id]
+
+func weather_brief() -> String:
+	if weather_id == 2:
+		return "%s · %s→%s (%s)" % [weather_name(), wind_label_dir(wind_origin), wind_label_dir(wind_after), clock(cfg.wind_shift_minute)]
+	return "%s · %s" % [weather_name(), wind_label_dir(wind_origin)]
+
+func wind_brief() -> String:
+	var cur := wind_arrow_text(active_wind())
+	if weather_id == 2 and not wind_shifted:
+		return cur + " (" + clock(cfg.wind_shift_minute) + "转" + wind_label_dir(wind_after) + ")"
+	return cur
+
+func _init(far:=false, weather:=0, map_seed_in:=-1, wind_dir_in:=Vector2.ZERO):
 	deep=far
+	weather_id=clampi(weather,0,cfg.weather_names.size()-1)
+	seed_val=cfg.map_seed if map_seed_in<0 else map_seed_in
+	wind_origin=cfg.wind_from if wind_dir_in==Vector2.ZERO else wind_dir_in.normalized()
+	# Shifting wind rotates 90 degrees clockwise (e.g. West -> North).
+	wind_after=Vector2(-wind_origin.y, wind_origin.x).normalized()
 	observe("出发")
 	boundary=cfg.valley_sizes[int(deep)]
 	if deep: pos=cfg.pass_spawn
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
 	for i in cfg.resources.size():
 		var point:Array=cfg.resources[i]
 		var count:int=cfg.sparse_stock.get(i,point[2]) if deep else point[2]
+		if seed_val != cfg.map_seed and count > 2 and i not in cfg.snags:
+			count = maxi(2, count + rng.randi_range(-1, 1))
 		stock.append(count if in_bounds(point[0]) else 0)
+
+func start_day2():
+	# [GAME] Day-2 Storm Reinforcement Mode: preserve built camp, pile, pack, felled snags & depleted stock.
+	var prev_wind:Vector2 = active_wind()
+	day_num = 2
+	weather_id = 2
+	wind_origin = prev_wind
+	wind_after = Vector2(-wind_origin.y, wind_origin.x).normalized()
+	wind_shifted = false
+	breeze.clear()
+	phase = Phase.FIELD
+	minute = cfg.start
+	fraction = 0.0
+	pos = approach() if site >= 0 else (cfg.pass_spawn if deep else cfg.spawn)
+	warmth = maxf(cfg.day2_min_warmth, warmth)
+	stamina = maxf(cfg.day2_min_stamina, stamina)
+	wet = 0.0
+	fire_end = 0
+	hot_until = 0
+	heat = 0.0
+	trail_fires.clear()
+	asleep = 0
+	low = warmth
+	low_time = minute
+	wakes = 0
+	efforts = 0
+	trips = 0
+	rest_minutes = 0
+	watch_time = 0
+	wall_minutes_hot = 0
+	heated_minutes = 0
+	saved_heat = 0.0
+	warmed_outside = 0.0
+	blocked = false
+	vent_due = false
+	wake_reason = ""
+	first_cold = {}
+	last_facts = {}
+	lowest_facts = {}
+	result = ""
+	next_wake = 0
+	rescue_until = 0
+	cold_pending = false
+	cold_fire_out = -1
+	pad_before = ""
+	events.clear()
+	event_minutes.clear()
+	journey.clear()
+	activities.clear()
+	coldest = 0
+	wettest = 0
+	observe("次日晨起")
+	note("第 2 日 · 留守旧营迎转向暴风雪")
 
 # [GAME] Share a deterministic stand layout between rendering, wind and routes.
 static var outer_firs:Array[Vector2]=[]
@@ -375,61 +488,64 @@ func tending() -> bool:
 var breeze := {}
 var watch_time := 0
 
-func shadow(p:Vector2, obstacle:Vector2, shape:Vector3) -> float:
+func shadow(p:Vector2, obstacle:Vector2, shape:Vector3, wdir:=Vector2.ZERO) -> float:
+	var wf:Vector2=active_wind() if wdir==Vector2.ZERO else wdir
 	var delta:=obstacle-p
-	var along:=delta.dot(cfg.wind_from)
+	var along:=delta.dot(wf)
 	if along<=0 or along>=shape.x: return 0
-	return shape.z*(1.0-along/shape.x)*(1.0-smoothstep(0.0,shape.y,absf(delta.cross(cfg.wind_from))))
+	return shape.z*(1.0-along/shape.x)*(1.0-smoothstep(0.0,shape.y,absf(delta.cross(wf))))
 
-func shelter_at(p:Vector2) -> Dictionary:
-	if breeze.has(p): return breeze[p]
+func shelter_at(p:Vector2, at:int = -1) -> Dictionary:
+	var wf:Vector2=active_wind(at)
+	var key:=Vector4(p.x,p.y,wf.x,wf.y)
+	if breeze.has(key): return breeze[key]
 	var rise:=0.0
 	var height:=elevation(p)
 	for i in range(1,cfg.slope_samples+1):
 		var d:float=i*cfg.slope_stride
-		rise=maxf(rise,(elevation(p+cfg.wind_from*d)-height)/(1.0+d))
+		rise=maxf(rise,(elevation(p+wf*d)-height)/(1.0+d))
 	var cover:={"雪坡":minf(1,rise*cfg.slope_shelter),"林木":0.0,"岩堆":0.0,"枯树":0.0}
 	for tree in cfg.forest:
-		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
+		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
 	if outside_core(p):
 		for tree in stands():
 			if tree.distance_squared_to(p)<cfg.fir_shadow.length_squared():
-				cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow))
+				cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
 	for i in cfg.log_sites.size():
 		var root_plate:Vector2=cfg.log_sites[i]-Vector2.DOWN.rotated(-cfg.log_faces[i]*PI/2)*2.5
-		cover["根盘"]=maxf(cover.get("根盘",0.0),shadow(p,root_plate,cfg.root_shadow))
+		cover["根盘"]=maxf(cover.get("根盘",0.0),shadow(p,root_plate,cfg.root_shadow,wf))
 	for rock in cfg.rocks:
-		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow))
+		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow,wf))
 	for i in stock.size():
 		var item:Array=cfg.resources[i]
 		if item[1]==2 and in_bounds(item[0]) and not (deep and cfg.sparse_stock.get(i,-1)==0):
-			cover["林木"]=maxf(cover["林木"],shadow(p,item[0],cfg.birch_shadow))
+			cover["林木"]=maxf(cover["林木"],shadow(p,item[0],cfg.birch_shadow,wf))
 		elif standing(i):
-			cover["枯树"]=maxf(cover["枯树"],shadow(p,item[0],cfg.snag_shadow))
+			cover["枯树"]=maxf(cover["枯树"],shadow(p,item[0],cfg.snag_shadow,wf))
 	var strongest:=0.0
 	var source:="开阔"
 	var strength:=1.0
-	for key in cover:
-		strength*=1.0-cover[key]
-		if cover[key]>strongest:
-			source=key
-			strongest=cover[key]
+	for k in cover:
+		strength*=1.0-cover[k]
+		if cover[k]>strongest:
+			source=k
+			strongest=cover[k]
 	var result_at:={"wind":maxf(cfg.min_wind,strength),"source":source}
-	if breeze.size()>32: breeze.clear()
-	breeze[p]=result_at
+	if breeze.size()>64: breeze.clear()
+	breeze[key]=result_at
 	return result_at
 
-func local_wind(p:Vector2) -> float:
-	return shelter_at(p).wind
+func local_wind(p:Vector2, at:int = -1) -> float:
+	return shelter_at(p, at).wind
 
 func wind_label(p:Vector2) -> String:
 	var cut:=roundi(100*(1-local_wind(p)))
 	return "%s挡风 %d%%" % [shelter_at(p).source,cut] if cut else "迎风开阔"
 
-func wind() -> float:
+func wind(at:int = -1) -> float:
 	var cut:=smoothstep(cfg.trench_min,cfg.trench_max,footing) if site==0 else 0.0
 	var screen:float=cfg.wall_wind_factor if reflector else 1.0
-	return exposure()*local_wind(center())*screen*(1.0-cut*cfg.wind_floor_gain)*(cfg.baffle_factor if shielded else 1.0)
+	return exposure(at)*local_wind(center(),at)*wind_scale()*screen*(1.0-cut*cfg.wind_floor_gain)*(cfg.baffle_factor if shielded else 1.0)
 
 # Fronts advance only on the simulation clock. The night forecast uses exactly this curve.
 static func front(at:int) -> float:
@@ -439,16 +555,16 @@ static func front(at:int) -> float:
 	return 0.0
 
 func gust_at(p:Vector2,at:int) -> float:
-	return local_wind(p)*(1.0+front(at))
+	return local_wind(p,at)*wind_scale()*(1.0+front(at))
 
 func night_weather(at:int) -> float:
-	return wind()*(cfg.gust_chill*front(at)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,at))
+	return wind(at)*(cfg.gust_chill*front(at)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,at))
 
-func fire_wind() -> float:
+func fire_wind(at:int = -1) -> float:
 	var wall:=0.0
 	if stage>=cfg.wall_stage or phase==Phase.PREVIEW:
-		wall=maxf(0,1-2*exposure())*cfg.wall_shelter
-	return local_wind(hearth())*(cfg.wall_wind_factor if reflector else 1.0)*(1.0-wall)*(cfg.baffle_factor if shielded else 1.0)
+		wall=maxf(0,1-2*exposure(at))*cfg.wall_shelter
+	return local_wind(hearth(),at)*wind_scale()*(cfg.wall_wind_factor if reflector else 1.0)*(1.0-wall)*(cfg.baffle_factor if shielded else 1.0)
 
 func burn_span() -> int:
 	return roundi((cfg.extra_log if fire_end else cfg.fire_minutes)*(1.0-fire_wind()*cfg.fuel_wind_cost))
@@ -476,7 +592,7 @@ func state_name() -> String:
 func power(at:int) -> float:
 	if not fire_end: return 0.0
 	if at >= fire_end: return cfg.ember_power if at < fire_end+cfg.ember_minutes else 0.0
-	var yield_factor:float=1.0-fire_wind()*cfg.heat_wind_cost
+	var yield_factor:float=1.0-fire_wind(at)*cfg.heat_wind_cost
 	if at < hot_until: return cfg.blaze_power*yield_factor
 	return yield_factor*(cfg.low_power if fire_end-at <= cfg.low_fire_minutes else 1.0)
 
@@ -492,23 +608,27 @@ func fuel_cost() -> Vector3i:
 # [GAME] A source transfers warmth through the entrance. The high bed is sheltered
 # from direct radiation. Air heats and cools gradually, even while out gathering.
 func target_heat(at:int) -> float:
-	return cfg.fire_gain*power(at)*(cfg.heat_transfer[site]+(cfg.reflected if bonus_wall() and at<fire_end else 0.0))*(1.0-wind()*cfg.wind_leak)
+	return cfg.fire_gain*power(at)*(cfg.heat_transfer[site]+(cfg.reflected if bonus_wall() and at<fire_end else 0.0))*(1.0-wind(at)*cfg.wind_leak)
 
 func next_heat(current:float,at:int) -> float:
 	var target := target_heat(at)
 	return current+(target-current)/(cfg.warm_time if target>current else cfg.cooling_time)
 
 func bed_c() -> float:
-	return cfg.bed_base_c[site]-wind()*cfg.wind_chill+heat/cfg.heat_per_degree
+	return cfg.bed_base_c[site]-cold_extra()*1.6-wind()*cfg.wind_chill+heat/cfg.heat_per_degree
 
 func tick_clock(activity:String):
 	if stage==5: heat=next_heat(heat,minute)
 	if bonus_wall() and flame() and phase==Phase.SLEEP: wall_minutes_hot+=1
 	minute+=1
+	if weather_id==2 and minute>=cfg.wind_shift_minute and not wind_shifted:
+		wind_shifted=true
+		breeze.clear()
+		note("风向转为"+wind_label_dir(wind_after))
 	observe(activity)
 	if minute==fire_end: note("门火转为余烬")
 	if fire_end and minute==fire_end+cfg.ember_minutes: note("余烬熄灭")
-	if stage==5 and site==1 and minute>=cfg.snow_event and not vent_due:
+	if stage==5 and site==1 and has_vent_clog() and minute>=cfg.snow_event and not vent_due:
 		blocked=true
 		vent_due=true
 		note("积雪堵口")
@@ -564,7 +684,7 @@ func trail_action(bask:bool) -> String:
 	return "烧至 %s  ·  只暖火边，不暖铺位" % clock(trail_fires[point])
 
 func outside_rate(action:String="") -> float:
-	var rate:float=cfg.nighttime_loss if minute>=cfg.sunset else cfg.daytime_loss
+	var rate:float=(cfg.nighttime_loss if minute>=cfg.sunset else cfg.daytime_loss)+cold_extra()
 	rate+=wet*cfg.wet_loss+cfg.field_chill*gust_at(pos,minute)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,minute)
 	if action=="walk": rate-=cfg.movement_heat
 	if action in ["work","collect"]: rate-=cfg.effort_heat
@@ -861,10 +981,10 @@ func prepare(action:String) -> String:
 # Rehearse the real action on independent state, including time spent by the fire.
 # Never mutate the player's clock, inventory, history, heat or pending events.
 func copy_state():
-	var trial=get_script().new(deep)
+	var trial=get_script().new(deep,weather_id,seed_val,wind_origin)
 	trial.recording=false
 	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
-			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep"]:
+			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
 		trial.set(key,get(key))
 	trial.stock=stock.duplicate()
 	trial.trail_fires=trail_fires.duplicate()
@@ -888,28 +1008,30 @@ func pad_from_bed():
 	prepare("bed")
 	pad_before=old
 
-func exposure() -> float:
-	return (1.0 + entrance_axis().dot(cfg.wind_from)) / 2.0
+func exposure(at:int = -1) -> float:
+	return (1.0 + entrance_axis().dot(active_wind(at))) / 2.0
 
 func heat_text() -> String:
 	if flame() and bonus_wall(): return "反射回热至 "+clock(fire_end)
 	if flame(): return ("门火间接增温" if site==1 else "开口借热")+"至 "+clock(fire_end)
 	return ("余烬尚温" if power(minute)>0 else "门火已灭") if fire_end else "门外未点火"
 
-# Same minute integration as sleep. Assume no future interventions or new events.
+# Same minute integration as sleep, including dynamic wind shift at wind_shift_minute.
 func forecast_cold() -> int:
 	var reserve:=warmth
 	var stored:=heat
-	var loss:float=facts().rate+heat-night_weather(minute)
-	if reserve<=cfg.wake_at and loss+night_weather(minute)>=stored and minute>=next_wake: return minute
+	var fixed_loss:float=float(cfg.loss[site])+cold_extra()+(0.0 if padded else cfg.ground_loss)+wet*cfg.wet_loss+(cfg.vent_penalty if blocked else 0.0)
+	var first_wind:float=wind(minute)*cfg.wind_loss+night_weather(minute)
+	if reserve<=cfg.wake_at and fixed_loss+first_wind>=stored and minute>=next_wake: return minute
 	for at in range(minute,cfg.dawn-1):
-		reserve=clampf(reserve-(loss+night_weather(at)-stored)/60.0,0,100)
+		var wind_term:float=wind(at)*cfg.wind_loss+night_weather(at)
+		reserve=clampf(reserve-(fixed_loss+wind_term-stored)/60.0,0,100)
 		stored=next_heat(stored,at)
 		if reserve<=cfg.wake_at and at+1>=next_wake: return at+1
 	return -1
 
 func facts() -> Dictionary:
-	var terms := {"基础散热":float(cfg.loss[site]), "薄垫":0.0 if padded else cfg.ground_loss,
+	var terms := {"基础散热":float(cfg.loss[site])+cold_extra(), "薄垫":0.0 if padded else cfg.ground_loss,
 		"湿衣":wet * cfg.wet_loss, "入口受风":wind() * cfg.wind_loss+night_weather(minute),
 		"积雪":cfg.vent_penalty if blocked else 0.0}
 	var rate := 0.0

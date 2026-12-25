@@ -9,10 +9,32 @@ func run():
 	for kind in [2,3,0]:
 		await free_play(kind)
 		if errors: break
-		await click("retry")
-	# Controlled weather check after the unaided routes.
+		if kind==0:
+			expect(game.hud.buttons.has("day2"),"day2 button offered after surviving night 1")
+			await click("day2")
+			expect(game.s.day_num==2 and game.s.stage==5 and game.s.weather_id==2,"entered day 2 storm reinforcement keeping built camp")
+			await capture("day2_morning")
+			game.retry()
+			await frame(4)
+		else:
+			await click("retry")
+	# Controlled weather check + M4 weather/seed & Field Notes check.
 	if not errors:
 		route="weather"
+		await click("pause")
+		await capture("pause_m4")
+		await click("weather")
+		expect(game.s.weather_id==1,"cycle to clear frigid night")
+		await click("weather")
+		expect(game.s.weather_id==2,"cycle to shifting wind night")
+		await click("reseed")
+		expect(game.s.seed_val!=Sim.cfg.map_seed,"roll custom seed")
+		await click("reset_seed")
+		expect(game.s.weather_id==0 and game.s.seed_val==Sim.cfg.map_seed,"reset to standard valley")
+		await click("pause")
+		await click("status")
+		await capture("notes_m4")
+		await click("close")
 		game.message_time=0
 		game.s.minute=Sim.cfg.snow_event
 		game.s.warmth=Sim.cfg.critical+10
