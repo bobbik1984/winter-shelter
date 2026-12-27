@@ -221,3 +221,5 @@ android_v02_20261115:
   scope: "原生 CSV i18n；30 FPS 游玩/15 FPS 菜单；后台冻结与恢复；1024 阴影；隐藏剖面与报告停止重绘；0.2/code 2 正式签名包"
   evidence: "语言 2821 项；全量 15 suites / 4061 assertions PASS；真实窗口手机配置 30/15/15 FPS，后台/恢复及物理 60 Hz PASS；snapshots/power_20261115_*.png"
   limitations: "桌面 CPU 对比通过；Android 真机安装、温度和耗电未验收；渲染后端提示与退出泄漏仍存在"
+
+progress_review: {"accept": "回归复测通过 · 真机 0/4", "note": "1.2.0 六组桌面检查复测通过。首次地图查看断言失败，新存档原脚本 2887 项通过，原因待查。公网 APK 摘要匹配。覆盖安装、操作、帧率温升和真人读图待验。", "revision": "6c56d3e3", "date": "2026-12-27", "evidence": "playtests/progress-audit-20261227.md", "automatic": "passed_with_observations"}
