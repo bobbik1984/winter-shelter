@@ -511,7 +511,37 @@ func snow_checks():
 		c.surface_history.sync(c)
 		check(hot>0 and c.surface_history.sample(c.hearth()).z>hot,"camp pit heat history")
 
+func work_checks():
+	for i in 2:
+		var s=Sim.new()
+		s.move(Sim.cfg.camps[i])
+		s.survey()
+		s.preview()
+		s.confirm()
+		s.pile=Vector3i(4,3,1)
+		s.stamina=Sim.cfg.tired_at+1.0
+		var plan:Dictionary=s.work_plan()
+		var start:int=s.minute
+		var needed:Vector3i=s.remaining()
+		var copy=s.copy_state()
+		for j in 5: copy.build()
+		check(copy.minute==start+plan.minutes,"estimate includes upcoming fatigue")
+		for j in 5:
+			var old_stock:Vector3i=s.pile
+			var price:Vector3i=s.cost_at(j)
+			s.work_minute()
+			var span:int=s.work_span
+			check(s.stage==j and s.step_progress()>0 and s.step_progress()<1,"partial progress")
+			check(s.pile==old_stock-price and s.cost_at(j)==Vector3i.ZERO,"stage paid once")
+			check(s.work_plan().minutes==copy.minute-s.minute,"remaining ETA includes paid part")
+			var paused=s.copy_state()
+			check(paused.step_progress()==s.step_progress() and paused.remaining()==s.remaining(),"paused state retained")
+			for k in range(1,span): s.work_minute()
+			check(s.pile==old_stock-price and s.stage==j+1,"resume no double charge")
+		check(s.pile==Vector3i(4,3,1)-needed and s.finished==copy.finished and s.wet==copy.wet and s.warmth==copy.warmth,"same state with or without interruption")
+
 func _initialize():
+	work_checks()
 	snow_checks()
 	weather_and_day2_checks()
 	lesson_checks()

@@ -51,7 +51,7 @@ static func guide(s) -> Dictionary:
 	if s.pack!=Vector3i.ZERO:
 		return step(3,"unload","卸下材料","把材料放在工地。建造和生火都能直接取用。")
 	if s.stage<5:
-		return step(3,"build",timed(s.step_name(),s.duration(s.minute,s.stage)),WORK[s.stage])
+		return step(3,"build",timed("继续施工" if s.stage or s.work_span else "开始施工",s.work_plan().minutes),WORK[s.stage])
 	if not s.fire_end:
 		return step(4,"fire","点燃门火","在门外生火，火能暖到铺位，也能烘衣。")
 	if s.wet>0 and s.flame()>=cfg.dry_minutes:

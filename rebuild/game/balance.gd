@@ -180,7 +180,8 @@ extends Resource
 @export var pick_minutes := 2
 @export var fell_seconds := 1.28
 @export var chop_seconds := 0.96
-@export var work_seconds := 1.15
+## [TUNE] Game minutes per screen second while building, normal and fast.
+@export var work_speed := Vector2(7.0,14.0)
 @export var gather_seconds := 0.64
 ## [TUNE] Wind shadow length, half width and strength. Not real weather measurements.
 @export var fir_shadow := Vector3(8,2.2,0.57)

@@ -427,19 +427,21 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	if sleeping and not inside: rest(s)
 	if not sleeping and inside: exit_rest()
 	update_trail_fires(s)
-	var darkness := smoothstep(cfg.sunset-25,cfg.sunset+cfg.clear_sky_after,s.minute)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,s.minute))
-	var evening := maxf(1.0-smoothstep(0,128,absf(s.minute-cfg.sunset+26)),smoothstep(cfg.dawn-53,cfg.dawn,s.minute))
+	# The solar clock follows fractional work time between integer simulation ticks.
+	var solar_time:float=s.minute+s.work_part
+	var darkness := smoothstep(cfg.sunset-25,cfg.sunset+cfg.clear_sky_after,solar_time)*(1.0-smoothstep(cfg.dawn-65,cfg.dawn,solar_time))
+	var evening := maxf(1.0-smoothstep(0,128,absf(solar_time-cfg.sunset+26)),smoothstep(cfg.dawn-53,cfg.dawn,solar_time))
 	sky.ambient_light_color = Color("96bae5").lerp(Color("969ece"),evening).lerp(Color("597ab6"),darkness)
 	sky.background_color = Color("d1e1ed").lerp(Color("ffa880"),evening).lerp(Color("476396"),darkness)
 	sky.fog_light_color = sky.background_color
 	sky.tonemap_exposure = 0.79+darkness*0.16
 	sky.ambient_light_energy = 0.56-darkness*0.08
-	fill.light_energy = darkness*(0.36 if inside else 0.21)+smoothstep(cfg.dawn-57,cfg.dawn,s.minute)*0.37
-	fill.light_color=Color("a2d6ff").lerp(Color("ffc480"),smoothstep(cfg.dawn-58,cfg.dawn,s.minute))
+	fill.light_energy = darkness*(0.36 if inside else 0.21)+smoothstep(cfg.dawn-57,cfg.dawn,solar_time)*0.37
+	fill.light_color=Color("a2d6ff").lerp(Color("ffc480"),smoothstep(cfg.dawn-58,cfg.dawn,solar_time))
 	sun.light_color = Color("fff2df").lerp(Color("ffb267"),evening).lerp(Color("99b9ff"),darkness)
 	sun.light_energy = lerpf(0.408+evening*0.375,0.12,darkness)
 	# Horizontal coordinates for astronomical solar time. North lies along -Z.
-	var hour:float = (s.minute-cfg.noon)*TAU/1440.0
+	var hour:float = (solar_time-cfg.noon)*TAU/1440.0
 	var lat := deg_to_rad(cfg.solar_latitude)
 	var dec := deg_to_rad(cfg.solar_declination)
 	var east := -cos(dec)*sin(hour)
@@ -467,6 +469,8 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		walker=s.center()+stand.rotated(-yaw)
 	land.powder.set_shader_parameter("walker",walker)
 	var footprint_center:=Vector3(99,99,1)
+	if s.site in [0,1] and (s.stage==0 or (s.site==1 and s.stage==1)):
+		dig_progress=maxf(dig_progress,smoothstep(0,1,s.step_progress()))
 	if s.site>=0 and (s.stage or dig_progress>0):
 		var anchor:Vector2=s.center()
 		footprint_center=Vector3(anchor.x,anchor.y,cfg.clearance[s.site]+0.66)
@@ -526,6 +530,7 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	var resource:int=s.resource() if action=="collect" else -1
 	var chop:bool=s.chopping(resource)
 	if action=="build" and s.site>=0:
+		chop=s.timber_step(s.stage)
 		var aim_build:Vector2=s.center()-s.pos
 		hiker.rotation.y=atan2(aim_build.x,aim_build.y)
 	if resource>=0:

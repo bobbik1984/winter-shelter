@@ -80,11 +80,9 @@ func free_play(kind:int):
 	expect(s.phase==Phase.FIELD,"confirmed custom layout")
 	if s.phase!=Phase.FIELD: return
 	expect(s.site==kind and s.pack==Vector3i.ZERO,"commit stock")
-	for n in 5:
-		await click("build")
-		expect(s.stage==n+1,"construction stage "+str(n+1))
-		if s.stage!=n+1: return
-		if n==0 or n==2: await inspect_work("step"+str(n+1))
+	await construct_to_stop()
+	expect(s.stage==5,"all five real stages complete")
+	if s.stage!=5: return
 	await inspect_work("built")
 	if kind>=2:
 		await click("wall")

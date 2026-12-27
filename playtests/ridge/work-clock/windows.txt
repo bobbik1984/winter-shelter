@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+SOLAR 15:47 -> 16:49 max_deg=0.10891376294809 frames=329 taps=5
+WORK checks=99 failures=0
+
+Headless logic + 844x390 automated touch runs
+run_all
+RIDGE checks=777 failures=0
+lesson_touch
+FRAME lesson_step1 fps 10.0 GPU ms 13.0200004577637
+FRAME lesson_step2 fps 10.0 GPU ms 14.46399974823
+GUIDE checks=340 taps=48 failures=0
+free_camp
+FRAME pine_step1 fps 2.0 GPU ms 11.5419998168945
+FRAME pine_step2 fps 2.0 GPU ms 9.14700031280518
+FRAME trunk_step1 fps 23.0 GPU ms 10.6820001602173
+FRAME trunk_step2 fps 38.0 GPU ms 12.0570001602173
+FRAME bank_step1 fps 23.0 GPU ms 10.6230001449585
+FRAME bank_step2 fps 38.0 GPU ms 9.42500019073486
+FREE checks=813 taps=67 failures=0
+touch
+FRAME near_shortage fps 27.0 GPU ms 6.78299999237061
+FRAME near_step2 fps 21.0 GPU ms 10.3190002441406
+FRAME repeat_shortage fps 26.0 GPU ms 10.4670000076294
+FRAME repeat_step2 fps 27.0 GPU ms 10.2589998245239
+FRAME far_step1 fps 27.0 GPU ms 10.5109996795654
+FRAME far_shortage fps 23.0 GPU ms 10.7559995651245
+FRAME deep_step1 fps 19.0 GPU ms 10.0679998397827
+FRAME deep_step2 fps 19.0 GPU ms 9.52600002288818
+FRAME scout_step1 fps 26.0 GPU ms 9.1879997253418
+TOUCH checks=2887 taps=235 failures=0

@@ -148,9 +148,39 @@ func lesson_banner(tip:Dictionary):
 		draw_rect(Rect2(x+46+i*56,68,50,5),gold if i<=part else rim)
 	if s.minute==cfg.start: button("forest","跳过教学",width-382,23,166)
 
+func work_eta(plan:Dictionary) -> String:
+	var goal:String=plan.goal
+	if goal.begins_with("缺"): goal="停 · "+goal
+	return "约 "+Sim.clock(s.minute+plan.minutes)+" "+goal
+
+func work_strip():
+	var plan:Dictionary=s.work_plan()
+	var w:=minf(width-48,850)
+	var x:=middle-w/2
+	var y:=height-120
+	panel(Rect2(x,y,w,101),ink,22)
+	label(Vector2(x+25,y+38),"%d / 5   %s" % [s.stage+1,s.step_name()],23,gold)
+	label(Vector2(x+241,y+38),work_eta(plan),21,paper)
+	var span:float=(w-338)/5
+	for i in 5:
+		var rect:=Rect2(x+26+i*span,y+53,span-5,5)
+		draw_rect(rect,rim)
+		if i<=s.stage:
+			if i==s.stage: rect.size.x*=s.step_progress()
+			draw_rect(rect,gold)
+	var line:String=Lesson.WORK[s.stage] if game.lesson else "剩 %d 分   ·   停工保留进度" % plan.minutes
+	if plan.goal=="日落停工" and (s.remaining()-s.pile-s.pack).max(Vector3i.ZERO)==Vector3i.ZERO:
+		line="日落后若继续，约 "+Sim.clock(s.minute+s.estimate())+" 完工"
+	label(Vector2(x+25,y+85),line,18,paper)
+	button("speed","恢复原速" if game.fast_work else "加速 ×2",x+w-293,y+16,133)
+	button("stop","停工",x+w-146,y+16,130,true)
+
 func lesson_field(tip:Dictionary):
 	lesson_banner(tip)
-	body(s.outside_rate("walk" if game.direction!=Vector2.ZERO else game.task))
+	body(s.outside_rate("walk" if game.direction!=Vector2.ZERO else ("work" if game.task=="build" else game.task)))
+	if game.task=="build":
+		work_strip()
+		return
 	var traveling:bool=game.navigating or game.direction!=Vector2.ZERO
 	if tip.point.is_finite() and not traveling:
 		var cam:Camera3D=game.valley.camera
@@ -175,7 +205,7 @@ func lesson_field(tip:Dictionary):
 		text="走到目标旁，再动手。"
 		title="行走中"
 	if tip.id=="build":
-		text="%d / %d    " % [s.stage+1,Sim.STEPS[s.site].size()]+text
+		text=work_eta(s.work_plan())+"   ·   可随时停工，保留进度"
 	if tip.id=="guide_walk" and not buttons.has("guide_pin") and not traveling: text="目标在视野外，点右侧按钮前往。"
 	if s.warmth<=cfg.critical: text="极冷！可从暂停菜单重新练习。"
 	label(Vector2(left,height-60),text,24,paper)
@@ -212,6 +242,10 @@ func field():
 	elif s.stage<5:
 		var need := Sim.items((s.remaining()-s.pile-s.pack).max(Vector3i.ZERO))
 		focus = "施工 %d / 5    %s" % [s.stage, "还需 "+need if need else ("材料已齐" if s.at_camp() else "材料已齐，回工地继续")]
+		if game.task=="build": focus=""
+		elif s.at_camp() and not s.work_block():
+			var cost:=Sim.items(s.cost_at(s.stage))
+			focus=s.step_name()+(" · "+cost if cost else (" · 已备料" if s.work_span else " · 无需材料"))
 	elif s.blocked: focus = "风雪堵口，回营地疏通"
 	elif s.at_camp() and s.warmth<=cfg.wake_at: focus = "先烤火回暖"
 	var wood:int=s.resource()
@@ -287,9 +321,11 @@ func field():
 	if game.stick>=0:
 		draw_circle(game.stick_start,72,Color("10242e60"))
 		draw_circle(game.stick_start+game.stick_axis*60,29,paper)
+	if game.task=="build":
+		work_strip()
+		return
 	if game.task:
-		var what:String = {"survey":"测量雪深","collect":s.verb(s.resource()) if game.task=="collect" else "采集","watch":"守火中","build":"施工中","bask":"火边取暖","dry":"烘干衣物","shield":"加固挡风侧","wall":"立反射墙"}[game.task]
-		if game.task=="build": what=s.step_name()
+		var what:String = {"survey":"测量雪深","collect":s.verb(s.resource()) if game.task=="collect" else "采集","watch":"守火中","bask":"火边取暖","dry":"烘干衣物","shield":"加固挡风侧","wall":"立反射墙"}[game.task]
 		panel(Rect2(middle-120,height-112,240,70))
 		label(Vector2(middle,height-78),what,23,paper,true)
 		draw_rect(Rect2(middle-92,height-61,184*(1-game.left/game.task_span),4),gold)
@@ -301,7 +337,9 @@ func field():
 		"survey": primary = "探雪 · 脚下"
 		"collect": primary = "%s · %d分" % [s.verb(s.resource()),s.harvest_time(s.resource())]
 		"preview": primary = "修建 · 试摆"
-		"build": primary = s.step_name()+"  %d分" % s.duration(s.minute,s.stage)
+		"build":
+			var plan:Dictionary=s.work_plan()
+			primary=("继续" if s.stage or s.work_span else "施工")+" · %d分" % plan.minutes if plan.minutes else s.step_name()+" · 缺料"
 		"unload": primary = "卸下材料"
 		"bed": primary = "查看铺位"
 	button(id,primary,width-270,height-91,246,true)
@@ -316,13 +354,13 @@ func field():
 			var also:="unload" if s.pack!=Vector3i.ZERO else ("bed" if s.stage==5 else "build")
 			button(also,{"bed":"查看铺位","unload":"卸下材料","build":"继续施工"}[also],width-270,height-248,246)
 		if s.stage<5:
-			var cost:=Sim.items(s.cost_at(s.stage))
 			var need:=Sim.items((s.cost_at(s.stage)-s.pile-s.pack).max(Vector3i.ZERO))
-			var hint:="缺 "+need if need else ("消耗 "+cost if cost else "无需材料")
+			var hint:="缺 "+need if need else work_eta(s.work_plan())
 			panel(Rect2(width-270,height-164,246,58),glass,14)
 			label(Vector2(width-147,height-140),hint,18,gold if need else paper,true)
 			for step in 5:
 				draw_rect(Rect2(width-254+step*44,height-126,39,5),gold if step<s.stage else (frost if step==s.stage else rim))
+				if step==s.stage: draw_rect(Rect2(width-254+step*44,height-126,39*s.step_progress(),5),gold)
 		camp_actions()
 	else:
 		var pit:Vector2=s.nearest_fire()

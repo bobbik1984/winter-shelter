@@ -63,6 +63,7 @@ var drag_start := Vector2.ZERO
 var dragged := false
 var zoom_drag := false
 var task := ""
+var fast_work:=false
 var left := 0.0
 var task_span := 0.0
 var night_fraction := 0.0
@@ -113,7 +114,7 @@ var calmer:=0.0
 func warning() -> String:
 	var walking:=direction!=Vector2.ZERO
 	var wind:float=s.gust_at(s.pos,s.minute)
-	var rate:float=s.outside_rate("walk" if walking else task)
+	var rate:float=s.outside_rate("walk" if walking else ("work" if task=="build" else task))
 	if wind>=cfg.gale:
 		gust_warning=true
 		calmer=0
@@ -138,7 +139,8 @@ func warning() -> String:
 	if rate>=cfg.rapid_loss: return "快速失温 · 尽快避风取暖" if s.warmth<=cfg.cool_at else "降温加快 · 寻找背风处"
 	if wind>=cfg.gale: return "强阵风 · 留意体感"
 	for front in cfg.fronts:
-		if s.minute<front.x and s.minute+cfg.alert_span>=front.x: return "风将增强 · 留好返程时间"
+		if s.minute<front.x and s.minute+cfg.alert_span>=front.x:
+			return "风将增强 · 留意体感" if s.at_camp() else "风将增强 · 留好返程时间"
 	return ""
 
 func context() -> String:
@@ -202,6 +204,14 @@ func activate(id:String):
 		retry(false,true)
 		remember_lesson()
 		return
+	if task=="build" and not paused and not map_open and not stats:
+		if id=="stop":
+			task=""
+			tell("已停工  ·  进度已保留")
+			return
+		if id=="speed":
+			fast_work=not fast_work
+			return
 	if lesson and not paused and not stats and not map_open and id not in ["pause","mute","status","back","stop","details"]:
 		var tip:=Lesson.guide(s)
 		if tip:
@@ -299,7 +309,14 @@ func activate(id:String):
 		Phase.FIELD:
 			if id in ["collect","build","survey","bask","dry","shield","wall","watch"]:
 				task = id
-				task_span = cfg.work_seconds if id == "build" else cfg.gather_seconds
+				if id=="build":
+					var block:String=s.work_block()
+					if block:
+						task=""
+						tell(block)
+					fast_work=false
+					return
+				task_span=cfg.gather_seconds
 				if id=="collect":
 					var i:int=s.resource()
 					if i<0 or s.pack.x+s.pack.y+s.pack.z>=cfg.capacity:
@@ -476,14 +493,37 @@ func _process(dt):
 		if s.phase==Phase.REPORT:
 			if not saved: details=false
 			record()
-		var dig_progress:=0.0
-		if task=="build" and s.can_excavate():
-			dig_progress=smoothstep(0.0,1.0,1.0-left/task_span)
-		valley.update(s,dt,direction,task,dig_progress)
+		valley.update(s,dt,direction,task)
 	hud.queue_redraw()
+
+func construct(dt:float):
+	# Do not spend time in the background after a stalled or suspended frame.
+	s.work_part+=minf(dt,0.2)*(cfg.work_speed.y if fast_work else cfg.work_speed.x)
+	while s.work_part>=1.0:
+		s.work_part-=1.0
+		var prior:int=s.stage
+		var warmth:float=s.warmth
+		s.work_minute()
+		if s.stage>prior:
+			sounds.cue("ready" if s.stage==5 else ("wood" if s.timber_step(prior) else "dig"))
+			valley.burst(s.center(),"wood" if s.timber_step(prior) else "snow")
+		var halt:=""
+		if s.phase!=Phase.FIELD: halt=s.result
+		elif s.stage==5: halt="营地完工  ·  "+Sim.clock(s.minute)
+		elif warmth>cfg.critical and s.warmth<=cfg.critical: halt="极冷，已停工  ·  先取暖"
+		elif s.minute==cfg.sunset: halt="日落停工  ·  可点火或继续"
+		elif s.stage!=prior: halt=s.work_block()
+		if halt or s.phase!=Phase.FIELD:
+			task=""
+			s.work_part=0.0
+			tell(halt)
+			return
 
 func field(dt:float):
 	direction = Vector2.ZERO
+	if task=="build":
+		construct(dt)
+		return
 	if task:
 		left -= dt
 		if left <= 0:
@@ -492,12 +532,6 @@ func field(dt:float):
 					tell(s.survey())
 					sounds.cue("probe")
 					valley.burst(s.pos,"snow")
-				"build":
-					var prior:int=s.stage
-					tell(s.build())
-					if s.stage>prior:
-						sounds.cue("ready" if s.stage==5 else ("dig" if s.site<2 else "wood"))
-						valley.burst(s.center(),"snow" if s.site<2 else "wood")
 				"collect":
 					var idx:int=s.resource()
 					var chop:bool=s.chopping(idx)
@@ -667,7 +701,8 @@ func _input(event):
 			KEY_TAB: activate("map")
 			KEY_M: activate("mute")
 			KEY_SPACE,KEY_ENTER:
-				if lesson and not Lesson.guide(s).is_empty(): activate(Lesson.guide(s).id)
+				if task=="build": activate("stop")
+				elif lesson and not Lesson.guide(s).is_empty(): activate(Lesson.guide(s).id)
 				elif s.phase==Phase.SLEEP: activate("up")
 				elif s.phase==Phase.FIELD: activate(context())
 				elif s.phase==Phase.PREVIEW: activate("confirm")

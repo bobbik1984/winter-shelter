@@ -47,10 +47,9 @@ func complete():
 	await click("guide_walk")
 	await arrive()
 	await click("unload")
-	for i in 5:
-		await click("build")
-		expect(s.stage==i+1,"real build step")
-		if i==1 or i==4: await capture("stage"+str(i+1))
+	await construct_to_stop()
+	expect(s.stage==5,"all five real stages complete")
+	if s.stage!=5: return
 	await click("fire")
 	await capture("dry")
 	await click("dry")

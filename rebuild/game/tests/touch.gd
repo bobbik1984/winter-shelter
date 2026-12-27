@@ -53,7 +53,26 @@ func click(key:String):
 	expect(matching,"missing "+key)
 	if not matching: return
 	tap(game.hud.buttons[key].get_center())
-	await frame(17 if game.task else 1)
+	await frame(17 if game.task and game.task!="build" else 1)
+
+func construct_to_stop():
+	var s=game.s
+	var plan:Dictionary=s.work_plan()
+	var start:int=s.minute
+	var step:int=s.stage
+	var clicks:=count
+	await click("build")
+	for i in 120:
+		if game.task!="build": break
+		if step!=s.stage:
+			expect(step+1==s.stage,"no skipped construction step")
+			step=s.stage
+			await capture("step"+str(step))
+		await frame(5)
+	expect(game.task=="" and count==clicks+1,"one tap for all funded steps")
+	expect(s.minute==start+plan.minutes,"work estimate matches elapsed time")
+	if plan.goal=="完工": expect(s.stage==5,"full job on one tap")
+	elif plan.goal.begins_with("缺"): expect(not s.work_block().is_empty(),"unfunded step stays unstarted")
 
 func walk(point:Vector2):
 	var p:Vector2=game.valley.camera.unproject_position(game.valley.world(point))
@@ -144,19 +163,15 @@ func play(site:int,improve:=false):
 	await click("confirm")
 	expect(s.facing==1 and v.camera.global_basis.is_equal_approx(field.basis),"confirmation preserves selected entrance and viewing angle")
 	expect(v.supplies[5].visible and v.supplies[8].visible,"field restores preview trees")
-	await click("build")
-	await inspect_work("step1")
-	await click("build")
-	if site: await inspect_work("step2")
+	await construct_to_stop()
+	await inspect_work("shortage")
 	expect(s.stage==(1 if not site else 2),"missing materials")
 	await harvest(0 if not site else 5,2)
 	await harvest(1 if not site else 7,1)
 	await harvest(3,1)
 	await walk(p)
 	await click("unload")
-	for i in range(s.stage,5):
-		await click("build")
-		if s.stage<5: await inspect_work("step"+str(s.stage))
+	await construct_to_stop()
 	await inspect_work("built")
 	if s.stage!=5: return
 	await click("fire")
@@ -343,7 +358,7 @@ func explore():
 	await click("go")
 	await arrive()
 	await click("unload")
-	for i in 5: await click("build")
+	await construct_to_stop()
 	await click("fire")
 	await click("dry")
 	await click("status")
@@ -500,8 +515,8 @@ func run():
 		expect(game.s.flame()>0 and game.s.stage==0 and not game.hud.buttons.has("bed"),"fire before construction")
 		await capture("watch")
 		await click("watch")
-		await click("build")
-		expect(game.s.watch_time==Sim.cfg.watch_minutes and game.s.stage==1,"watch then work")
+		await construct_to_stop()
+		expect(game.s.watch_time==Sim.cfg.watch_minutes and game.s.stage==2,"watch then work")
 	expect(count>=56 and checks>=78,"complete both routes")
 	game.retry()
 	game.s.pass_day(Sim.cfg.dawn,"walk")

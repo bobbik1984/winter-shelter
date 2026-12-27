@@ -54,6 +54,7 @@ func dig() -> float:
 	return clampf(thinnest()-cfg.floor_margin,0,cfg.pit_max if site==1 else cfg.trench_max)
 
 func cost_at(index:int) -> Vector3i:
+	if index==stage and work_span>0: return Vector3i.ZERO
 	if site==2 and index==0 and support.is_finite(): return Vector3i.ZERO
 	return cfg.costs[site][index]
 
@@ -90,11 +91,19 @@ func wall_position() -> Vector2:
 func bonus_wall() -> bool:
 	return site>=2 and reflector
 
+# Presentation only. Use the wood swing for raising posts and beams.
+func timber_step(index:int) -> bool:
+	return (site==0 and index==3) or (site==2 and index in [0,1,3]) or (site==3 and index==1)
+
 func step_name() -> String:
 	if site==2 and stage==0 and support.is_finite(): return "借树绑脊"
 	return STEPS[site][stage]
 
 var stage := 0
+# A started step owns its materials and duration until it is finished.
+var work_span := 0
+var work_done := 0
+var work_part := 0.0
 var facing := 0
 var warmth := 100.0
 var wet := 0.0
@@ -713,7 +722,7 @@ func outside_rate(action:String="") -> float:
 func danger_after(cost:int,action:String,route:=PackedVector2Array()) -> bool:
 	if warmth<=cfg.critical: return false
 	var trial=copy_state()
-	if action=="work" and site>=0 and stage<5:
+	if action=="work" and site>=0 and stage<5 and not work_span:
 		trial.wet+=cfg.build_wet[site]/5.0
 		if site==0 and stage==0: trial.wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
 	if route.is_empty(): trial.pass_day(cost,action)
@@ -874,18 +883,41 @@ func remaining() -> Vector3i:
 		cost += cost_at(i)
 	return cost
 
-func duration(start:int, index:int) -> int:
+func duration(start:int, index:int,energy:float=stamina) -> int:
+	if index==stage and work_span>0: return work_span-work_done
 	var base:int = cfg.work[site][index]
 	if site==0 and index==0: base+=roundi(maxf(0,footing-cfg.dry_wall)*cfg.dig_extra)
 	if site==2 and index==0 and support.is_finite(): base=ceili(base*0.5)
-	if stamina<cfg.tired_at: base=ceili(base*cfg.fatigue_delay)
+	if energy<cfg.tired_at: base=ceili(base*cfg.fatigue_delay)
 	var daytime := clampi(cfg.sunset - start, 0, base)
 	return daytime + ceili((base - daytime) * cfg.dusk_factor)
 
+# Project fatigue at each new step. The playable run stops at the first
+# unfunded step or sunset. Placement still shows the whole job.
+func work_plan(limit:=true) -> Dictionary:
+	var total:=0
+	var energy:=stamina
+	var stock_left:=pile+pack
+	for i in range(stage,5):
+		stock_left-=cost_at(i)
+		if limit and stock_left!=stock_left.max(Vector3i.ZERO):
+			return {"minutes":total,"goal":"缺"+items((-stock_left).max(Vector3i.ZERO))}
+		var span:=duration(minute+total,i,energy)
+		total+=span
+		energy=maxf(0,energy-cfg.stamina_cost*span)
+		if limit and minute<cfg.sunset and (minute+total>cfg.sunset or (minute+total==cfg.sunset and i<4)):
+			return {"minutes":cfg.sunset-minute,"goal":"日落停工"}
+		if limit and minute+total>=cfg.dawn:
+			return {"minutes":cfg.dawn-minute,"goal":"天亮"}
+	return {"minutes":total,"goal":"完工"}
+
 func estimate() -> int:
-	var total := 0
-	for i in range(stage,5): total += duration(minute + total,i)
-	return total
+	return work_plan(false).minutes
+
+func step_progress() -> float:
+	if site<0 or stage>=5 or (not work_span and not work_part): return 0.0
+	var span:=work_span if work_span else duration(minute,stage)
+	return (work_done+work_part)/span
 
 func can_excavate() -> bool:
 	if site<0 or site>1 or stage>=(2 if site==1 else 1) or nearby()!=site: return false
@@ -897,23 +929,41 @@ func cut_fraction(progress:=0.0)->float:
 	if stage==0: return cfg.cave_entry_fraction*progress
 	return lerpf(cfg.cave_entry_fraction,1.0,progress) if stage==1 else 1.0
 
+func work_block() -> String:
+	if phase!=Phase.FIELD or site<0 or nearby()!=site or stage>=5: return "回到工地继续"
+	var missing:=items((cost_at(stage)-pile-pack).max(Vector3i.ZERO))
+	return "还缺 "+missing+"，工地会保留" if missing else ""
+
+# Called only for paid, whole minutes. The model and simulation advance
+# together, so a partially finished roof cannot warm a bed or block a vent.
+func work_minute():
+	if not work_span:
+		unload()
+		pile-=cost_at(stage)
+		work_span=duration(minute,stage)
+		wet+=cfg.build_wet[site]/5.0
+		if site==0 and stage==0: wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
+	pass_day(1,"work",step_name())
+	work_done+=1
+	if work_done==work_span:
+		stage+=1
+		work_span=0
+		work_done=0
+		if stage==5:
+			finished=minute
+			if phase!=Phase.REPORT: note("营地完工")
+
+# Single-stage entry point for simulation routes and offline comparisons.
 func build() -> String:
-	if phase != Phase.FIELD or site < 0 or nearby() != site or stage >= 5: return ""
-	unload()
-	var cost:Vector3i = cost_at(stage)
-	var missing := items((cost - pile).max(Vector3i.ZERO))
-	if not missing.is_empty(): return "还缺 " + missing + "，工地会保留"
-	pile -= cost
-	var spent := duration(minute,stage)
+	var block:=work_block()
+	if block: return block
+	var spent:=duration(minute,stage)
 	var operation:=step_name()
-	var msg:String = operation + "  ·  %d 分" % spent
-	wet += cfg.build_wet[site] / 5.0
-	if site==0 and stage==0: wet+=maxf(0,footing-cfg.dry_wall)*cfg.wet_per_m
-	stage += 1
-	if stage == 5: finished = minute + spent
-	pass_day(spent,"work",operation)
-	if stage==5 and minute==finished and phase!=Phase.REPORT: note("营地完工")
-	return msg
+	work_part=0.0
+	for i in spent:
+		work_minute()
+		if phase!=Phase.FIELD: break
+	return operation+"  ·  %d 分" % spent
 
 func flame() -> int:
 	return maxi(0,fire_end - minute)
@@ -1008,7 +1058,7 @@ func prepare(action:String) -> String:
 func copy_state():
 	var trial=get_script().new(deep,weather_id,seed_val,wind_origin)
 	trial.recording=false
-	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","facing","pos","pile","pack","minute","wet","warmth","stamina",
+	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","work_span","work_done","work_part","facing","pos","pile","pack","minute","wet","warmth","stamina",
 			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
 		trial.set(key,get(key))
 	trial.stock=stock.duplicate()

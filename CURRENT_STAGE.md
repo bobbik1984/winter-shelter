@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》连续施工 · 2026-12-27 · 本地验证
+
+[GAME] 一次点击自动衔接有材料的工序。玩家可加速、停工或继续，日落、缺料或刚进入极冷时停工。日轨与暮色在每帧更新，模拟逐分钟结算。保留五步施工成果，成品保暖和营地完工记录推迟到最后一步真正做完。未生成 APK，线上仍为 1.1.0。
+
+[TUNE] [Windows 测试摘录](playtests/ridge/work-clock/windows.txt)。Godot 4.7.2，逻辑 777、教程 340、自由选址 813、常规触控 2,887、施工专测 99 项检查均通过。844×390 触控脚本含截图和加速推进，帧数据仅作排查。实景见[教学](playtests/ridge/work-clock/lesson_step2.png)、[雪沟缺料](playtests/ridge/work-clock/near_shortage.png)、[高床洞预报](playtests/ridge/work-clock/far_step1.png)、[单坡棚](playtests/ridge/work-clock/pine_step1.png)与[倒木棚](playtests/ridge/work-clock/trunk_step1.png)。
+
+[TUNE] 用 `tests/work_clock.gd` 在预置材料的日落前营地录制 1120×510、固定 30 FPS 的施工片段。15:47 开工，[挖到一半](playtests/ridge/work-clock/solar_dig.png)停手，恢复后[加速](playtests/ridge/work-clock/solar_progress.png)，[16:30 日落停工](playtests/ridge/work-clock/solar_sunset.png)，续建后[16:49 完工](playtests/ridge/work-clock/solar_built.png)。太阳方向相邻帧最大变化约 0.109°。与同起点逐步结算对照，完工时刻、材料、体感、衣湿和体力一致。固定帧率为录制设置，未测 Android 真机。
+
 ## 《隔脊》冬林与岩堆 · 2026-12-27 · 本地视觉版
 
 [GAME] 云杉按枝叶积雪，林外树木随玩家接近补上细枝。白桦有分叉和断续树皮纹。岩堆沿同一方向分层，主岩根据模型顶面生成积雪边缘，周围放置半埋碎石。原有资源、营址、挡风、移动和体温规则不变。未打包，下载页仍沿用 1.1.0。
