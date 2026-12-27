@@ -7,15 +7,23 @@ project:
   version: "0.9.4"
   status: dev
   tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
-  current_milestone: "0.9.4 归档。《隔脊》两种挑战四局本地窗口回归通过，待新玩家观察"
+  current_milestone: "0.9.4 归档。《隔脊》1.1.0 动态雪面已发布并校验公网下载，Android 真机性能待验证"
   branch: master
   blocker: "Android 0.9.4 真机覆盖安装与 U5 新玩家独立试玩待验证"
-  updated: "2026-12-16"
+  updated: "2026-12-27"
   playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
   game_revision: "0f1c587"
-  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md]
+  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md]
 
-# 版本与 game_revision 指线上基线。以下保留原里程碑记录，独立候选见 CURRENT_STAGE.md。
+ridge_android:
+  version: "1.1.0-ridge"
+  version_code: 12
+  source: "6176264"
+  delivery: done
+  device_validation: todo
+  evidence: playtests/ridge/110/public.txt
+
+# 版本与 game_revision 指原版线上基线。以下保留原里程碑记录，独立候选见 CURRENT_STAGE.md。
 
 phases:
   - id: PRE

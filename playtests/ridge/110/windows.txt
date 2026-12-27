@@ -1,0 +1,28 @@
+run_all
+RIDGE checks=723 failures=0
+snow_review
+SNOW moving=false gpu_ms=9.29 fps=59.4 uploads=0 tiles=0
+SNOW moving=true gpu_ms=9.32 fps=60.0 uploads=13 tiles=2
+SNOW REVIEW failed=false
+lesson_touch
+GUIDE checks=321 taps=52 failures=0
+touch
+RESULT near ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:49  冷醒", "00:49  起身照料营地", "01:03  点火 · 1 柴", "01:08  火边取暖", "01:23  加铺床垫", "01:37  开始烘衣", "02:02  衣物已干", "02:02  回铺入睡", "03:22  门火转为余烬", "04:22  余烬熄灭", "07:00  寒冷生还"] low=48.7888057110322 finish=13:52 distance=30.0253243893385
+RESULT repeat ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  加铺床垫", "14:11  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "07:00  安稳过夜"] low=53.3852706291751 finish=13:52 distance=21.8607434183359
+RESULT far ["13:30  伐倒枯树", "14:58  营地完工", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  开始烘衣", "15:42  衣物已干", "15:42  入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=87.5099038333163 finish=14:58 distance=35.3775968849659
+TOUCH checks=2837 taps=250 failures=0
+free_camp
+FREE RESULT pine ["13:31  营地完工", "13:45  火后立反射墙", "13:45  加铺床垫", "13:59  点火 · 2 柴", "14:04  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "03:27  冷醒", "03:27  起身活动", "06:27  冷醒", "06:27  起身活动", "07:00  寒冷生还"] low=48.8485741050183 wall minutes=271 finish=13:31 distance=19.2600073888898
+FREE RESULT trunk ["13:26  营地完工", "13:40  火后立反射墙", "13:40  加铺床垫", "13:54  点火 · 2 柴", "13:59  入睡", "18:34  门火转为余烬", "19:34  余烬熄灭", "06:56  冷醒", "06:56  起身活动", "07:00  寒冷生还"] low=51.9873399927434 wall minutes=275 finish=13:26 distance=18.3350661471486
+FREE RESULT bank ["13:50  营地完工", "13:50  加铺床垫", "14:04  点火 · 2 柴", "14:09  入睡", "17:55  门火转为余烬", "18:55  余烬熄灭", "02:47  冷醒", "02:47  起身活动", "05:51  冷醒", "05:51  起身活动", "07:00  寒冷生还"] low=51.9491657027568 wall minutes=0 finish=13:50 distance=18.0592267587781
+FREE checks=762 taps=79 failures=0
+lesson_touch-wide
+GUIDE checks=321 taps=52 failures=0
+touch-wide
+TOUCH checks=2837 taps=250 failures=0
+free_camp-wide
+FREE checks=762 taps=79 failures=0
+snow_review-wide
+SNOW moving=false gpu_ms=12.61 fps=29.5 uploads=0 tiles=0
+SNOW moving=true gpu_ms=12.7 fps=29.7 uploads=13 tiles=2
+SNOW REVIEW failed=false

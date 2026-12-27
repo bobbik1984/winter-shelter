@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》1.1.0-ridge · 2026-12-27 · 动态雪面与 Android 发布
+
+[GAME] 源码 `6176264`。反复踩踏形成雪道，搬柴加深痕迹，采集和伐倒枯树会压雪。门火和野外火按燃烧时长融雪，停火后留灰痕。新雪先覆盖浅脚印，旧雪道渐淡，晴冷天气不回填。留守次夜保留痕迹，同图重试重置。雪沟在首道工序逐渐下挖，高床洞先开入口再挖冷气槽，雪面和人物随探测深度下降，两侧堆放弃雪。地表压实与火痕只影响画面，保暖与移动参数保持原值。
+
+[TUNE] [多路线试玩与截图](playtests/ridge/110/README.md) · [Windows 测试摘录](playtests/ridge/110/windows.txt) · [包内回归与签名](playtests/ridge/110/apk-checks.txt)。Windows Godot 4.7.2 和 X1T Godot 4.3 各通过 723 项逻辑检查。Windows 844×390 和 1280×576 均完整渲染，教学、常规、自由选址触控检查分别 321、2,837、762 项通过。X1T 从签名 APK 解包后用独立存档复跑完整 3D 教学和三套 UI 触控检查，后者关闭 3D 绘制并等待音频清理。首次并行测试共用测试存档导致一次断言失败，退出时有资源释放提示，隔离后复测通过。Iris Xe 844×390 测试 90 帧静止 / 行走 59.4 / 60.0 FPS，GPU 9.29 / 9.32 ms。Android 真机覆盖安装、长时间帧率和温升未验收。
+
+[GAME] [公开下载页](https://test.bobbik.org/winter/download/) · [正式 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-6176264.apk) · [公网验包记录](playtests/ridge/110/public.txt)。包名 `org.bobbik.wintershelter.ridge`，versionCode 12，ARM64，v2/v3 正式签名与上版同证书。先传包核验，再仅替换《隔脊》卡片，保留原版 0.9.4。从公开页面解析实际按钮，匿名回下载 30,139,124 字节，SHA-256 `95ce71a6e6974428cc0eb35a8281682c1e15f58bee9b8ddccec8eb1f5c90f493`，与构建产物一致。
+
 ## 《隔脊》1.0.0-ridge · 2026-12-25 · 已发布并核验公网下载
 
 [GAME] 源码 `39739fe`，完整落地 2026-12-25 获批的 `0.9.0 → 1.0.0` 四阶段升级（M1+M3 `88f13bb`、M2 `fa162c6`、M4 `39739fe`）：

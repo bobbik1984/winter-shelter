@@ -1,0 +1,21 @@
+SOURCE 61762647aea217b83144c540f918eec61a648acf
+TREE MATCH rebuild
+APK winter-shelter-ridge-6176264.apk
+MANIFEST org.bobbik.wintershelter.ridge 1.1.0-ridge 12 arm64-v8a
+APK FILE PASS 30139124 95ce71a6e6974428cc0eb35a8281682c1e15f58bee9b8ddccec8eb1f5c90f493
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+X1T Godot 4.3 headless RIDGE checks=723 failures=0
+Extracted APK / Xvfb / 844x390 / 3D drawing disabled for UI suite only / isolated data and audio shutdown delay
+GUIDE checks=321 taps=52 failures=0
+TOUCH checks=2837 taps=250 failures=0
+FREE checks=762 taps=79 failures=0
+APK_UI_DONE
+Initial parallel run discarded: both lesson processes used ridge-lesson-test.cfg. A rehearsal with simulated prior progress raced the first run. Initial UI-only exit also reported resources held at shutdown. Retested with independent XDG_DATA_HOME directories. The UI harness stopped playback before freeing the test scene and allowed audio teardown to settle. No APK resources edited.
+X1T / extracted APK / full 3D lesson / unmodified harness / clean separate data directory
+GUIDE checks=321 taps=52 failures=0
+3D tutorial + all packaged UI regressions passed
+Packaged files identical
+Windows 4.7.2 / full 3D / 844x390 + 1280x576: see windows.txt
+No Android phone install or on-device performance measurement.
