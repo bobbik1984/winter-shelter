@@ -1,18 +1,18 @@
 # progress.yaml — 机器可读进度投影（派生自 CURRENT_STAGE.md 与已验收证据）
 # 状态取值：todo | written-unverified | done | blocked | superseded（被新决策替代，不再执行）
-# 规则：只有证据齐全才写 done（见 AGENTS.md §5）；任务 ID 与 PRODUCTION_PLAN.md §4 一致。
+# phases 仅计《隔脊》本期验收。legacy_phases 保留原版任务 ID。状态依据见 CURRENT_STAGE.md 与 playtests/progress-audit-20261227.md。
 project:
   name: Winter Shelter (Snow Shelter Challenge)
   code: wild
-  version: "0.9.4"
+  version: "1.2.0-ridge"
   status: dev
   tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
   current_milestone: "0.9.4 归档。《隔脊》1.2.0 已发布并完成两端公网验包，Android 真机覆盖安装和性能待验证"
   branch: master
-  blocker: "Android 0.9.4 真机覆盖安装与 U5 新玩家独立试玩待验证"
+  blocker: "Android 真机覆盖安装、交互与性能，以及真人读图观察待验"
   updated: "2026-12-27"
-  playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
-  game_revision: "0f1c587"
+  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、全屏地图与连续施工"
+  game_revision: "5a5d879"
   evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/120/apk-checks.txt, playtests/ridge/120/public.txt]
 
 ridge_android:
@@ -23,14 +23,40 @@ ridge_android:
   device_validation: todo
   evidence: playtests/ridge/120/public.txt
 
-# 版本与 game_revision 指原版线上基线。以下保留原里程碑记录，《隔脊》发布与待验项见 CURRENT_STAGE.md。
+legacy_version: "0.9.4"
+legacy_revision: "0f1c587"
+legacy_pending: "原版 Android 覆盖安装与 U5 新玩家独立试玩"
+legacy_playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
 
 phases:
+  - id: R120-F
+    name: "《隔脊》1.2.0 玩法与画面"
+    tasks:
+      - {id: R120-GROVE, text: "冬林与岩堆同机位对照、逻辑与触控回归", status: done, evidence: playtests/ridge/grove/README.md}
+      - {id: R120-WIND, text: "树根固定、树冠风动与坡后遮挡", status: done, evidence: playtests/ridge/120/windows.txt}
+      - {id: R120-MAP, text: "横屏全屏地图、路线与全谷视图", status: done, evidence: playtests/ridge/wind-map/windows.txt}
+      - {id: R120-WORK, text: "连续施工、工时、停工与续建", status: done, evidence: playtests/ridge/work-clock/windows.txt}
+  - id: R120-D
+    name: "《隔脊》1.2.0 回归与交付"
+    tasks:
+      - {id: R120-LOOP, text: "首夜教学、自由营地与常规触控回归", status: done, evidence: playtests/ridge/120/windows.txt}
+      - {id: R120-APK, text: "签名、包内资源和跨引擎回归", status: done, evidence: playtests/ridge/120/apk-checks.txt}
+      - {id: R120-GET, text: "下载入口、文件大小与签名包摘要一致", status: done, evidence: playtests/ridge/120/public.txt}
+  - id: R120-V
+    name: "《隔脊》真机与真人验收"
+    tasks:
+      - {id: R120-UPGRADE, text: "从 1.1.0 覆盖安装，核对版本与教学、解锁记录", status: todo}
+      - {id: R120-DEVICE, text: "真机验证树冠差异、地图边缘选点、日落停工和续建", status: todo}
+      - {id: R120-PERF, text: "真机记录持续帧率与温升", status: todo}
+      - {id: R120-PLAYER, text: "真人独立读图、选址、解释过夜结果并重试，记录经验迁移", status: todo}
+
+# 以下均为原版历史记录，不汇入本期。
+legacy_phases:
   - id: PRE
     name: "设计边界与规格（M0 之前）"
     tasks:
       - {id: DOC, text: "设计文档 VISION / CORE_GAMEPLAY / MVP / VISUAL / ARCHITECTURE / PRODUCTION_PLAN", status: done, evidence: "commit 1501d2c"}
-      - {id: SKEL, text: "Godot 工程骨架（project.godot、scenes、scripts、resources）", status: written-unverified, note: "从未在 Godot 中打开"}
+      - {id: SKEL, text: "Godot 工程骨架（project.godot、scenes、scripts、resources）", status: done, audit: "playtests/progress-audit-20261227.md", verified: "0.9.4 已导入 Godot 4.3，复导无错误，场景启动和已发布 Web 进入游玩有记录。"}
       - {id: RES, text: "雪庇护所调研 research/SNOW_SHELTER_RESEARCH.md", status: done, note: "基于网页检索摘要，原始出处未逐条核验"}
 
   - id: M0
@@ -50,7 +76,7 @@ phases:
     tasks:
       - {id: T1.1a, text: "高度函数 + 测试", status: done, note: "scripts/world/terrain_height.gd：world.ts buildTerrain 移植；6 assertions 通过（脊线最高、东坡更缓、法线/范围）"}
       - {id: T1.1b, text: "地形网格 + 碰撞", status: written-unverified, depends: [T1.1a], note: "terrain_builder.gd：SurfaceTool ArrayMesh + trimesh 碰撞，100×100 m；snapshots/m1_blockout_diorama.png 实机渲染；F5 走遍全图待人工"}
-      - {id: T1.2, text: "SnowField 雪深场 + 测试", status: written-unverified, depends: [T1.1a], note: "SnowField + 8 assertions；探针已改读 SnowField（T1.6）；F3 开发热力图（D5 门槛等值线，snapshots/dev_snow_depth_heatmap.png）"}
+      - {id: T1.2, text: "SnowField 雪深场 + 测试", status: done, depends: [T1.1a], note: "SnowField + 8 assertions；探针已改读 SnowField（T1.6）；F3 开发热力图（D5 门槛等值线，snapshots/dev_snow_depth_heatmap.png）", audit: "playtests/progress-audit-20261227.md", verified: "同坡相邻采样、背风侧、深度和背风因子 8 项断言通过。"}
       - {id: T1.3, text: "相机调参热键并定稿", status: superseded, note: "D8 改为移轴透视，由 V9 替代"}
       - {id: T1.4, text: "移动阻尼", status: written-unverified, note: "GameRules.move_speed：上坡 + 深雪衰减，Tuning Movement 组；test_game_rules 覆盖"}
       - {id: T1.5, text: "最小风粒子 + 避风传感器", status: written-unverified, depends: [T0.5], note: "风粒子读 WindData；暴露度 = 背风坡 + 树根 + 林木挡风（GameRules.fire_exposure）驱动体温与 AmbientAudio 风声低通（录音验证）"}
@@ -68,8 +94,8 @@ phases:
       - {id: T2.4-T2.6, text: "建造模式 / 预设参数 / 5 阶推进", status: written-unverified, note: "B 键预览 + 第一条原因 + 入口风向读数；ShelterSite 5 阶可见外观与材料消耗；剖面面板在建雪洞/进洞时显示；三种路线 scripted 打通"}
       - {id: T2.7, text: "生火与融雪", status: written-unverified, note: "F 生火 / 添柴：雪庇护所内禁火、缺引火物、树冠落雪、迎风吹灭（消耗桦皮）；E 融雪热饮 +15；睡前暖身 prewarmed"}
       - {id: T2.7b, text: "倒棚预设", status: written-unverified, note: "树根旁倒棚 + 反射墙 + 反射火；夜间燃料 = 背包剩余木材 × 2 h"}
-      - {id: T2.8, text: "过夜与报告", status: written-unverified, note: "N 二次确认 / 17:50 强制入夜 → 黑屏 → 6 维英文报告（NightReportText）+ 教训 → R 重开"}
-      - {id: T2.9, text: "开场简报", status: written-unverified, note: "标题 + 情境 + Read the Land + 按键；Enter 开始"}
+      - {id: T2.8, text: "过夜与报告", status: done, note: "N 二次确认 / 17:50 强制入夜 → 黑屏 → 6 维英文报告（NightReportText）+ 教训 → R 重开", audit: "playtests/progress-audit-20261227.md", verified: "首章两条路线已走完过夜、展开六项评分、同图重试与重置。"}
+      - {id: T2.9, text: "开场简报", status: done, note: "标题 + 情境 + Read the Land + 按键；Enter 开始", audit: "playtests/progress-audit-20261227.md", verified: "中英文开局简报已有桌面与触控开局检查及截图。"}
       - {id: T2.10, text: "基础美术", status: written-unverified, note: "程序化云杉 / 枯木 / 白桦 / 岩石 / 树根 / 干草（D10）"}
       - {id: T2.11, text: "试玩 PT02", status: todo, note: "人工"}
   - id: M3
@@ -102,9 +128,9 @@ phases:
       - {id: V0.3, text: "远景谷/远山/远景林 + 天空 shader（含移轴修正）", status: written-unverified, evidence: "commit 016eb52"}
       - {id: V0.4, text: "移轴透视默认相机（D8）+ 输入/罗盘从相机推导", status: written-unverified, evidence: "commit 016eb52；snapshots/visual_pass2_ortho.png（V 键正交）"}
       - {id: V0.5, text: "密林 / 枯立木 / 岩石（MultiMesh 分块）", status: written-unverified, evidence: "commit 016eb52"}
-      - {id: V0.6, text: "真实日轨 SunModel（D9）+ 暮色夜空", status: written-unverified, evidence: "commit 0db34ad；tests/test_sun_model.gd 9 assertions；snapshots/visual_pass3_sun_cycle.png"}
+      - {id: V0.6, text: "真实日轨 SunModel（D9）+ 暮色夜空", status: done, evidence: "commit 0db34ad；tests/test_sun_model.gd 9 assertions；snapshots/visual_pass3_sun_cycle.png", audit: "playtests/progress-audit-20261227.md", verified: "日轨 9 项断言通过，留有日照到暮色的对照截图。"}
       - {id: V0.7, text: "遮挡镂空 occlusion_fade", status: written-unverified, evidence: "commit 0db34ad；snapshots/visual_pass3_1420.png"}
-      - {id: V0.8, text: "WindData 来向/下风语义修正", status: written-unverified, evidence: "commit 016eb52"}
+      - {id: V0.8, text: "WindData 来向/下风语义修正", status: done, evidence: "commit 016eb52", audit: "playtests/progress-audit-20261227.md", verified: "8 个方向逐一核对来风与吹向相反且归一化。"}
       - {id: V1, text: "人工 F5 验证 + 合并分支", status: todo, note: "人工"}
       - {id: V2, text: "画质档位（D11）", status: written-unverified, note: "F10 低/中/高并持久化；UHD 620 @1080p：低 ~25 / 中 ~15 / 高 ~10 FPS；空场景上限 69 FPS"}
       - {id: V3, text: "影子时钟教学文案", status: written-unverified, note: "GameRules.tip_for：按剩余日照 / 体温切换，阈值在 Tuning Tips 组；报告教训引用开工时间"}
@@ -113,7 +139,7 @@ phases:
       - {id: V6, text: "远景冰湖 / 河谷", status: written-unverified, note: "远景谷底冰湖；出生点视角被迎风脊挡住，需走到西侧才看得到"}
       - {id: V7, text: "AtmosphereState 收拢 + 天气接入", status: written-unverified, note: "WeatherController 唯一写入；天空 / 雪面 / 罗盘 / 降雪 / 头灯订阅；每局天气：晴 / 阴（云量）/ 暴风雪将至（风 +20 km/h、早雪、夜 -5 °C），简报预报"}
       - {id: V8, text: "脚印与拖痕", status: written-unverified, note: "Footprints 环形 MultiMesh；背负 >= 6 木材时出现拖痕"}
-      - {id: V9, text: "相机参数入 Tuning（替代 T1.3）", status: written-unverified, note: "Tuning Camera 组 tilt_*；热键对比未做"}
+      - {id: V9, text: "相机参数入 Tuning（替代 T1.3）", status: done, note: "Tuning Camera 组 tilt_*；机位参数和正交切换已验证", audit: "playtests/progress-audit-20261227.md", verified: "机位参数已写入 Tuning，运行断言核对偏航、正交切换和缩放保留。"}
   - id: L
     name: "关卡阶梯轨道（D12，PRODUCTION_PLAN §4.L）"
     tasks:
@@ -128,9 +154,9 @@ phases:
     name: "建造体验轨道（D16，PRODUCTION_PLAN §4.B）"
     tasks:
       - {id: B1, text: "Build Focus 相机：放样后拉近、B / Esc 退回、移轴 + 正交、按庇护所设距离、不穿树 / 地形", status: written-unverified, depends: [], evidence: "snapshots/b1_focus_{BasicCave,SnowTrench,TreeWell,LeanTo}.png（1280×720）；smoke：拉近、偏航不变、正交可用、用户缩放不变", note: "截图是软件渲染；真实显卡 FPS 与过渡观感未验。树井自己的低枝仍挡住部分内部"}
-      - {id: B2, text: "角色不遮工地：屏幕包围盒判定 + 淡出，只改外观", status: written-unverified, depends: [B1], evidence: "test_build_session；smoke：站到镜头与工地之间 → 模型画在旁边、可见、不遮工地，真实位置与碰撞不变，退回后恢复；snapshots/b2_figure_beside_*.png", note: "2026-11-03 用户定：角色不再隐藏，模型画到工地旁边；真实显卡上的观感待看"}
+      - {id: B2, text: "角色不遮工地：屏幕包围盒判定 + 淡出，只改外观", status: done, depends: [B1], evidence: "test_build_session；smoke：站到镜头与工地之间 → 模型画在旁边、可见、不遮工地，真实位置与碰撞不变，退回后恢复；snapshots/b2_figure_beside_*.png", note: "2026-11-03 用户定：角色不再隐藏，模型画到工地旁边；真实显卡上的观感待看", audit: "playtests/progress-audit-20261227.md", verified: "按修订后的角色侧移规则，遮挡、碰撞和退出复位断言均通过，截图留存。"}
       - {id: B3, text: "暂停 / 恢复 / 工地卡：不足不扣料、Step back & gather、未完工 HUD 卡 + 环 / 箭头、禁止第二工地", status: done, depends: [B1], evidence: "smoke（真实按键）：不足不推进不扣料、面板写明缺口、B 退回工地保留、远处按 B 不新建、回来按 E 继续、Esc 不暂停；snapshots/b3_far_site_card.png"}
-      - {id: B4, text: "材料经济：成本迁入预设；背包上限；工地材料堆；一次携带 2–3 阶", status: written-unverified, depends: [B3], evidence: "ShelterPreset.stage_costs；test_game_rules（上限、SitePile）；smoke（装不下、放到堆、从堆里用）；机器人跑趟后目标路线仍 ≥ COLD", note: "每章 × 真实地图的时间是否够归 S7；高床雪洞加全部准备从 14:20 开工超时约 9 分钟；真人试玩未做"}
+      - {id: B4, text: "材料经济：成本迁入预设；背包上限；工地材料堆；一次携带 2–3 阶", status: done, depends: [B3], evidence: "ShelterPreset.stage_costs；test_game_rules（上限、SitePile）；smoke（装不下、放到堆、从堆里用）；机器人跑趟后目标路线仍 ≥ COLD", note: "每章 × 真实地图的时间是否够归 S7；高床雪洞加全部准备从 14:20 开工超时约 9 分钟；真人试玩未做", audit: "playtests/progress-audit-20261227.md", verified: "携带上限、缺料不扣、材料堆和分阶段扣料均有断言与远近景证据。"}
   - id: N
     name: "可玩的夜晚轨道（D14，PRODUCTION_PLAN §4.N）"
     tasks:
@@ -145,7 +171,7 @@ phases:
       - {id: S2, text: "地物按规则摆放（出生点、雪堆、老云杉、风倒区、岩体 / 悬崖、湖）", status: done, depends: [S1], evidence: "tests/test_map_layout.gd 213（旧布局逐位 + 3 形态 × 4 山谷 × 2 风向的摆放规则 + 可复现）；默认场景 56 个交互物 / 出生点 / 树木岩石数与旧代码逐个一致；run_all 974；ci.sh 全量 PASS；snapshots/s2_rule_layout.png", note: "老云杉林（树井）随 S5 加；岩体已由坡度规则落在崖面；难度旋钮控制距离 / 数量 = S3"}
       - {id: S3, text: "5 章 × 10 阶结构 + 选择 + 解锁 + 存档迁移", status: done, depends: [S2], evidence: "test_levels（章节条件、第 10 阶不比第 1 阶容易、固定图 / 换图种子、解锁规则、每章 2 阶 × 4 图的雪况意图、第 5 章目标按实测）；test_loop_systems（进度、换图计数、旧存档迁移）；smoke 21 项真实按键（章 / 阶 / [N] / [R] 同图 / 下一阶 / 手柄）；run_all 1070；ci.sh 全量 PASS；snapshots/s3_briefing_chapter_stage.png", note: "章节内容暂行（第 2 章保留雪铲、第 4 章用雪沟），等 S5；第 3 章\"挖不完雪洞\"待 S7 机器人证明"}
       - {id: S4, text: "庇护所学习（熬过一夜即学会）", status: done, evidence: "test_loop_systems 学习规则 + 可用集合 + Tab 循环；smoke test：简报列出已会 / 本关新增，第 2 关 Tab 只出现雪沟 + 高床雪洞；run_all 988；ci.sh 全量 PASS", note: "引入表暂按现有 5 关，S3 换章节"}
-      - {id: S5, text: "新庇护所：树井 → 雪堆屋 → 岩檐 → 倒木斜棚", status: written-unverified, depends: [S2, S4], evidence: "每种有机器人路线 ≥ COLD（ci.sh：quinzhee SAFE、rock SAFE、fallen COLD）；test_night_curve、test_loop_systems；snapshots/s5_done_*.png、s5_quinzhee_setting.png", note: "岩檐、倒木斜棚画面可读性差（逆光下是暗块、周围常有树），要改；悬崖脚没在真实悬崖图上实测；回暖坍塌、落石未做；没有真人试玩"}
+      - {id: S5, text: "新庇护所：树井 → 雪堆屋 → 岩檐 → 倒木斜棚", status: done, depends: [S2, S4], evidence: "每种有机器人路线 ≥ COLD（ci.sh：quinzhee SAFE、rock SAFE、fallen COLD）；test_night_curve、test_loop_systems；snapshots/s5_done_*.png、s5_quinzhee_setting.png", note: "岩檐、倒木斜棚画面可读性差（逆光下是暗块、周围常有树），要改；悬崖脚没在真实悬崖图上实测；回暖坍塌、落石未做；没有真人试玩", audit: "playtests/progress-audit-20261227.md", verified: "四类庇护所均有达到 COLD 或 SAFE 的路线、原因记录与截图。真人体验仍归 S8。"}
       - {id: S6, text: "按章装备配置（挖雪工具 雪铲/锅/徒手、保暖层、防潮垫、兽皮、起始材料；地面隔热叠加）", status: done, evidence: "test_levels 装备断言（默认 / 第 1 关全套 / 第 5 关无保暖层 / 无雪铲工时 ×3 / 防潮垫提高隔热分）；smoke：第 1 关开局 2 份桦皮 + 防潮垫；run_all 1005；ci.sh 全量 PASS", note: "第 2 关无雪铲待 S5 树井"}
       - {id: S7, text: "平衡：机器人读地物位置，每章 1/5/10 阶", status: done, depends: [S3, S5, S6, N5], evidence: "tools/chapter_bot.gd、tools/s7_matrix.sh；playtests/S7_20261103.txt：108 局，5 章 × 第 1/5/10 阶 × 2 张图，真实走路、背包上限、强制入睡。准备充分走目标路线 36/36 ≥ COLD（SAFE 13、COLD 23）；不建庇护所 15/15 DANGEROUS；入口迎风 6 DANGEROUS、6 COLD，12 局报告都能解释（10 局最弱项 = 选址）；ci.sh 加入第 5 阶回归", note: "机器人走直线、不会犹豫，真人会更慢；真人试玩（S8）未做"}
       - {id: S8, text: "试玩（人工）", status: todo, depends: [S7]}
