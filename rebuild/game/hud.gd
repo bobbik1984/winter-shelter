@@ -21,7 +21,7 @@ func _draw():
 		var setup:bool=not game.lesson and s.minute==cfg.start and not game.task
 		var ph:float=428.0 if setup else 334.0
 		panel(Rect2(middle-346,height/2-ph/2.0,692,ph))
-		label(Vector2(middle,height/2-ph/2.0+58),"隔 脊    /    1.0.0-ridge",32,gold,true)
+		label(Vector2(middle,height/2-ph/2.0+58),"隔 脊    /    "+str(ProjectSettings.get_setting("application/config/version")),32,gold,true)
 		label(Vector2(middle,height/2-ph/2.0+114),"点地行走，横拖环绕，竖拖远近，左下控制方向",22,paper,true)
 		label(Vector2(middle,height/2-ph/2.0+154),"WASD 移动    Q / E 环绕    空格 动手    P 探雪",20,muted,true)
 		label(Vector2(middle,height/2-ph/2.0+192),"进入森林将结束练习，重新出发。" if game.lesson else (s.weather_brief()+"  ·  种子 #"+str(s.seed_val)),21,frost if not game.lesson else muted,true)
