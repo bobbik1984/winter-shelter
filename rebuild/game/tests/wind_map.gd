@@ -16,6 +16,7 @@ func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-wind-map-test.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	dt=1.0/30
@@ -114,7 +115,8 @@ func run():
 	await frame(45)
 	expect(land.tree_push.normalized().dot(-s.wind_after)>0.95,"settle into new wind direction")
 	print("WIND gpu_ms=",gpu/(150 if film else 60)," push=",land.tree_push," checks=",checks," failures=",errors)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
-	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if errors else 0)

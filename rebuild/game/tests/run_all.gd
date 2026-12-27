@@ -133,7 +133,7 @@ func site_checks():
 	for deep in [false,true]:
 		var s=Sim.new(deep)
 		var report:String=s.survey()
-		check(report.contains("%.2f" % Sim.depth(s.pos)) and s.measured(s.pos),"survey at feet")
+		check(report.contains("%.2f" % s.depth(s.pos)) and s.measured(s.pos),"survey at feet")
 		s.layout()
 		check(s.anchor==s.pos and s.site==0,"free placement starts at feet")
 		s.cancel()
@@ -155,7 +155,7 @@ func site_checks():
 		s.survey()
 		s.layout()
 		check(s.phase==Phase.FIELD and s.site==1 and s.center()==Sim.cfg.camps[1],"one confirmed site")
-		print("SITES ",deep," ",s.probes," slope=",Sim.slope(Sim.cfg.camps[1]))
+		print("SITES ",deep," ",s.probes," slope=",s.slope(Sim.cfg.camps[1]))
 
 func comparison_checks():
 	for i in 2:
@@ -540,7 +540,59 @@ func work_checks():
 			check(s.pile==old_stock-price and s.stage==j+1,"resume no double charge")
 		check(s.pile==Vector3i(4,3,1)-needed and s.finished==copy.finished and s.wet==copy.wet and s.warmth==copy.warmth,"same state with or without interruption")
 
+func basin_checks():
+	var fixed=Sim.new()
+	for n in 12:
+		var seed_id:=180028+n*1337
+		var s=Sim.new(n%2==0,0,seed_id)
+		var data=s.region_data
+		var twin=Sim.new(s.deep,0,seed_id)
+		check(data.camps==twin.region_data.camps and data.rocks==twin.region_data.rocks and data.resources==twin.region_data.resources,"same seed same landmarks")
+		check(s.stands()==twin.stands() and s.stands()!=fixed.stands(),"seed changes tree clusters")
+		for tree in s.stands():
+			if not s.outside_core(tree):
+				check(s.nearby_stands(tree).has(tree),"visible inner trunk indexed")
+				check(not Sim.SitePlan.clear(s,tree,0.0),"cannot build through a visible trunk")
+				break
+		check(s.elevation(Vector2(47,30))!=fixed.elevation(Vector2(47,30)),"seed changes relief")
+		check(data.resources[11][0].x*data.resources[13][0].x<0 and data.resources[11][0].x*s.basin.mirror<0,"groves keep compass direction")
+		for i in data.groves:
+			var p:Vector2=data.resources[i][0]
+			check(s.in_bounds(p)==(s.deep or i not in [17,18]),"valley-specific resource "+str(i))
+			if not s.in_bounds(p): continue
+			var to:=p+Vector2.DOWN*Sim.cfg.pickup_distance
+			check(not s.path_to(to).is_empty(),"unreachable grove "+str([seed_id,i,to]))
+		for i in 2:
+			var point:Vector2=data.camps[i]
+			check(not s.path_to(point).is_empty(),"seeded camp reachable")
+			s.pos=point
+			s.survey()
+			s.layout(i)
+			var valid:=false
+			for face in 4:
+				if not s.layout_error and s.fire_space: valid=true
+				s.turn()
+			check(valid,"no usable door "+str([seed_id,i,s.layout_error]))
+			s.cancel()
+		var pockets:=0
+		for bank in s.basin.pockets:
+			if not s.in_bounds(bank): continue
+			pockets+=1
+			check(s.depth(bank)>Sim.cfg.high_min_depth and not s.path_to(bank).is_empty(),"walkable snow bank")
+			var found:=Vector3i.ZERO
+			for k in s.stock.size():
+				var item:Array=data.resources[k]
+				if bank.distance_to(item[0])<Sim.cfg.bank_radius.y: found[item[1]]+=s.stock[k]
+			check(found.x>=4 and found.y>=2 and found.z>=1,"regional camp supplies "+str([s.seed_val,bank,found]))
+		check(pockets>=(8 if s.deep else 4),"usable remote pockets")
+		var trial=s.copy_state()
+		check(trial.basin==s.basin and trial.surface_history!=s.surface_history,"forecast shares only immutable geography")
+		s.start_day2()
+		check(s.region_data.resources==data.resources and s.basin==trial.basin,"same forest second night")
+	check(fixed.region_data.camps[0]==Vector2(-5,0) and fixed.region_data.resources[11][0]==Vector2(-16,1),"no mutation of practice map")
+
 func _initialize():
+	basin_checks()
 	work_checks()
 	snow_checks()
 	weather_and_day2_checks()
@@ -689,7 +741,7 @@ func route_checks():
 		var s=Sim.new(deep)
 		check(s.boundary==Sim.cfg.valley_sizes[int(deep)] and s.in_bounds(s.pos),"start within valley")
 		var total:=0
-		check(s.boundary==s.local_extent()*4,"four times the reach on each axis")
+		check(s.boundary.x>=s.local_extent().x*5 and s.boundary.y>=s.local_extent().y*5,"outer routes reach five local maps across")
 		for i in s.stock.size():
 			if s.stock[i]: check(s.in_bounds(Sim.cfg.resources[i][0]),"reachable stock")
 		for key in Sim.cfg.groves:

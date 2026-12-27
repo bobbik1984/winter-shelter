@@ -33,7 +33,7 @@ var fire_space:=true
 var fire_side:=1.0
 
 func center() -> Vector2:
-	return anchor if anchor.is_finite() else cfg.camps[site]
+	return anchor if anchor.is_finite() else region_data.camps[site]
 
 func measured(p:Vector2) -> bool:
 	for sample in samples:
@@ -63,10 +63,10 @@ func set_layout(p:Vector2,kind:int):
 	site=kind
 	anchor=pos+(p-pos).limit_length(cfg.layout_radius)
 	if site==3:
-		var idx:=SitePlan.nearest_log(anchor)
-		if idx>=0 and pos.distance_to(cfg.log_sites[idx])<=cfg.layout_radius:
-			anchor=cfg.log_sites[idx]
-			facing=cfg.log_faces[idx]
+		var idx:=SitePlan.nearest_log(self,anchor)
+		if idx>=0 and pos.distance_to(region_data.log_sites[idx])<=cfg.layout_radius:
+			anchor=region_data.log_sites[idx]
+			facing=region_data.log_faces[idx]
 	support=SitePlan.supports(self) if site==2 else Vector2.INF
 	layout_error=SitePlan.inspect(self)
 	for side in [1.0,-1.0,2.0,-2.0,0.0]:
@@ -171,6 +171,9 @@ var grid_site := -2
 # [GAME] 1.0 Weather template (0=blizzard baseline, 1=clear frigid, 2=shifting wind),
 # reproducible seed, active wind origin, and Day-2 storm reinforcement state.
 var weather_id := 0
+const Basin = preload("res://basin.gd")
+var basin
+var region_data
 var seed_val:int = cfg.map_seed
 var wind_origin:Vector2 = cfg.wind_from
 var wind_after:Vector2 = cfg.wind_from
@@ -220,10 +223,12 @@ func wind_brief() -> String:
 		return cur + " (" + clock(cfg.wind_shift_minute) + "转" + wind_label_dir(wind_after) + ")"
 	return cur
 
-func _init(far:=false, weather:=0, map_seed_in:=-1, wind_dir_in:=Vector2.ZERO):
+func _init(far:=false, weather:=0, map_seed_in:=-1, wind_dir_in:=Vector2.ZERO,shared_basin=null):
 	deep=far
 	weather_id=clampi(weather,0,cfg.weather_names.size()-1)
 	seed_val=cfg.map_seed if map_seed_in<0 else map_seed_in
+	basin=Basin.new(seed_val) if shared_basin==null else shared_basin
+	region_data=basin.data
 	wind_origin=cfg.wind_from if wind_dir_in==Vector2.ZERO else wind_dir_in.normalized()
 	# Shifting wind rotates 90 degrees clockwise (e.g. West -> North).
 	wind_after=Vector2(-wind_origin.y, wind_origin.x).normalized()
@@ -232,10 +237,10 @@ func _init(far:=false, weather:=0, map_seed_in:=-1, wind_dir_in:=Vector2.ZERO):
 	if deep: pos=cfg.pass_spawn
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val
-	for i in cfg.resources.size():
-		var point:Array=cfg.resources[i]
+	for i in region_data.resources.size():
+		var point:Array=region_data.resources[i]
 		var count:int=cfg.sparse_stock.get(i,point[2]) if deep else point[2]
-		if seed_val != cfg.map_seed and count > 2 and i not in cfg.snags:
+		if seed_val != cfg.map_seed and count > 2 and i not in region_data.snags:
 			count = maxi(2, count + rng.randi_range(-1, 1))
 		stock.append(count if in_bounds(point[0]) else 0)
 
@@ -297,22 +302,57 @@ func start_day2():
 	note("第 2 日 · 留守旧营迎转向暴风雪")
 
 # [GAME] Share a deterministic stand layout between rendering, wind and routes.
-static var outer_firs:Array[Vector2]=[]
-static func stands() -> Array[Vector2]:
+func stands() -> Array[Vector2]:
+	var outer_firs:Array[Vector2]=basin.firs
 	if outer_firs.is_empty():
 		var rng:=RandomNumberGenerator.new()
-		rng.seed=cfg.map_seed
+		rng.seed=seed_val
 		var span:Vector2=cfg.valley_sizes.back()
 		for i in cfg.wood_lots:
 			var center:=Vector2(rng.randf_range(-span.x,span.x),rng.randf_range(-span.y,span.y))
 			for j in 5:
 				var p:=center+Vector2.from_angle(rng.randf()*TAU)*rng.randf()*cfg.wood_spread
-				if p.abs().x<36 and p.abs().y<29: continue
+				if p.abs().x<cfg.fringe_half_extent.x and p.abs().y<cfg.fringe_half_extent.y: continue
 				var clear:=true
-				for item in cfg.resources:
+				for item in region_data.resources:
 					if p.distance_to(item[0])<cfg.discovery_radius: clear=false
+				if clear:
+					for center_pt in basin.pockets:
+						if p.distance_to(center_pt)<cfg.bank_radius.x: clear=false
 				if clear: outer_firs.append(p)
+		# These used to be separate visual-only trees. Keep an open approach to
+		# the starting glade and the pass, then index every actual trunk once.
+		for attempt in cfg.fringe_attempts:
+			var p:=Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*cfg.fringe_half_extent
+			var q:Vector2=(p-basin.shift).abs()
+			if q.x<cfg.glade_extent.x and q.y<cfg.glade_extent.y: continue
+			if absf(p.x)<cfg.discovery_radius and p.y>0 and p.y<cfg.pass_spawn.y+cfg.layout_radius: continue
+			var clear:=true
+			for item in region_data.resources:
+				if p.distance_to(item[0])<cfg.discovery_radius:
+					clear=false
+					break
+			if not clear: continue
+			for center in region_data.log_sites:
+				if p.distance_to(center)<cfg.layout_radius: clear=false
+			for center in region_data.rocks:
+				if p.distance_to(center)<cfg.crag_clearance: clear=false
+			if clear: outer_firs.append(p)
+		for tree in outer_firs:
+			var cell:=Vector2i((tree/basin.bin_width).floor())
+			if not basin.bins.has(cell): basin.bins[cell]=[]
+			basin.bins[cell].append(tree)
 	return outer_firs
+
+func nearby_stands(p:Vector2) -> Array:
+	if basin.bins.is_empty(): stands()
+	var cell:=Vector2i((p/basin.bin_width).floor())
+	var result:=[]
+	for y in range(-1,2):
+		for x in range(-1,2):
+			var bucket:Vector2i=cell+Vector2i(x,y)
+			if basin.bins.has(bucket): result.append_array(basin.bins[bucket])
+	return result
 
 func local_extent() -> Vector2:
 	return cfg.inner_sizes[int(deep)]
@@ -327,11 +367,11 @@ func survived() -> bool:
 	return phase==Phase.REPORT and minute==cfg.dawn and warmth>cfg.critical
 
 func discover() -> String:
-	for i in cfg.groves:
-		if not discovered.has(i) and in_bounds(cfg.resources[i][0]) and pos.distance_to(cfg.resources[i][0])<=cfg.discovery_radius:
+	for i in region_data.groves:
+		if not discovered.has(i) and in_bounds(region_data.resources[i][0]) and pos.distance_to(region_data.resources[i][0])<=cfg.discovery_radius:
 			discovered[i]=minute
-			note("发现"+cfg.groves[i])
-			return cfg.groves[i]+"  ·  每次可取 "+str(cfg.rich_yields[i])+MATERIAL[cfg.resources[i][1]]
+			note("发现"+region_data.groves[i])
+			return region_data.groves[i]+"  ·  每次可取 "+str(cfg.rich_yields[i])+MATERIAL[region_data.resources[i][1]]
 	return ""
 
 # A grid is built once per camp placement. Only solid cores block automatic walking.
@@ -344,9 +384,9 @@ func _prepare_grid():
 	trail_grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	trail_grid.update()
 	trail_grid.fill_solid_region(trail_grid.region,false)
-	for rock in cfg.rocks: _block(rock,cfg.crag_clearance)
+	for rock in region_data.rocks: _block(rock,cfg.crag_clearance)
 	for tree in stands(): _block(tree,cfg.tree_clearance)
-	for tree in cfg.forest: _block(tree,cfg.tree_clearance)
+	for tree in region_data.forest: _block(tree,cfg.tree_clearance)
 	if site>=0: _block(center(),cfg.clearance[site]+cfg.route_cell*0.3)
 
 func _block(center:Vector2,radius:float):
@@ -396,6 +436,27 @@ func path_to(destination:Vector2,from:Vector2=Vector2.INF) -> PackedVector2Array
 	else: path[-1]=destination
 	return path
 
+# Resolve a finger-sized tap on a trunk or rock to the nearest traversable
+# cell. Named landmarks still use their exact, deterministic approach.
+func trail_landing(p:Vector2) -> Vector2:
+	_prepare_grid()
+	var cell:=Vector2i((p/cfg.route_cell).round())
+	if not trail_grid.is_in_boundsv(cell): return p
+	if not trail_grid.is_point_solid(cell): return p
+	var reach:=ceili((cfg.clearance.max()+cfg.route_cell)/cfg.route_cell)
+	var nearest:=p
+	var best:=INF
+	for i in range(-reach,reach+1):
+		for j in range(-reach,reach+1):
+			var next:=cell+Vector2i(i,j)
+			if not trail_grid.is_in_boundsv(next) or trail_grid.is_point_solid(next): continue
+			var ground:Vector2=Vector2(next)*cfg.route_cell
+			var cost:=p.distance_squared_to(ground)
+			if cost<best:
+				best=cost
+				nearest=ground
+	return nearest
+
 # Clip a segment against the local chart. ETA and movement integrate the same two rates.
 func travel(a:Vector2,b:Vector2) -> float:
 	var delta:=b-a
@@ -420,7 +481,8 @@ func path_cost(path:PackedVector2Array,origin:Vector2) -> float:
 	return distance
 
 func path_minutes(path:PackedVector2Array,origin:Vector2) -> int:
-	return ceili(path_cost(path,origin))
+	# Match move(): unfinished walking minutes carry across stops.
+	return floori(fraction+path_cost(path,origin))
 
 
 static func clock(value:int) -> String:
@@ -433,11 +495,13 @@ static func items(count:Vector3i) -> String:
 			names.append("%d%s" % [count[i], MATERIAL[i]])
 	return "  ".join(names)
 
-static func elevation(p:Vector2) -> float:
+func elevation(p:Vector2) -> float:
 	# Analytic ridge and drift surface shared by survey and mesh sampling.
-	var ridge := 1.5 * exp(-pow((p.x - 7.0) / 5.2, 2) - pow((p.y + 5.3) / 3.6, 2))
+	var q:Vector2=p-basin.shift
+	q.x*=basin.mirror
+	var ridge := 1.5 * exp(-pow((q.x - 7.0) / 5.2, 2) - pow((q.y + 5.3) / 3.6, 2))
 	var lip:Vector4=cfg.snow_lip
-	var d:=p-Vector2(cfg.camps[1])
+	var d:=p-Vector2(region_data.camps[1])
 	if absf(d.x)<lip.y and d.y<0:
 		var u:=d.x/lip.y
 		var w:=(d.y+lip.x-lip.z*u*u)/lip.z
@@ -446,20 +510,24 @@ static func elevation(p:Vector2) -> float:
 	var freq:Vector3=cfg.ridge_frequency
 	var hills:=smoothstep(cfg.relief_start,cfg.relief_end,p.length())*(shape.x+shape.y*sin(p.x*freq.x)+shape.z*sin(p.y*freq.y+freq.z*p.x))
 	var outer:Vector3=cfg.highlands
-	var uplift:=outer.y*(sin(p.x*outer.z)*cos(p.y*outer.z)+0.5*sin((p.y-p.x)*outer.z))
+	var phases:Vector3=basin.phases
+	var uplift:=outer.y*(sin(p.x*outer.z+phases.x)*cos(p.y*outer.z+phases.y)+0.5*sin((p.y-p.x)*outer.z+phases.z))
+	if seed_val!=cfg.map_seed:
+		var spine:Vector3=cfg.wild_ridge
+		uplift+=spine.x*sin(p.x*spine.y+p.y*spine.z+phases.y)
 	hills=lerpf(hills,shape.x+uplift+hills*0.15,smoothstep(cfg.relief_end,outer.x,p.length()))
-	return drift(p) + ridge + hills + 0.19 * sin(p.x * 0.49) * cos(p.y * 0.51) + 0.045 * sin(p.y * 1.8 + p.x)
+	return drift(p) + ridge + hills + 0.19 * sin(q.x * 0.49) * cos(q.y * 0.51) + 0.045 * sin(q.y * 1.8 + q.x)
 
-static func drift(p:Vector2) -> float:
-	for bank in cfg.drifts:
+func drift(p:Vector2) -> float:
+	for bank in region_data.drifts:
 		var r2:float=p.distance_squared_to(Vector2(bank.x,bank.y))/(bank.z*bank.z)
 		if r2<1.0: return bank.w*(1.0-r2)*(1.0-r2)
 	return 0.0
 
-static func depth(p:Vector2) -> float:
-	return drift(p) + cfg.base_depth + cfg.drift_depth * exp(-p.distance_squared_to(cfg.camps[1]) / cfg.drift_extent_squared) + cfg.depth_variation * cos(p.y)
+func depth(p:Vector2) -> float:
+	return drift(p) + cfg.base_depth + cfg.drift_depth * exp(-p.distance_squared_to(region_data.camps[1]) / cfg.drift_extent_squared) + cfg.depth_variation * cos(p.y-basin.shift.y)
 
-static func slope(p:Vector2) -> float:
+func slope(p:Vector2) -> float:
 	var x := elevation(p + Vector2(0.1,0)) - elevation(p - Vector2(0.1,0))
 	var z := elevation(p + Vector2(0,0.1)) - elevation(p - Vector2(0,0.1))
 	return rad_to_deg(atan(Vector2(x,z).length() / 0.2))
@@ -468,7 +536,7 @@ func nearby() -> int:
 	if site>=0: return site if pos.distance_to(center())<=cfg.camp_reach[site] else -1
 	for i in 2:
 		var reach:float = cfg.camp_reach[i] if site==i else cfg.range_m
-		if pos.distance_to(cfg.camps[i]) <= reach:
+		if pos.distance_to(region_data.camps[i]) <= reach:
 			return i
 	return -1
 
@@ -476,7 +544,7 @@ func resource() -> int:
 	var best := -1
 	var dist:float = cfg.range_m
 	for i in stock.size():
-		var d := pos.distance_to(cfg.resources[i][0])
+		var d := pos.distance_to(region_data.resources[i][0])
 		if d < dist and stock[i] > 0:
 			best = i
 			dist = d
@@ -517,7 +585,7 @@ func terrain_cover(p:Vector2,wf:Vector2) -> Vector2:
 		var d:float=i*cfg.slope_stride
 		rise=maxf(rise,(elevation(p+wf*d)-height)/(1.0+d))
 	var stone:=0.0
-	for rock in cfg.rocks:
+	for rock in region_data.rocks:
 		stone=maxf(stone,shadow(p,rock,cfg.rock_shadow,wf))
 	return Vector2(minf(1,rise*cfg.slope_shelter),stone)
 
@@ -527,17 +595,16 @@ func shelter_at(p:Vector2, at:int = -1) -> Dictionary:
 	if breeze.has(key): return breeze[key]
 	var terrain:=terrain_cover(p,wf)
 	var cover:={"雪坡":terrain.x,"林木":0.0,"岩堆":terrain.y,"枯树":0.0}
-	for tree in cfg.forest:
+	for tree in region_data.forest:
 		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
-	if outside_core(p):
-		for tree in stands():
-			if tree.distance_squared_to(p)<cfg.fir_shadow.length_squared():
-				cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
-	for i in cfg.log_sites.size():
-		var root_plate:Vector2=cfg.log_sites[i]-Vector2.DOWN.rotated(-cfg.log_faces[i]*PI/2)*2.5
+	for tree in nearby_stands(p):
+		if tree.distance_squared_to(p)<cfg.fir_shadow.length_squared():
+			cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
+	for i in region_data.log_sites.size():
+		var root_plate:Vector2=region_data.log_sites[i]-Vector2.DOWN.rotated(-region_data.log_faces[i]*PI/2)*2.5
 		cover["根盘"]=maxf(cover.get("根盘",0.0),shadow(p,root_plate,cfg.root_shadow,wf))
 	for i in stock.size():
-		var item:Array=cfg.resources[i]
+		var item:Array=region_data.resources[i]
 		if item[1]==2 and in_bounds(item[0]) and not (deep and cfg.sparse_stock.get(i,-1)==0):
 			cover["林木"]=maxf(cover["林木"],shadow(p,item[0],cfg.birch_shadow,wf))
 		elif standing(i):
@@ -684,7 +751,7 @@ func pit_position() -> Vector2:
 		if not in_bounds(p) or trail_grid.is_point_solid(Vector2i((p/cfg.route_cell).round())): continue
 		var free:=true
 		if site>=0 and p.distance_to(center())<=cfg.camp_reach[site]: free=false
-		for item in cfg.resources:
+		for item in region_data.resources:
 			if p.distance_to(item[0])<cfg.pickup_distance: free=false
 		if free: return p
 	return Vector2.INF
@@ -790,37 +857,37 @@ func survey() -> String:
 	if not measured(point):
 		samples.append(point)
 		pass_day(cfg.survey_minutes,"","探雪")
-	for j in cfg.camps.size():
-		if cfg.camps[j].distance_to(point)<=cfg.probe_reach: probes[j]=depth(point)
+	for j in region_data.camps.size():
+		if region_data.camps[j].distance_to(point)<=cfg.probe_reach: probes[j]=depth(point)
 	if phase==Phase.PREVIEW: set_layout(point,site)
 	var suggestion:String=KINDS[i] if i>=0 and site<0 and site_issue(i).is_empty() else "可试摆"
 	return "%.2f 米  ·  坡度 %.0f°  ·  %s  ·  %s" % [depth(point),slope(point),wind_label(point),suggestion]
 
 func standing(i:int) -> bool:
-	return i in cfg.snags and stock[i]==cfg.resources[i][2]
+	return i in region_data.snags and stock[i]==region_data.resources[i][2]
 
 func chopping(i:int) -> bool:
-	return i>=0 and cfg.resources[i][1]==0 and i not in cfg.twigs
+	return i>=0 and region_data.resources[i][1]==0 and i not in cfg.twigs
 
 func resource_name(i:int) -> String:
 	if standing(i): return "枯立木"
 	if i in cfg.twigs: return "落枝"
-	return ["倒木","草穗","白桦"][cfg.resources[i][1]]
+	return ["倒木","草穗","白桦"][region_data.resources[i][1]]
 
 func harvest_time(i:int) -> int:
-	if i in cfg.snags: return cfg.fell_minutes if standing(i) else cfg.split_minutes
+	if i in region_data.snags: return cfg.fell_minutes if standing(i) else cfg.split_minutes
 	return cfg.pick_minutes if i in cfg.twigs else cfg.harvest_minutes
 
 func verb(i:int) -> String:
 	if standing(i): return "伐枯树"
 	if i in cfg.twigs: return "捡落枝"
-	return ["劈倒木","割草穗","取桦皮"][cfg.resources[i][1]]
+	return ["劈倒木","割草穗","取桦皮"][region_data.resources[i][1]]
 
 func space_left() -> int:
 	return maxi(0,cfg.capacity-pack.x-pack.y-pack.z)
 
 func harvest_amount(i:int) -> int:
-	var kind:int=cfg.resources[i][1]
+	var kind:int=region_data.resources[i][1]
 	return mini(space_left(),mini(stock[i],cfg.rich_yields.get(i,cfg.bundles[kind])))
 
 func excursion(index:int,outbound:float,home:float) -> Dictionary:
@@ -833,7 +900,7 @@ func excursion(index:int,outbound:float,home:float) -> Dictionary:
 func collect() -> String:
 	var i := resource()
 	if i < 0 or phase != Phase.FIELD: return "走近枯木、干草或白桦"
-	var kind:int = cfg.resources[i][1]
+	var kind:int = region_data.resources[i][1]
 	var amount:=harvest_amount(i)
 	if amount <= 0: return "背包满了，回营地卸料"
 	var spent:=harvest_time(i)
@@ -1063,7 +1130,7 @@ func prepare(action:String) -> String:
 # Rehearse the real action on independent state, including time spent by the fire.
 # Never mutate the player's clock, inventory, history, heat or pending events.
 func copy_state():
-	var trial=get_script().new(deep,weather_id,seed_val,wind_origin)
+	var trial=get_script().new(deep,weather_id,seed_val,wind_origin,basin)
 	trial.recording=false
 	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","work_span","work_done","work_part","facing","pos","pile","pack","minute","wet","warmth","stamina",
 			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:

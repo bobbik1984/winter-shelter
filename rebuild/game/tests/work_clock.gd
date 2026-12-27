@@ -32,6 +32,7 @@ func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-sun-test.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	var s=game.s
@@ -100,7 +101,8 @@ func run():
 	await frame(8)
 	expect(game.task=="" and s.warmth<=Sim.cfg.critical and s.work_done==1,"stop immediately upon critical cold")
 	print("WORK checks=",checks," failures=",errors)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
-	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if errors else 0)

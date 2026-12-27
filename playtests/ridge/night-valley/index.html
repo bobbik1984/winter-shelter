@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隔脊 · 在山谷过夜</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#ebf4fb;background:linear-gradient(160deg,#172c3d,#091420 68%);min-height:100vh;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(96%,1090px);margin:auto;padding:3vh 10px}
+header,nav,footer,.controls,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.title,footer{justify-content:space-between}
+header{border-bottom:1px solid #ffffff24;padding-bottom:12px}
+small,footer,a{font-size:13px;color:#aac3d6}
+strong{letter-spacing:.12em;color:#ffc479;font-size:15px}
+h1{font-weight:600;letter-spacing:.05em;font-size:clamp(25px,4vw,37px);line-height:1.3;margin:.65em 0}
+button{border:1px solid #436078;border-radius:24px;background:transparent;color:#ebf4fb;font:inherit;cursor:pointer;padding:7px 16px}
+button:hover,button:focus-visible{border-color:#ffcd89}
+button[aria-pressed=true]{color:#132437;background:#ffc479;border-color:#ffc479}
+figure{margin:18px 0}
+.photo{border-radius:10px;overflow:hidden;position:relative;background:#112335;box-shadow:0 12px 35px #0004}
+img{display:block;width:100%}
+#old{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#rule{position:absolute;top:0;bottom:0;left:50%;border-left:2px solid white;box-shadow:0 0 6px #061827}
+.controls{margin-top:12px;color:#c6ddf1;font-size:14px}
+input{flex:1;accent-color:#ffbe65;min-width:70px;cursor:ew-resize}
+figcaption{margin-top:14px;color:#c7dced;min-height:3.3em}
+footer{border-top:1px solid #ffffff24;padding-top:14px}
+[hidden]{display:none}
+@media(max-width:760px){button{padding:6px 10px;font-size:14px}nav{gap:6px}main{width:100%}figcaption{font-size:15px}}
+</style>
+<main>
+<header><strong>隔脊　/　雪谷手记</strong><small>1.3.0-ridge-dev　·　Godot 桌面触控回放</small></header>
+<div class="title"><h1 id="title">在山谷过夜</h1><div><button id="prev" aria-label="上一张">←</button> <small id="count"></small> <button id="next" aria-label="下一张">→</button></div></div>
+<nav id="groups" aria-label="地点与版本"></nav>
+<figure>
+<div class="photo">
+<img id="current" src="hollow_night.png" alt="林边雪沟的门火">
+<img id="old" alt="1.2.0 同路线" hidden>
+<div id="rule" hidden></div>
+</div>
+<div id="slider" class="controls" hidden>1.2.0 <input aria-label="旧版画面占比" type="range" min="0" max="100" value="50"> 本地开发版</div>
+<nav id="frames" class="controls" aria-label="查看时刻"></nav>
+<figcaption id="note" aria-live="polite"></figcaption>
+</figure>
+<footer><span>844 × 390　·　游戏原帧　·　键盘左右键翻页</span><a href="checks.txt">查看回放和性能记录 ↗</a></footer>
+</main>
+<script>
+const album=[
+ ["林边雪沟","天黑了，来时的路还在",[
+  ["17:30 门火","hollow_night","沿着脚印看向林边。门口的火还能烧 56 分钟，身后的倒木和右侧岩堆都留在扎营时的位置。"],
+  ["18:13 铺位","hollow_quilt","点「看铺位」，从侧面查看厚草垫。门火还剩 13 分钟，睡袋外的草穗能帮你认出同一处营地。"],
+  ["19:47 火灭","hollow_late","横拖转到正门。余烬在 19:26 熄灭，原地留下熏黑的雪面。虽然保暖开始下降，这一局仍然睡到了天亮。"]]],
+ ["坡脚雪洞","从坡脚挖进雪里",[
+  ["入夜","crest_night","换到另一张地图，洞口贴着雪坡。左后方的横倒木、岩缝和白桦保留在镜头里。"],
+  ["高床","crest_quilt","切开近侧雪壁，能看到高床与入口的落差。切换视角时，人物继续睡，门火继续消耗。"],
+  ["02:10 堵口","crest_wake","这次叫醒人的是积雪。余烬已在 20:17 熄灭，通风口在 02:10 被压住。清理后继续睡到了 07:00。"]]],
+ ["无名雪坡","离开地名，自己找营地",[
+  ["规划","outpost_route","在西岬以南点一处没有地名的雪坡。看过高差和日落时间，再决定要不要出发。"],
+  ["抵达","outpost_arrival","空手出发，沿途没有取材。到了再找木柴、草和桦皮，探雪决定挖哪种庇护所。"],
+  ["入夜","outpost_night","这处营地距出发点约 90 米。就地取材，15:16 建成高床洞，16:00 烘干衣物入睡。"]]],
+ ["林间木棚","敞开的棚，挡风的墙",[
+  ["单坡棚","pine_sleep","借立木支撑，门火外立反射墙。右下的脚印一直通向铺位。这一晚 03:27 和 06:27 冷醒。"],
+  ["倒木棚","trunk_sleep","倒木撑起覆雪枝条，棚口对着火。余烬在 19:34 熄灭，到 06:56 才第一次冷醒。两局的火势和铺位条件也不同。"]]],
+ ["版本对比","同一条路线，前后对照",[
+  ["睡前 13:57","near_bed","拖动滑杆比较。两版都在同一条标准路线、同一分钟检查薄床垫。新版保留了林地和门火，预测冷醒时刻仍是 00:49。","old_bed"],
+  ["开局 12:10","start","开局视距从 23.5 调到 25.8，俯角仍为 30°。可用画面下缘的倒木和人物大小判断变化。林缘树木布局也有调整。","old_start"]]]
+];
+const get=id=>document.getElementById(id);
+const input=document.querySelector("input");
+let group=0,frame=0;
+function buttons(id,items,selected,fn){
+ get(id).replaceChildren(...items.map(([label],i)=>{
+  const button=document.createElement("button");
+  button.textContent=label;
+  button.setAttribute("aria-pressed",i===selected);
+  button.onclick=()=>fn(i);
+  return button;
+ }));
+}
+function split(){
+ get("old").style.clipPath="inset(0 "+(100-input.value)+"% 0 0)";
+ get("rule").style.left=input.value+"%";
+}
+function show(g,f){
+ group=g;frame=f;
+ const [place,title,items]=album[g], [tag,file,note,old]=items[f];
+ get("current").src=file+".png";
+ get("current").alt=place+" "+tag;
+ get("title").textContent=title;
+ get("count").textContent=(f+1)+" / "+items.length;
+ get("note").textContent=note;
+ for(const id of ["slider","old","rule"])get(id).hidden=!old;
+ if(old){get("old").src=old+".png";input.value=50;split()}
+ buttons("groups",album,g,i=>show(i,0));
+ buttons("frames",items,f,i=>show(g,i));
+}
+function step(d){
+ const i=frame+d, n=album.length, prev=(group+n-1)%n;
+ if(i<0)show(prev,album[prev][2].length-1);
+ else if(i>=album[group][2].length)show((group+1)%n,0);
+ else show(group,i);
+}
+input.oninput=split;
+get("prev").onclick=()=>step(-1);
+get("next").onclick=()=>step(1);
+document.addEventListener("keydown",e=>{
+ if(e.target!==input&&["ArrowLeft","ArrowRight"].includes(e.key))step(e.key==="ArrowRight"?1:-1);
+});
+show(0,0);
+</script>
+</html>

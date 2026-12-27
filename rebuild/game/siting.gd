@@ -2,11 +2,11 @@ extends RefCounted
 ## [GAME] Construction checks use the same world-space bed/entrance frame as the meshes.
 const cfg=preload("res://balance.tres")
 
-static func nearest_log(p:Vector2) -> int:
+static func nearest_log(s,p:Vector2) -> int:
 	var index:=-1
 	var best:float=cfg.log_snap
-	for i in cfg.log_sites.size():
-		var d:=p.distance_to(cfg.log_sites[i])
+	for i in s.region_data.log_sites.size():
+		var d:=p.distance_to(s.region_data.log_sites[i])
 		if d<=best:
 			index=i
 			best=d
@@ -17,7 +17,7 @@ static func supports(s) -> Vector2:
 	var best:float=cfg.support_reach
 	var axis:Vector2=s.entrance_axis()
 	var origin:Vector2=s.center()
-	for tree in cfg.forest + (s.stands() if s.outside_core(origin) else []):
+	for tree in s.region_data.forest + s.nearby_stands(origin):
 		var d:Vector2=tree-origin
 		if d.length()<=best and absf(d.dot(axis))<=cfg.footprint[2].y and absf(d.cross(axis))>=cfg.footprint[2].x:
 			chosen=tree
@@ -26,22 +26,21 @@ static func supports(s) -> Vector2:
 
 static func obstacles(s,point:Vector2) -> Array:
 	var list:=[]
-	for rock in cfg.rocks:
+	for rock in s.region_data.rocks:
 		list.append([rock,cfg.crag_clearance,"岩石"])
-	for tree in cfg.forest:
+	for tree in s.region_data.forest:
 		list.append([tree,cfg.tree_clearance,"树干"])
-	if s.outside_core(point):
-		for tree in s.stands():
-			if tree.distance_squared_to(point)<cfg.layout_radius*cfg.layout_radius*4:
-				list.append([tree,cfg.tree_clearance,"树干"])
-	for i in cfg.resources.size():
-		var item:Array=cfg.resources[i]
+	for tree in s.nearby_stands(point):
+		if tree.distance_squared_to(point)<cfg.layout_radius*cfg.layout_radius*4:
+			list.append([tree,cfg.tree_clearance,"树干"])
+	for i in s.region_data.resources.size():
+		var item:Array=s.region_data.resources[i]
 		if s.standing(i) or (item[1]==2 and not (s.deep and cfg.sparse_stock.get(i,-1)==0)):
 			list.append([item[0],cfg.tree_clearance,"树干"])
-	for i in cfg.log_sites.size():
-		var center:Vector2=cfg.log_sites[i]
+	for i in s.region_data.log_sites.size():
+		var center:Vector2=s.region_data.log_sites[i]
 		if s.site==3 and center.is_equal_approx(s.center()): continue
-		var axis:=Vector2.DOWN.rotated(-cfg.log_faces[i]*PI/2)
+		var axis:=Vector2.DOWN.rotated(-s.region_data.log_faces[i]*PI/2)
 		for step in [-1,0,1]:
 			list.append([center+axis*step,cfg.tree_clearance,"倒木"])
 	for p in s.trail_fires:
@@ -58,7 +57,7 @@ static func inspect(s) -> String:
 	var point:Vector2=s.center()
 	var axis:Vector2=s.entrance_axis()
 	var half:Vector2=cfg.footprint[s.site]
-	if s.site==3 and not cfg.log_sites.has(point): return "移到横倒木上，沿树干搭棚"
+	if s.site==3 and not s.region_data.log_sites.has(point): return "移到横倒木上，沿树干搭棚"
 	if not s.in_bounds(s.approach()): return "入口超出谷界"
 	for x in [-1,1]:
 		for z in [-1,1]:

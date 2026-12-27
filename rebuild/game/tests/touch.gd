@@ -105,7 +105,7 @@ func capture(tag:String):
 	print("FRAME ",route,"_",tag," fps ",Engine.get_frames_per_second()," GPU ms ",gpu)
 
 func harvest(i:int,n:int):
-	await walk(Sim.cfg.resources[i][0])
+	await walk(game.s.region_data.resources[i][0])
 	var standing:bool=game.s.standing(i)
 	for j in n:
 		if standing and not j:
@@ -416,6 +416,7 @@ func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file = "user://ridge-test.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	await frame()
@@ -528,7 +529,9 @@ func run():
 	await click("details")
 	expect(not game.details,"return to overview")
 	print("TOUCH checks=",checks," taps=",count," failures=",errors)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if errors else 0)

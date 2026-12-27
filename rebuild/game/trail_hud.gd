@@ -260,7 +260,7 @@ func terrain_chart() -> Texture2D:
 		for y in img.get_height():
 			for x in img.get_width():
 				var p:Vector2=(Vector2(x,y)+Vector2.ONE*0.5)*step-extent*OVERSCAN
-				var packed:=clampf(Sim.elevation(p)/HEIGHT_RANGE+0.5,0,1)*255
+				var packed:=clampf(s.elevation(p)/HEIGHT_RANGE+0.5,0,1)*255
 				img.set_pixel(x,y,Color(floorf(packed)/255,packed-floorf(packed),0))
 		charts[key]=ImageTexture.create_from_image(img)
 	return charts[key]
@@ -287,14 +287,18 @@ func map_ground():
 		for y in [0.0,atlas_area.end.y]:
 			draw_rect(Rect2(atlas_area.position.x,y,atlas_area.size.x,atlas_area.position.y),veil)
 		draw_rect(atlas_area,Color(frost,0.32),false,1.5)
-		for t in Sim.stands():
+		for t in s.region_data.forest:
+			if s.outside_core(t) and atlas_area.has_point(chart_at(t)): draw_circle(chart_at(t),3,Color(moss,0.56))
+		for t in s.stands():
 			if atlas_area.has_point(chart_at(t)): draw_circle(chart_at(t),2,Color(moss,0.36))
 		var core:Vector2=s.local_extent()*chart_scale
 		draw_rect(Rect2(chart_origin-core,core*2),Color(frost,0.42),false,2)
 	else:
-		for t in cfg.forest:
+		for t in s.stands():
+			if not s.outside_core(t): draw_circle(chart_at(t),3,Color(moss,0.48))
+		for t in s.region_data.forest:
 			if page.has_point(chart_at(t)): glyph("pine",chart_at(t),moss,0.86)
-	for r in cfg.rocks:
+	for r in s.region_data.rocks:
 		if game.wide and not s.outside_core(r): continue
 		var at:=chart_at(r)
 		if not page.has_point(at): continue
@@ -302,7 +306,7 @@ func map_ground():
 		draw_circle(at+Vector2(9,3),7,muted)
 		draw_circle(at-Vector2(6,2),8,muted)
 	for i in s.stock.size():
-		var item:Array=cfg.resources[i]
+		var item:Array=s.region_data.resources[i]
 		var dot:=chart_at(item[0])
 		if not s.stock[i] or not page.has_point(dot) or (game.wide and not s.outside_core(item[0])): continue
 		draw_circle(dot,6,[gold,moss,paper][item[1]],true,-1,true)
@@ -364,7 +368,7 @@ func map_controls(selected:bool):
 	button("zoommap","看林间" if game.wide else "看全谷",width-330,185,166)
 	button("close","返回",width-152,185,128)
 	if not selected:
-		var hint:="你在图外 · 切回全谷" if not game.wide and s.outside_core(s.pos) else "点地名查看路线"
+		var hint:="你在图外 · 切回全谷" if not game.wide and s.outside_core(s.pos) else "点地名或雪地选路"
 		if not game.wide and s.site>=0 and s.outside_core(s.approach()): hint="营地在图外 · 看全谷"
 		panel(Rect2(width-330,height-158,306,134),glass,18)
 		label(Vector2(width-177,height-112),hint,22,paper,true)
@@ -376,7 +380,9 @@ func map_controls(selected:bool):
 func route_info(sel:Array):
 	var index:int=sel[2]
 	var duration:int=s.path_minutes(game.plan,s.pos)
-	var trip:Dictionary=s.excursion(index,s.path_cost(game.plan,s.pos),game.home_time)
+	var outbound:float=s.path_cost(game.plan,s.pos)
+	var back_minutes:=floori(s.fraction+outbound+game.home_time)-duration
+	var trip:Dictionary=s.excursion(index,outbound,game.home_time)
 	var has_trip:bool=not trip.is_empty() and not game.plan.is_empty()
 	var h:=424.0 if has_trip else 362.0
 	var x:=width-308
@@ -384,26 +390,31 @@ func route_info(sel:Array):
 	route_card=Rect2(x-22,y,306,h)
 	panel(route_card,shade,21)
 	label(Vector2(x,y+41),sel[1],26,gold)
-	if index<0:
+	if index==-2:
+		var gain:float=s.elevation(sel[0])-s.elevation(s.pos)
+		label(Vector2(x,y+79),"直线 %.0f 米  ·  高差 %+.1f 米" % [sel[0].distance_to(s.pos),gain],20)
+		label(Vector2(x,y+112),"到达后探雪判断能否搭建",19,muted)
+	elif index<0:
 		var camp_id:=int(game.choice.right(1))
 		var info:String="已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "到达后可探雪")
 		label(Vector2(x,y+79),info,21)
-		var cover:String=s.wind_label(s.center()) if s.site>=0 else s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id]
+		var cover:String=s.wind_label(s.center()) if s.site>=0 else s.wind_label(s.region_data.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id]
 		label(Vector2(x,y+112),cover,19,muted)
 	else:
-		var kind:int=cfg.resources[index][1]
+		var kind:int=s.region_data.resources[index][1]
 		label(Vector2(x,y+79),"每次 %d %s   ·   余 %d" % [mini(s.stock[index],cfg.rich_yields[index]),Sim.MATERIAL[kind],s.stock[index]],21)
 		var birch:=false
 		for i in s.stock.size():
-			if cfg.resources[i][1]==2 and s.stock[i] and sel[0].distance_to(cfg.resources[i][0])<=cfg.discovery_radius: birch=true
+			if s.region_data.resources[i][1]==2 and s.stock[i] and sel[0].distance_to(s.region_data.resources[i][0])<=cfg.discovery_radius: birch=true
 		label(Vector2(x,y+112),"附近还有白桦可取皮" if birch else "附近未见白桦",19,muted)
 	draw_line(Vector2(x,y+135),Vector2(width-46,y+135),rim,2)
-	var eta:="步行 %d 分 · %s 到" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻"
+	var eta:="步行 %d 分 · %s 到" % [duration,Sim.clock(s.minute+duration)] if duration else "步行不到 1 分钟"
+	if game.plan.is_empty(): eta="通路受阻"
 	label(Vector2(x,y+170),eta,21)
 	if has_trip:
 		if trip.amount>0:
-			var what:String=Sim.MATERIAL[cfg.resources[index][1]]
-			label(Vector2(x,y+207),"取%d%s %d分 · 回程%d分" % [trip.amount,what,trip.work,ceili(game.home_time)],19)
+			var what:String=Sim.MATERIAL[s.region_data.resources[index][1]]
+			label(Vector2(x,y+207),"取%d%s %d分 · 回程%d分" % [trip.amount,what,trip.work,back_minutes],19)
 			var gap:int=trip.daylight
 			var budget:="日落前 %d 分" % gap if gap>=0 else "日落后 %d 分" % -gap
 			if trip.back>=cfg.dawn: budget="途中天亮"
@@ -412,11 +423,13 @@ func route_info(sel:Array):
 			label(Vector2(x,y+283),limit,19,muted)
 		else:
 			label(Vector2(x,y+213),"这里已采空" if not s.stock[index] else "背包已满，先回营卸料",21,gold)
-			label(Vector2(x,y+255),"返营约 %d 分" % ceili(game.home_time),20,muted)
+			label(Vector2(x,y+255),"返营约 %d 分" % back_minutes,20,muted)
 	else:
 		var late:bool=s.minute<cfg.sunset and s.minute+duration>=cfg.sunset
 		label(Vector2(x,y+209),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
 	var note:String=("沿途停步也能修建" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆"
+	if index==-2:
+		note="再点空白取消" if s.site<0 else ("预计 %s 返营" % Sim.clock(s.minute+duration+back_minutes) if game.home_time>=0 else "暂未找到返营路线")
 	label(Vector2(x,y+h-108),"途中有极冷风险 · 先回暖" if game.route_risk else note,19,alert if game.route_risk else muted)
 	button("go","出发",x,y+h-84,262,true,game.plan.is_empty())
 
@@ -427,7 +440,12 @@ func atlas():
 	var selected:bool=targets.has(game.choice)
 	if selected: map_route()
 	for key in targets:
-		map_marker(key,targets[key])
+		if key!="point": map_marker(key,targets[key])
+	if game.choice=="point" and selected:
+		var at:=chart_at(game.waypoint)
+		draw_circle(at,16,ink)
+		draw_arc(at,15,0,TAU,32,gold,3,true)
+		draw_circle(at,5,gold)
 	var pos:Vector2=chart_at(s.pos)
 	if Rect2(Vector2.ZERO,size).grow(-12).has_point(pos) and (game.wide or not s.outside_core(s.pos)):
 		draw_circle(pos,22,Color(frost,0.24))

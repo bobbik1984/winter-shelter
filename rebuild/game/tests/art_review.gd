@@ -13,19 +13,11 @@ func shot(tag:String, minute:int, phase:int):
 	sim.minute=minute
 	valley.update(sim,0,Vector2.ZERO,"")
 	game.hud.queue_redraw()
-	# Lock the cross-section view across revisions even if the default framing changed.
-	if valley.inside:
-		var center:Vector3=valley.section.position+(Vector3(-0.25,0.95,0.04) if sim.site else Vector3(-0.15,0.52,-0.5))
-		var distance:=7.45 if sim.site else 5.83
-		valley.camera.position=center+Vector3(distance,distance*0.19,0)
-		valley.camera.look_at(center,Vector3.UP)
 	for i in 10: await process_frame
-	var fixed:Transform3D=valley.camera.transform
 	var start:=Time.get_ticks_usec()
 	var gpu:float=0
 	for i in 22:
 		valley.update(sim,1.0/60.0,Vector2.ZERO,"")
-		if valley.inside: valley.camera.transform=fixed
 		await process_frame
 		await RenderingServer.frame_post_draw
 		gpu+=RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
@@ -38,6 +30,7 @@ func shot(tag:String, minute:int, phase:int):
 func review():
 	game=load("res://camp.tscn").instantiate()
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	valley=game.valley
@@ -53,8 +46,11 @@ func review():
 		sim=Sim.new()
 		game.s=sim
 		sim.site=i
+		valley.region=sim
+		sim.anchor=sim.region_data.camps[i]
+		sim.footing=sim.dig()
 		sim.stage=0
-		sim.probes[i]=Sim.depth(Sim.cfg.camps[i])
+		sim.probes[i]=sim.depth(Sim.cfg.camps[i])
 		sim.pos=sim.approach()
 		sim.padded=true
 		sim.pile=Vector3i.ZERO
@@ -73,8 +69,8 @@ func review():
 		sim.wake_reason="冷醒"
 		await shot(tag+"-wake",1506,Sim.Phase.WAKE)
 		await shot(tag+"-dawn",1858,Sim.Phase.SLEEP)
-	valley.wind.stop()
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
-	await process_frame
+	await create_timer(0.45).timeout
 	quit()

@@ -9,6 +9,7 @@ func launch():
 		await process_frame
 	game=load("res://camp.tscn").instantiate()
 	game.record_file=FILE
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	await frame(3)
@@ -127,7 +128,9 @@ func run():
 		file.load(FILE)
 		expect(file.get_value("ridge","runs")==8 and game.unlocked and file.get_value("best","雪沟")==65.0,"rehearsal preserves records")
 	print("GUIDE checks=",checks," taps=",count," failures=",errors)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if errors else 0)

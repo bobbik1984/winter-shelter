@@ -1,12 +1,12 @@
 extends Resource
-## [TUNE] Fixed episode. Minutes are game time, warmth is an abstract reserve.
+## [TUNE] Reference episode. Minutes are game time, warmth is an abstract reserve.
 @export var map_seed := 686950
 ## [TUNE] Field and placement share one view. The bed camera is independent.
 @export var field_yaw_deg := 45.0
 @export var field_pitch_deg := 30.0
-@export var field_distance := 23.5
+@export var field_distance := 25.8
 ## [TUNE] One vertical screen of touch travel spans the zoom range.
-@export var field_zoom := Vector2(10,28)
+@export var field_zoom := Vector2(10,33)
 ## [TUNE] Visual bend at the crown, terrain attenuation and gust response.
 @export var tree_flex := 0.115
 @export var tree_lee := 0.83
@@ -31,12 +31,38 @@ extends Resource
 ## [TUNE] Raised wind lip behind the deep site. Offset, width, depth and height (m).
 @export var snow_lip := Vector4(3.55,4.55,1.48,1.26)
 @export var spawn := Vector2(0, 4)
+## [TUNE] The standard clearing is reserved for practice. Seeded forests move
+## entire resource groups with their outcrops, leaving the final approach clear.
+@export var clearing_shift := Vector2(1.65,1.35)
+@export var grove_drift := Vector2(5.0,4.0)
+@export var outer_stretch := Vector2(1.12,1.36)
+@export var bank_radius := Vector2(5.8,7.4)
+@export var wild_ridge := Vector3(1.34,0.10,0.16)
+@export var far_banks := [Vector2(-83,22),Vector2(79,-24),Vector2(48,53),Vector2(3,-55),
+	Vector2(-65,-48),Vector2(-23,50),Vector2(-119,-18),Vector2(120,17),Vector2(58,-81),Vector2(-72,81)]
+@export var bank_stock := Vector3i(5,3,2)
+@export var bank_clearance := 12.0
+@export var bank_timber_radius := Vector2(6.4,9.5)
+@export var shadow_range := 19.0
+@export var bank_stand_count := 7
+@export var flare_range := 5.4
+## [TUNE] Overnight camera distances in metres and elevation angles in degrees.
+@export var bed_distances := Vector4(7.1,9.2,8.4,8.2)
+@export var night_distance := Vector4(12.6,14.5,12.3,13.3)
+@export var camp_pitch := Vector2(16,24)
+@export var orbit_rate := 0.043
+@export var orbit_limit := 0.44
+@export var night_fog := 0.017
 ## [TUNE] Playable half extents. Deeper valley is a separate, optional run.
-@export var valley_sizes := [Vector2(80,56), Vector2(104,72)]
+@export var valley_sizes := [Vector2(104,72), Vector2(136,94)]
 @export var outer_minutes := 0.34
 @export var outer_pace := 5.6
 @export var highlands := Vector3(32,4.2,0.069)
-@export var wood_lots := 218
+## [TUNE] Infill between the playable clearing and the clustered outer forest.
+@export var fringe_half_extent := Vector2(36,29)
+@export var fringe_attempts := 200
+@export var glade_extent := Vector2(11.5,10)
+@export var wood_lots := 298
 @export var wood_spread := 8.0
 @export var forest_range := 53.0
 @export var inner_sizes := [Vector2(20,14), Vector2(26,18)]
@@ -119,15 +145,15 @@ extends Resource
 	[Vector2(-16,1),0,8], [Vector2(-16,-1.8),2,3],
 	[Vector2(16,2),1,6], [Vector2(16,-0.8),2,4],
 	[Vector2(0,-11),0,8], [Vector2(2.8,-11),2,4],
-	[Vector2(-92,-55),0,12], [Vector2(87,58),1,9],
+	[Vector2(-117,-70),0,12], [Vector2(114,73),1,9],
 	[Vector2(-67,-6),0,12], [Vector2(-65,-8),2,4], [Vector2(-70,-6),1,6],
 	[Vector2(-28,-43),0,12], [Vector2(-26,-45),2,4], [Vector2(-31,-43),1,6],
 	[Vector2(64,5),0,12], [Vector2(66,3),2,4], [Vector2(61,5),1,6],
 	[Vector2(14,43),1,10], [Vector2(16,41),2,4], [Vector2(11,43),0,8],
 	[Vector2(42,-33),0,12], [Vector2(44,-35),2,4], [Vector2(39,-33),1,6],
 	[Vector2(-45,34),1,10], [Vector2(-43,32),2,4], [Vector2(-48,34),0,8],
-	[Vector2(-90,-57),2,4], [Vector2(-95,-55),1,6],
-	[Vector2(89,56),2,4], [Vector2(84,58),0,8]]
+	[Vector2(-115,-72),2,4], [Vector2(-120,-70),1,6],
+	[Vector2(116,71),2,4], [Vector2(111,73),0,8]]
 
 ## [TUNE] Body reserve, outdoor rates per hour, fire and recovery.
 @export var daytime_loss := 4.4
@@ -178,7 +204,7 @@ extends Resource
 	Vector2(-22,-13),Vector2(-13,14),Vector2(20,13),
 	Vector2(-71,-8),Vector2(-72,-5),Vector2(60,3),Vector2(59,6),Vector2(60,9),
 	Vector2(38,-35),Vector2(45,-31),Vector2(-32,-45),Vector2(-49,32),
-	Vector2(10,41),Vector2(-96,-57),Vector2(83,56),Vector2(-42,12),Vector2(37,20)]
+	Vector2(10,41),Vector2(-121,-72),Vector2(110,71),Vector2(-42,12),Vector2(37,20)]
 
 ## [GAME] Stocked wood comes from deadwood only. A snag loses its wind shadow on felling.
 ## [GAME] Clear fall lines for each snag in this valley.

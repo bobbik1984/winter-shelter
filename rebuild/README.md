@@ -1,5 +1,7 @@
 # 隔脊 · 一晚与四种庇护所
 
+[GAME] **1.3.0-ridge-dev · 本地开发版**　[查看桌面渲染对照](../playtests/ridge/night-valley/index.html) · [回放记录](../playtests/ridge/night-valley/checks.txt)。教学后自由进入森林会生成新地形。打开全谷图，点一处无名雪坡，检查路线再出发。入睡后横拖观察四周、竖拖调远近，点「看铺位」查看营地内部。想检验不同决策就选「同图再试」，想重新探路就选「换张地图」。
+
 [GAME] 1.2.0 可以看树梢读风。树根固定，转风后树冠会慢慢回弹，坡后和岩堆背风处的树摆得更轻。全屏地图可点地名估算行程。施工时太阳和树影跟着时间移动，中途能加速、停工或续建。暂停菜单显示当前版本。
 
 [GAME] 1.1.0 加入动态雪面。沿同一路线往返会踩出雪道，采集、伐木、营火都会留痕。雪沟和雪洞按探测结果下挖，洞口先开浅槽再挖到最终深度。降雪会逐渐掩埋旧迹。留守次夜沿用同一片雪面，同图重试重新开始。
@@ -55,9 +57,10 @@ godot --path $game --resolution 844x390 -s res://tests/touch.gd
 godot --path $game --resolution 844x390 -s res://tests/free_camp.gd
 godot --path $game --resolution 844x390 -s res://tests/work_clock.gd
 godot --path $game --resolution 844x390 -s res://tests/wind_map.gd
+godot --path $game --resolution 844x390 -s res://tests/overnight.gd
 ```
 
-除首条逻辑测试外，其余命令需在可渲染窗口中依次运行，截图写到组装目录的上一级。`work_clock.gd` 验证自动停工、续建和日轨连续性，使用 `user://ridge-sun-test.cfg`。`wind_map.gd` 验证两谷选路、树根位置、地形遮挡与转风回弹，使用 `user://ridge-wind-map-test.cfg`。对照 [1.2.0 本地检查](../playtests/ridge/120/windows.txt)及[签名包解包回归](../playtests/ridge/120/apk-checks.txt)。
+overnight.gd 用独立的 user://ridge-overnight.cfg 回放林边、坡脚、无名雪坡三条路线，另测随机换图和自由选路。除首条逻辑测试外，其余命令需在可渲染窗口中依次运行，截图写到组装目录的上一级。`work_clock.gd` 验证自动停工、续建和日轨连续性，使用 `user://ridge-sun-test.cfg`。`wind_map.gd` 验证两谷选路、树根位置、地形遮挡与转风回弹，使用 `user://ridge-wind-map-test.cfg`。对照 [1.2.0 本地检查](../playtests/ridge/120/windows.txt)及[签名包解包回归](../playtests/ridge/120/apk-checks.txt)。
 
 教学、普通和自由选址测试分别使用 `user://ridge-lesson-test.cfg`、`user://ridge-test.cfg` 和 `user://ridge-siting-test.cfg`，试玩使用 `user://ridge.cfg`，Windows 下位于 `%APPDATA%/WinterShelterRidgePlaytest`。旧版记录保持独立。
 

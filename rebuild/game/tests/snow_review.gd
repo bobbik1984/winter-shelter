@@ -39,6 +39,7 @@ func review():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-snow-check.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	game.hud.hide()
@@ -96,6 +97,8 @@ func review():
 		s.pass_day(95,"bask")
 		await snap(str(idx)+"-finish")
 	print("SNOW REVIEW failed=",failed)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if failed else 0)

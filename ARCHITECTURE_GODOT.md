@@ -6,7 +6,11 @@
 
 [组装入口](rebuild/prepare.py)将新工程与指定的旧版人物表现脚本、模型、风声、字体及许可复制到独立目录。根工程由 `rebuild/.gdignore` 隔离。暂停菜单读取[工程配置](rebuild/game/project.godot)的 `application/config/version`。安卓交付时核对 APK 清单里的版本名和递增的 versionCode，记录在[发布验收](CURRENT_STAGE.md)。新入口 [camp.gd](rebuild/game/camp.gd) 处理输入、计时和一次性记分。[episode.gd](rebuild/game/episode.gd) 决定采集、工序、日夜与事件，读取 [balance.tres](rebuild/game/balance.tres) 及[资源默认值](rebuild/game/balance.gd)。[valley.gd](rebuild/game/valley.gd) 和 [hud.gd](rebuild/game/hud.gd) 消费本局状态。Episode 在真实时钟推进时把保暖与衣湿写入 journey，并以 event_minutes 关联事件。预测副本不追加曲线，图表光标和翻页只属于本局界面。[第一关引导](rebuild/game/lesson.gd)从当前 Episode 计算下一步，材料点引用 Balance 中的 lesson_supplies。Camp 负责切换模式、执行动作和保存 lesson_seen。HUD 只绘制本步说明和目标。触屏回放用独立的 ridge-lesson-test.cfg。《隔脊》不加载旧版主场景、关卡导演、夜间评分与玩家记录。触控测试和试玩记录使用不同文件。
 
-[GAME] [选址检查](rebuild/game/siting.gd)处理定向占地、林木支撑、倒木与火位。Episode.site 是构型索引，center() 是本局建设坐标，cfg.camps 提供地图地标、邻近位置的构型建议和原始雪坡参考点。锁定时按采样确定 footing，地面着色器、施工几何和坡道落脚共享标高。外景与夜间切面分开渲染，气象与回热由 Episode 计算。
+[GAME] [选址检查](rebuild/game/siting.gd)处理定向占地、林木支撑、倒木与火位。Episode.site 是构型索引，center() 是本局建设坐标，region_data.camps 提供地图地标、邻近位置的构型建议和原始雪坡参考点。锁定时按采样确定 footing，地面着色器、施工几何和坡道落脚共享标高。外景和夜间切面共用世界、门火位置与地基变换，气象与回热由 Episode 计算。
+
+[GAME] [Basin](rebuild/game/basin.gd) 按种子生成本局地理数据。Episode.region_data 供模拟、地图和渲染共同读取，预测复用地理数据，库存和雪痕独立。标准局直接读默认配置。stands() 生成林缘与远林树干，nearby_stands() 按网格查询风影、支撑和占地所需的邻近树木。换种子重建世界并清空地图纹理，同图重开复用网格。
+
+[GAME] Valley.rest() 将人物和寝具放在施工标高，night_view() 只改变机位和可见部分。powder.gdshader 在剖面打开时临时裁去近侧雪层，岩石与覆雪在视线通道内避让。退回外景或起身后恢复遮挡。野外和夜间共用门火节点与雪面记录。
 
 [GAME] 《隔脊》施工时间由 `Episode.work_minute` 结算。实机 `Camp.construct` 将帧时间累积为游戏分钟，单步模拟 `Episode.build` 也走同一结算路径。`work_span` 和 `work_done` 保留当前工序的工时，`work_part` 保存不足一分钟的进度。`Valley` 用同一份进度驱动日轨与挖掘，`work_plan` 为教学和普通 HUD 预报可达的下一次停工或完工时间。
 

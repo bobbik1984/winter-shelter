@@ -1,14 +1,9 @@
 extends "res://brush.gd"
-## Geometry is local to the entrance frame (+Z out) or the detached side cut (+X).
-var skyline:ImageTexture
+## Geometry is local to the entrance frame (+Z out) and the open face of the cut (+X).
 var sparks:=CPUParticles3D.new()
 var smoke:=CPUParticles3D.new()
 var lamp:OmniLight3D
 var bounce:OmniLight3D
-var door_flame:Node3D
-var embers:OmniLight3D
-var inner_snow:CPUParticles3D
-var backdrop:MeshInstance3D
 var lamp_glass:MeshInstance3D
 
 var flame_mat:ShaderMaterial
@@ -145,6 +140,7 @@ func earthworks(root:Node3D,cave:bool,stage:int):
 	# Each cut deposits more broken snow to the sides, in the same local frame as the opening.
 	var depth:float=maxf(0.0,point(root.global_position).y-root.global_position.y)
 	for side in [-1,1]:
+		if is_zero_approx(depth): break
 		for k in 10:
 			var a:=float(k)/9.0
 			var bank:=Vector3(side*((1.83 if cave else 1.47)+rand(-0.11,0.14)),0.0,(2.36 if cave else 1.66)-a*2.52)
@@ -289,140 +285,24 @@ func timber(s,stage:int):
 	if s.reflector: reflector_logs(root.to_local(v.world(s.wall_position())))
 	v.finish(root)
 
-func backdrop_world(cave:bool):
-	var section:Node3D=v.section
-	backdrop=MeshInstance3D.new()
-	var plane:=QuadMesh.new()
-	plane.size=Vector2(48,26)
-	var mat:=ShaderMaterial.new()
-	mat.shader=preload("res://treeline.gdshader")
-	if not skyline:
-		# Three depth bands in a single strip. Build once and share across nights.
-		var lut:=Image.create(2048,1,false,Image.FORMAT_RGB8)
-		var peaks:=FastNoiseLite.new()
-		peaks.seed=cfg.map_seed
-		peaks.noise_type=FastNoiseLite.TYPE_VALUE
-		peaks.fractal_octaves=6
-		peaks.frequency=0.012
-		for i in 2048:
-			var h:=peaks.get_noise_1d(i)
-			var m:=peaks.get_noise_1d(i*0.76+3267)
-			var t:=peaks.get_noise_1d(i*0.62+1201)
-			lut.set_pixel(i,0,Color(0.46+h*0.52,0.48+m*0.51,0.5+t*0.47))
-		skyline=ImageTexture.create_from_image(lut)
-	mat.set_shader_parameter("terrain",skyline)
-	plane.material=mat
-	backdrop.mesh=plane
-	backdrop.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	section.add_child(backdrop)
-	backdrop.position=Vector3(-16,0,0)
-	backdrop.rotation.y=PI/2
-	# A band of trees at a real depth, seen beyond the sliced bank.
-	for j in 15:
-		var tree:=MeshInstance3D.new()
-		var side:=1 if j%2 else -1
-		var h:=rand(0.22,0.54)
-		tree.mesh=v.tree_meshes[6+j%3 if j%3 else j%4]
-		tree.material_override=v.land.foliage
-		tree.scale=Vector3.ONE*h
-		tree.position=Vector3(rand(-7,-2.8),-0.85,(2.48+rand(0.25,4.1))*side)
-		if not cave: tree.position.z-=0.5
-		tree.rotation.y=rand(0,TAU)
-		tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		section.add_child(tree)
-	for j in 26:
-		var a:=rand(-6,6)
-		var d:=rand(-5.8,-2.46)
-		lump(Vector3(d,-0.44,a),Vector3(2.1,rand(0.49,0.85),1.9),WHITE,10,0.11,0.09)
-	for i in 2:
-		var sign_x:=1 if not i else -1
-		for j in 14:
-			var p:=Vector3(rand(-1.96,-0.69),-0.04,(2.17+rand(0.13,3.7))*sign_x)
-			if not cave: p.z-=0.55
-			lump(p,Vector3(1.19,rand(0.18,0.51),1.04),WHITE)
-			if j%3==0:
-				for k in 6:
-					var b:=p+dir(k*1.24)*0.38+U*rand(0.22,0.82)
-					v.limb(p,b,0.016,0.005,BARK,false,4)
-					v.limb(b.lerp(p,0.48),b+dir(k)*0.12,0.012,0.003,BARK,false,4)
-	# The hillside continues beyond the cut. Ramp from the roof shoulder into the
-	# uphill snowfield, leaving the door, the occupied bed and the outside fire clear.
-	for i in 24:
-		var line:=PackedVector3Array()
-		for j in 2:
-			var t:float=(i+j)/24.0
-			var z:=lerpf(-2.06 if cave else -2.16,-5.8,t)
-			var h:=lerpf(1.34 if cave else 1.04,0.04,smoothstep(-0.09,0.86,t))
-			h+=0.046*sin(18*t)+0.085*sin(8*t)
-			line.append(Vector3(0.01,h,z))
-			line.append(Vector3(-2.6,h+0.18*sin(t*7.0),z))
-		v.triangle(line[0],line[2],line[1],WHITE)
-		v.triangle(line[1],line[2],line[3],WHITE)
-		v.triangle(line[0],line[0]-U*2.2,line[2],Color("b0c7df"))
-		v.triangle(line[2],line[0]-U*2.2,line[2]-U*2.2,Color("b0c7df"))
-	# Crisp architectural snow-strata cross-section below the sleeping platform (smooth compacted layers + fine bedding seams).
-	var strata_colors:Array[Color]=[Color("dce9f5"),Color("bfd5ea"),Color("92b2d1"),Color("6284a8"),Color("3b5878")]
-	var strata_heights:Array[float]=[0.02,-0.16,-0.38,-0.64,-0.98,-1.45]
-	for band in strata_colors.size():
-		var top_y:float=strata_heights[band]
-		var bot_y:float=strata_heights[band+1]
-		var col:Color=strata_colors[band]
-		var seam_col:Color=col.darkened(0.14)
-		for j in 36:
-			var z0:float=-7.2+j*0.4
-			var z1:float=z0+0.4
-			var w0:float=0.014*sin(z0*0.95+band*1.3)
-			var w1:float=0.014*sin(z1*0.95+band*1.3)
-			var t0:=Vector3(0.14,top_y+w0,z0)
-			var t1:=Vector3(0.14,top_y+w1,z1)
-			var b0:=Vector3(0.14,bot_y+w0,z0)
-			var b1:=Vector3(0.14,bot_y+w1,z1)
-			if band>0:
-				var s0:=Vector3(0.145,top_y+w0-0.016,z0)
-				var s1:=Vector3(0.145,top_y+w1-0.016,z1)
-				v.triangle(t1,t0,s1,seam_col)
-				v.triangle(t0,s0,s1,seam_col)
-			v.triangle(t1,t0,b1,col)
-			v.triangle(t0,b0,b1,col)
-			if band==0:
-				v.triangle(t0,t1,Vector3(-1.35,top_y+w0,z0),WHITE)
-				v.triangle(t1,Vector3(-1.35,top_y+w1,z1),Vector3(-1.35,top_y+w0,z0),WHITE)
-	v.finish(section)
-	inner_snow=CPUParticles3D.new()
-	section.add_child(inner_snow)
-	inner_snow.mesh=v.snow.mesh
-	inner_snow.scale_amount_min=0.26
-	inner_snow.scale_amount_max=1.1
-	inner_snow.amount=204
-	inner_snow.position=Vector3(-3.9,3.65,2.1)
-	inner_snow.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
-	inner_snow.emission_box_extents=Vector3(1.2,1.28,6.5)
-	inner_snow.direction=Vector3(0,-1,-1)
-	inner_snow.spread=11
-	inner_snow.lifetime=5.0
-	inner_snow.gravity=Vector3.ZERO
-	inner_snow.initial_velocity_min=0.95
-	inner_snow.initial_velocity_max=1.8
-	inner_snow.preprocess=4.0
-
 func inside(s,bed_top:float):
 	var cave:bool=s.site==1
 	var section:Node3D=v.section
 	rng.seed=cfg.map_seed+9+s.site
-	backdrop_world(cave)
 	# Bedding sprigs spread out below the mat on the open face of the cut.
 	var height:=0.46 if cave else 0.08
-	var at_x:float=-0.18 if cave else -0.08
+	var at_x:float=0.45 if s.site==2 else (-0.18 if cave else -0.08)
 	for j in 76:
-		var p:=Vector3(at_x-0.36,height+rand(0,0.036),rand(-1.56,0.25))
+		var p:=Vector3(at_x-0.36,height+rand(0,0.036),rand(-1.02,1.02) if s.site==2 else rand(-1.56,0.25))
 		bough(p,Vector3(rand(0.34,0.55),rand(-0.068,0.009),rand(-0.29,0.23)),rand(0.044,0.092),false,false)
 		if s.padded:
 			v.limb(p+U*0.066,p+X*rand(0.42,0.51)+U*0.087,0.016,0.009,Color("b9894e"),false,3)
 	# Insulated foot box. Sewn transverse baffles taper at the ankles.
-	var axis:Vector3=v.bed_axis
-	var origin:Vector3=v.hiker.position-section.position
+	var axis:Vector3=section.basis.inverse()*v.bed_axis
+	var origin:Vector3=section.to_local(v.hiker.position)
 	quilt(origin,axis,bed_top)
 	lump(origin+axis*1.59-U*0.15,Vector3(0.26,0.086,0.223),Color("be8647"),10,0,0.02)
+	v.finish(v.sleeper)
 	if s.site==0:
 		for i in 18:
 			var p:=Vector3(-0.02,1.24,rand(-2.18,0.76))
@@ -441,7 +321,7 @@ func inside(s,bed_top:float):
 			if p.z>1.3 and p.y<0.93: continue
 			lump(p,Vector3(0.32,0.19,0.28),Color("e3eff8"),8)
 	# At night the only light inside is the inspection candle, extinguished during sleep.
-	if s.reflector: reflector_logs(Vector3(-0.34,0,1.99+cfg.wall_gap))
+	if s.reflector: reflector_logs(section.to_local(v.world(s.wall_position())))
 	if s.site>=2:
 		for i in 18:
 			var p:=Vector3(rand(-1.45,-0.54),rand(0.04,0.23),rand(-1.73,1.3))
@@ -465,33 +345,14 @@ func inside(s,bed_top:float):
 	bounce.omni_range=3.4
 	section.add_child(bounce)
 	bounce.position=Vector3(0.15,0.6,1.46)
-	# The section is a separate coordinate system. Its fire reuses the actual hearth mesh.
-	door_flame=v.flame.duplicate()
-	section.add_child(door_flame)
-	door_flame.position=Vector3(-0.34,0.155,3.15 if cave else 1.99)
-	door_flame.scale=Vector3.ONE*0.67
-	embers=OmniLight3D.new()
-	door_flame.add_child(embers)
-	embers.light_color=Color("ff7927")
-	embers.omni_range=1.57
-	embers.position=Vector3(0.11,0.47,0.06)
 
-func light_section(s,darkness:float):
+func light_section(s):
 	var awake:bool=s.phase in [Sim.Phase.BED,Sim.Phase.WAKE]
 	lamp.visible=awake
 	lamp_glass.visible=awake
 	lamp.light_energy=1.12+sin(v.time*13)*0.054
-	var strength:float=s.power(s.minute)
-	door_flame.visible=strength>0
-	door_flame.scale.y=maxf(0.14,strength)*(0.64+sin(v.time*14)*0.055)
-	if flame_mat: flame_mat.set_shader_parameter("intensity",strength)
-	embers.light_color=Color("d9481a").lerp(Color("ff882e"),clampf(strength,0.0,1.0))
-	embers.light_energy=strength*(2.67+sin(v.time*11)*0.18)
 	bounce.visible=s.heat>0.01
 	bounce.light_energy=(s.heat/cfg.fire_gain)*(0.82+sin(v.time*11)*0.08)
-	var mat:ShaderMaterial=backdrop.mesh.material
-	mat.set_shader_parameter("night",darkness)
-	mat.set_shader_parameter("dawn",smoothstep(cfg.dawn-63,cfg.dawn,s.minute))
 
 func quilt(origin:Vector3,axis:Vector3,bed_top:float):
 	# A continuous shell, stitched across the calves, ending below the folded arms.

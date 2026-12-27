@@ -19,6 +19,7 @@ uniform vec3 fade_rate;
 uniform vec2 sink;
 uniform float snowfall;
 uniform vec2 excavation;
+uniform bool open_cut=false;
 
 vec3 marks(vec2 p) {
 	vec2 uv=(p-snow_window.xy)*snow_window.z;
@@ -48,6 +49,14 @@ void vertex() {
 		cut_shade=clamp(digDepth*1.6,0.,1.)*scoop;
 		float lip=1.-smoothstep(.02,.48,abs(cut-1.42));
 		VERTEX.y+=lip*smoothstep(.48,1.25,abs(q.x))*excavation.y*(.88+.12*sin(q.y*5.));
+	}
+	// A temporary viewing slot on the near (+X) side of the bed. Retain the
+	// surveyed floor, real snow surface on the far side, and the entrance ramp.
+	if(open_cut) {
+		float side=smoothstep(-0.9,0.25,q.x)*(1.0-smoothstep(3.8,6.7,q.x));
+		float width=1.0-smoothstep(2.15,3.45,abs(q.y+0.18));
+		float grade=dig.z-0.018-0.055*max(q.x,0.0);
+		VERTEX.y=mix(VERTEX.y,grade,side*width);
 	}
 	wp.y=VERTEX.y;
 }

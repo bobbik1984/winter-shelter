@@ -17,6 +17,8 @@ var arrival:=0
 var route_risk:=false
 var home_time:=-1.0
 var choice:=""
+var waypoint:=Vector2.INF
+var night_touch:=-1
 var map_open:=false
 var wide:=false
 
@@ -24,6 +26,7 @@ func map_extent() -> Vector2:
 	return s.boundary if wide else s.local_extent()
 
 func clear_route():
+	waypoint=Vector2.INF
 	choice=""
 	plan.clear()
 	home_time=-1
@@ -34,6 +37,7 @@ var stats:=false
 var unlocked:=false
 var lesson:=false
 var offer_lesson:=true
+var shuffle_forest:=true
 var weather_id := 0
 var seed_val:int = cfg.map_seed
 var wind_origin:Vector2 = cfg.wind_from
@@ -48,7 +52,7 @@ const MILESTONE_LABELS := {
 }
 
 func can_practice() -> bool:
-	return not lesson and not task and s.phase==Phase.FIELD and s.minute==cfg.start
+	return not lesson and not task and s.phase==Phase.FIELD and s.day_num==1 and s.site<0 and s.minute==cfg.start
 
 func remember_lesson():
 	var file:=ConfigFile.new()
@@ -93,8 +97,11 @@ func _ready():
 			if file.get_value("milestones",k,false): milestones[k]=true
 	lesson=offer_lesson and Lesson.offer(file)
 	add_child(sounds)
+	if shuffle_forest and not lesson:
+		seed_val=fresh_seed()
+		s=Sim.new(false,weather_id,seed_val,wind_origin)
 	add_child(valley)
-	valley.prepare()
+	valley.prepare(s)
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	canvas.add_child(hud)
@@ -103,6 +110,24 @@ func _ready():
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	valley.update(s,0,Vector2.ZERO,"")
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
+
+func fresh_seed() -> int:
+	var next:=randi_range(100000,999999)
+	while next in [seed_val,cfg.map_seed]: next=randi_range(100000,999999)
+	return next
+
+func load_region():
+	# Only a different landscape needs a new mesh, atlas and occlusion bake.
+	if valley.region.seed_val==s.seed_val:
+		valley.region=s
+		return
+	var old=valley
+	valley=Valley.new()
+	remove_child(old)
+	old.queue_free()
+	hud.charts.clear()
+	add_child(valley)
+	valley.prepare(s)
 
 func tell(text:String):
 	message = text
@@ -150,8 +175,8 @@ func context() -> String:
 		return "unload" if s.pack!=Vector3i.ZERO else "bed"
 	var i:int = s.resource()
 	var nearby:int = s.nearby()
-	var location:Vector2 = s.approach() if s.site>=0 else cfg.camps[nearby]
-	if i>=0 and (nearby<0 or s.pos.distance_to(cfg.resources[i][0]) < s.pos.distance_to(location)):
+	var location:Vector2 = s.approach() if s.site>=0 else s.region_data.camps[nearby]
+	if i>=0 and (nearby<0 or s.pos.distance_to(s.region_data.resources[i][0]) < s.pos.distance_to(location)):
 		return "collect"
 	if nearby < 0: return "survey"
 	if s.site < 0: return "preview" if s.site_issue(nearby).is_empty() else "survey"
@@ -161,16 +186,18 @@ func context() -> String:
 
 func chart_points() -> Dictionary:
 	var points:={}
+	if waypoint.is_finite(): points["point"]=[waypoint,"自选落点",-2]
 	for i in ([s.site] if s.site>=0 else [0,1]):
-		var at:Vector2=s.approach() if s.site==i else cfg.camps[i]
+		var at:Vector2=s.approach() if s.site==i else s.region_data.camps[i]
 		if not wide and s.outside_core(at): continue
 		points["camp"+str(i)]=[at,Sim.NAMES[i] if s.site==i else Sim.LOCATIONS[i],-1]
-	for index in cfg.groves:
-		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
-			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
+	for index in s.region_data.groves:
+		if s.in_bounds(s.region_data.resources[index][0]) and wide==s.outside_core(s.region_data.resources[index][0]):
+			points["grove"+str(index)]=[s.region_data.resources[index][0],s.region_data.groves[index],index]
 	return points
 
 func choose(id:String):
+	if id!="point": waypoint=Vector2.INF
 	choice=id
 	hud.queue_redraw()
 	var place:Array=chart_points()[id]
@@ -180,7 +207,7 @@ func choose(id:String):
 	plan=s.path_to(dest)
 	route_risk=not plan.is_empty() and s.danger_after(0,"walk",plan)
 	home_time=-1
-	if s.site>=0 and place[2]>=0:
+	if s.site>=0 and place[2]!=-1:
 		var home:PackedVector2Array=s.path_to(s.approach(),dest)
 		if not home.is_empty(): home_time=s.path_cost(home,dest)
 
@@ -216,6 +243,12 @@ func activate(id:String):
 		if id=="speed":
 			fast_work=not fast_work
 			return
+	if id=="lens" and not paused and valley.inside and s.phase!=Phase.REPORT:
+		night_touch=-1
+		valley.switch_lens()
+		valley.update(s,0,Vector2.ZERO,"")
+		hud.queue_redraw()
+		return
 	if lesson and not paused and not stats and not map_open and id not in ["pause","mute","status","back","stop","details"]:
 		var tip:=Lesson.guide(s)
 		if tip:
@@ -223,11 +256,11 @@ func activate(id:String):
 			if id=="guide_walk":
 				depart(s.path_to(tip.point))
 				return
-	if paused and not lesson and s.minute==cfg.start and not task and id in ["weather","reseed","reset_seed"]:
+	if paused and can_practice() and id in ["weather","reseed","reset_seed"]:
 		if id=="weather":
 			weather_id=(weather_id+1)%cfg.weather_names.size()
 		elif id=="reseed":
-			seed_val=int((seed_val*1103515245+12345)&0x7fffffff)%900000+100000
+			seed_val=fresh_seed()
 			var dirs:Array[Vector2]=[Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]
 			wind_origin=dirs[seed_val%4]
 		elif id=="reset_seed":
@@ -235,13 +268,16 @@ func activate(id:String):
 			seed_val=cfg.map_seed
 			wind_origin=cfg.wind_from
 		s=Sim.new(s.deep,weather_id,seed_val,wind_origin)
+		previous.clear()
+		reset_input()
+		load_region()
 		valley.update(s,0,Vector2.ZERO,"")
 		tell(s.weather_brief()+"  ·  种子 #"+str(seed_val))
 		return
 	if not lesson and id=="day2" and s.phase==Phase.REPORT and s.survived() and s.day_num==1:
 		start_day2_run()
 		return
-	if not lesson and id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and s.minute==cfg.start and not task)):
+	if not lesson and id=="switch" and not map_open and not stats and unlocked and (s.phase==Phase.REPORT or (paused and can_practice())):
 		paused=false
 		retry(true)
 		return
@@ -272,6 +308,7 @@ func activate(id:String):
 		AudioServer.set_bus_mute(0,muted)
 		return
 	if id=="pause":
+		night_touch=-1
 		paused = not paused
 		reset_input()
 		return
@@ -296,6 +333,13 @@ func activate(id:String):
 		journal_events=false
 		scrub_touch=-1
 		details = not details
+		return
+	if id=="fresh" and not lesson and s.phase==Phase.REPORT:
+		seed_val=fresh_seed()
+		saved=false
+		previous.clear()
+		retry()
+		tell("新地形  ·  "+s.weather_brief()+"  #"+str(seed_val))
 		return
 	if id=="retry" and s.phase==Phase.REPORT:
 		retry()
@@ -429,11 +473,13 @@ func retry(switch_valley:=false,from_lesson:=false):
 		weather_id=0
 		seed_val=cfg.map_seed
 		wind_origin=cfg.wind_from
+	if from_lesson and not lesson and shuffle_forest: seed_val=fresh_seed()
 	if switch_valley or from_lesson or lesson: previous={}
 	elif saved:
 		previous = {"site":s.site,"low":s.low,"wakes":s.wakes,"result":s.result,"stage":s.stage,
 			"facing":s.facing,"pad":s.first_padded,"wet":s.wet,"finished":s.finished}
 	s = Sim.new(false if from_lesson else (not s.deep if switch_valley else s.deep),weather_id,seed_val,wind_origin)
+	load_region()
 	saved = false
 	step_at=0.0
 	calmer=0.0
@@ -544,14 +590,14 @@ func field(dt:float):
 				"collect":
 					var idx:int=s.resource()
 					var chop:bool=s.chopping(idx)
-					var at_pt:Vector2=cfg.resources[idx][0] if idx>=0 else s.pos
+					var at_pt:Vector2=s.region_data.resources[idx][0] if idx>=0 else s.pos
 					var falling:bool=idx>=0 and s.standing(idx)
 					var before:int=s.stock[idx] if idx>=0 else 0
 					tell(s.collect())
 					if idx>=0 and s.stock[idx]<before:
 						s.surface_history.stamp(at_pt,0.60,Vector3(0.55,0.14,0))
 						if falling:
-							var axis:Vector2=cfg.snags[idx].normalized()
+							var axis:Vector2=s.region_data.snags[idx].normalized()
 							s.surface_history.stamp(at_pt+axis*1.7,1.82,Vector3(0.85,0.30,0),axis,0.22)
 					sounds.cue("wood" if chop else "brush")
 					valley.burst(at_pt,"wood" if chop else "snow")
@@ -615,14 +661,14 @@ func aim(p:Vector2):
 	var origin:Vector3 = valley.camera.project_ray_origin(p)
 	if ray.y>=-0.01: return
 	var point := origin
-	for i in 6: point = origin+ray*((Sim.elevation(Vector2(point.x,point.z))-origin.y)/ray.y)
+	for i in 6: point = origin+ray*((s.elevation(Vector2(point.x,point.z))-origin.y)/ray.y)
 	trail.clear()
 	target = Vector2(point.x,point.z).clamp(-s.boundary,s.boundary)
 	for entry in hud.landmarks:
 		if (entry[2].has_point(p) if entry.size()>2 else p.distance_to(entry[0])<40):
 			target = entry[1]
 			break
-	for item in cfg.resources:
+	for item in s.region_data.resources:
 		if target.distance_to(item[0])<cfg.pickup_distance:
 			target=item[0]+item[0].direction_to(s.pos)*cfg.pickup_distance
 			break
@@ -639,7 +685,7 @@ func place_at(p:Vector2):
 	for i in 18:
 		var mid:float=(lo+hi)*0.5
 		var pt:=origin+ray*mid
-		if pt.y>Sim.elevation(Vector2(pt.x,pt.z)): lo=mid
+		if pt.y>s.elevation(Vector2(pt.x,pt.z)): lo=mid
 		else: hi=mid
 	var hit:=origin+ray*hi
 	s.set_layout(Vector2(hit.x,hit.z),s.site)
@@ -651,7 +697,12 @@ func pointer(id:int, p:Vector2, pressed:bool):
 				activate(k)
 				return
 		if map_open:
-			if not hud.route_card.has_point(p): clear_route()
+			if hud.route_card.has_point(p): return
+			if choice or not hud.atlas_area.has_point(p):
+				clear_route()
+			else:
+				waypoint=s.trail_landing((p-hud.chart_origin)/hud.chart_scale)
+				choose("point")
 			return
 		if not paused and s.phase==Phase.REPORT and details and not journal_events and hud.plot.grow(14).has_point(p):
 			event_index=-1
@@ -663,6 +714,9 @@ func pointer(id:int, p:Vector2, pressed:bool):
 		if not paused and s.phase==Phase.PREVIEW:
 			layout_touch=id
 			place_at(p)
+			return
+		if valley.inside and valley.exterior and not paused and not details and s.phase!=Phase.REPORT:
+			night_touch=id
 			return
 		if paused or map_open or stats or s.phase!=Phase.FIELD or task: return
 		if p.x<hud.size.x*0.32 and p.y>hud.size.y*0.58 and id!=99:
@@ -677,6 +731,7 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			drag_start=p
 			dragged=false
 	else:
+		if id==night_touch: night_touch=-1
 		if id==scrub_touch: scrub_touch=-1
 		if id==layout_touch: layout_touch=-1
 		if id==stick:
@@ -688,6 +743,10 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			if not dragged and s.phase==Phase.FIELD: aim(p)
 
 func motion(id:int,p:Vector2,relative:Vector2):
+	if id==night_touch and valley.inside and valley.exterior and not paused:
+		valley.orbit-=TAU*relative.x/hud.size.x
+		valley.rest_zoom=clampf(valley.rest_zoom+relative.y/hud.size.y,0.79,1.38)
+		return
 	if id==scrub_touch and s.phase==Phase.REPORT and details: cursor=hud.sample_at(p.x)
 	if id==layout_touch and not paused and s.phase==Phase.PREVIEW: place_at(p)
 	if id==stick: stick_axis=((p-stick_start)/65).limit_length()

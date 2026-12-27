@@ -10,7 +10,12 @@ project:
   current_milestone: "0.9.4 归档。《隔脊》1.2.0 已发布并完成两端公网验包，Android 真机覆盖安装和性能待验证"
   branch: master
   blocker: "Android 真机覆盖安装、交互与性能，以及真人读图观察待验"
-  updated: "2026-12-27"
+  updated: "2026-12-28"
+  local_candidate:
+    version: "1.3.0-ridge-dev"
+    scope: "按种子生成山谷、自由落点、实地过夜与野外视距"
+    verification: "Godot 桌面逻辑与触控回放，未生成 APK，真机待验"
+    evidence: [playtests/ridge/night-valley/checks.txt, playtests/ridge/night-valley/index.html]
   playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、全屏地图与连续施工"
   game_revision: "5a5d879"
   evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/120/apk-checks.txt, playtests/ridge/120/public.txt]

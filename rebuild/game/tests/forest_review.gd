@@ -67,6 +67,7 @@ func review():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-grove-review.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	valley=game.valley
@@ -77,7 +78,8 @@ func review():
 	await view("spruce",Vector2(-5.7,-1.9),39,13.2,840)
 	await view("slope",Vector2(5.8,-3.9),-24,15.6,955)
 	await view("ridge",Vector2(-14.5,1.8),-118,19.8,885)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
-	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if failed else 0)

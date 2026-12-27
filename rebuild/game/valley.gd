@@ -20,9 +20,18 @@ var fire := OmniLight3D.new()
 var wild_models:Dictionary={}
 var flame := Node3D.new()
 var section := Node3D.new()
+var sleeper:=Node3D.new()
 var yaw: float
 var zoom: float
 var inside := false
+var exterior:=false
+var manual_lens:=false
+var orbit:=0.0
+var rest_zoom:=1.0
+var orbit_clock:=0.0
+var last_phase:=-1
+var transition:=0.0
+var rest_pad:=false
 var seen := ""
 var last_scoop := 0
 var wind := AudioStreamPlayer.new()
@@ -37,7 +46,7 @@ var lantern: Node3D:
 	get: return camp.lamp_glass
 
 func world(p:Vector2) -> Vector3:
-	return Vector3(p.x, Sim.elevation(p), p.y)
+	return Vector3(p.x, region.elevation(p), p.y)
 
 func triangle(a:Vector3,b:Vector3,c:Vector3,color:Color):
 	var norm := (b-a).cross(c-a).normalized()
@@ -78,7 +87,11 @@ func reset_field_view():
 	yaw = deg_to_rad(cfg.field_yaw_deg)
 	zoom = cfg.field_distance
 
-func prepare():
+var region
+
+func prepare(sim):
+	region=sim
+	land.rng.seed=sim.seed_val
 	reset_field_view()
 	vertex_mat.vertex_color_use_as_albedo = true
 	vertex_mat.vertex_color_is_srgb = true
@@ -117,23 +130,24 @@ func prepare():
 	if not OS.has_feature("mobile"): get_viewport().msaa_3d=Viewport.MSAA_2X
 	add_child(hiker)
 	add_child(section)
-	section.position = Vector3(0,68,0)
+	add_child(sleeper)
+	section.hide()
 	add_child(fire)
 	fire.light_color = Color("ff982e")
-	fire.omni_range = 4.2
+	fire.omni_range = cfg.flare_range
 	add_child(flame)
 	camp.hearth()
 	land.build()
-	for idx in cfg.log_sites.size():
+	for idx in region.region_data.log_sites.size():
 		var log_model:=model(3,false)
 		add_child(log_model)
-		log_model.position=world(cfg.log_sites[idx])
-		log_model.rotation.y=cfg.log_faces[idx]*PI/2
+		log_model.position=world(region.region_data.log_sites[idx])
+		log_model.rotation.y=region.region_data.log_faces[idx]*PI/2
 		for part in log_model.find_children("*","MeshInstance3D",true,false):
 			part.visible=part.name.begins_with("s1_")
 		trunks.append(log_model)
 	for i in 2:
-		var p:Vector3 = world(cfg.camps[i])
+		var p:Vector3 = world(region.region_data.camps[i])
 		# A survey pennant is placed only by a completed sounding.
 		limb(p,p+Vector3.UP*1.55,0.035,0.027,Color("634739"))
 		triangle(p+Vector3.UP*1.52,p+Vector3(0.56,1.39,0.08),p+Vector3.UP*1.25,Color("d64c1e"))
@@ -240,6 +254,11 @@ func model(id:int,cut:bool) -> Node3D:
 func rest(s):
 	inside = true
 	air(true)
+	rest_pad=s.padded
+	# The cut model, bedding and player all share the real doorway frame.
+	section.transform=shelter.transform
+	if s.site>=2:
+		section.position.y=world(s.center()).y
 	var obj := model(s.site,true)
 	section.add_child(obj)
 	for name_id in ["sec_flame","sec_candle"]:
@@ -266,20 +285,36 @@ func rest(s):
 	# The lean-to bed spans the ridge. Turn the opening toward the cutaway camera.
 	if s.site==2:
 		obj.rotation.y=PI/2
-		obj.position.x=-0.60
+		section.rotate_y(-PI/2)
 		head=obj.transform*head
 		bed_axis=obj.basis*bed_axis
+	sleeper.transform=section.transform
+	for part in [bed,bag,pillow]:
+		part.reparent(sleeper)
 	var cross := bed_axis.cross(Vector3.UP).normalized()
 	hiker.set_resting(true)
 	# Model's head is 1.60 m above the foot origin and the coat projects 16 cm.
-	hiker.transform = Transform3D(Basis(cross,bed_axis,Vector3.UP),section.position+head-bed_axis*1.60+Vector3.UP*0.16)
+	hiker.transform = section.transform*Transform3D(Basis(cross,bed_axis,Vector3.UP),head-bed_axis*1.60+Vector3.UP*0.16)
+	bed_axis=section.basis*bed_axis
 	camp.inside(s,bed_top)
 
 func exit_rest():
 	inside = false
+	exterior=false
+	manual_lens=false
+	last_phase=-1
+	orbit=0
+	rest_zoom=1.0
+	orbit_clock=0
+	transition=0
+	section.hide()
+	land.restore_sightline()
+	if shelter: shelter.show()
+	land.powder.set_shader_parameter("open_cut",false)
 	hiker.transform = Transform3D.IDENTITY
 	hiker.set_resting(false)
 	for obj in section.get_children(): obj.queue_free()
+	for obj in sleeper.get_children(): obj.queue_free()
 	air(false)
 
 func refresh(s):
@@ -376,7 +411,7 @@ func update_trail_fires(s):
 			wild_models[point]=model
 		var pit:Node3D=wild_models[point]
 		pit.position.y=world(point).y+0.025-cfg.snow_sink.y*s.surface_history.sample(point).z
-		pit.visible=not inside
+		pit.visible=true
 		pit.scale.y=1+sin(time*18)*0.14
 
 func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
@@ -384,14 +419,14 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	history.sync(s)
 	if s.phase==Sim.Phase.FIELD and not motion.is_zero_approx():
 		history.walk(s.pos,motion,float(s.pack.x)/cfg.capacity)
-	if s.phase in [Sim.Phase.FIELD,Sim.Phase.PREVIEW]:
-		history.display(s.pos,land.powder)
+	if s.phase!=Sim.Phase.REPORT:
+		history.display(s.center() if inside and s.site>=0 else s.pos,land.powder)
 		land.powder.set_shader_parameter("snowfall",s.snowfall)
 	time += dt
 	hiker.set_body_state(s.warmth,motion.length()>0 or not action.is_empty())
 	refresh(s)
 	for idx in trunks.size():
-		trunks[idx].visible=s.in_bounds(cfg.log_sites[idx]) and not (s.site==3 and s.anchor==cfg.log_sites[idx] and (s.stage or s.phase==Sim.Phase.PREVIEW))
+		trunks[idx].visible=s.in_bounds(region.region_data.log_sites[idx]) and not (s.site==3 and s.anchor==region.region_data.log_sites[idx] and (s.stage or s.phase==Sim.Phase.PREVIEW))
 	for i in 2:
 		markers[i].visible = s.probes.has(i) and (s.site<0 or (s.site==i and not s.stage and s.phase!=Sim.Phase.PREVIEW))
 	while survey_flags.size()<s.samples.size():
@@ -405,25 +440,26 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		flag.visible=false
 		if idx>=s.samples.size() or (s.site>=0 and s.phase!=Sim.Phase.PREVIEW): continue
 		var pt:Vector2=s.samples[idx]
-		if pt.distance_to(cfg.camps[0])<=cfg.probe_reach or pt.distance_to(cfg.camps[1])<=cfg.probe_reach: continue
+		if pt.distance_to(region.region_data.camps[0])<=cfg.probe_reach or pt.distance_to(region.region_data.camps[1])<=cfg.probe_reach: continue
 		flag.visible=true
-		flag.position=world(pt)-world(cfg.camps[0])
+		flag.position=world(pt)-world(region.region_data.camps[0])
 	for i in supplies.size():
 		var tree:MeshInstance3D=supplies[i]
-		tree.visible=s.stock[i]>0 or (cfg.resources[i][1]==2 and s.in_bounds(cfg.resources[i][0]) and not (s.deep and cfg.sparse_stock.get(i,-1)==0))
-		if i in cfg.snags and tree.visible:
+		tree.visible=s.stock[i]>0 or (region.region_data.resources[i][1]==2 and s.in_bounds(region.region_data.resources[i][0]) and not (s.deep and cfg.sparse_stock.get(i,-1)==0))
+		if i in region.region_data.snags and tree.visible:
 			if s.standing(i):
 				tree.rotation=Vector3.ZERO
 				tree.scale.y=1
 			else:
-				var line:Vector2=cfg.snags[i].normalized()
-				var length:float=3.43*minf(1.0,float(s.stock[i])/maxi(1,cfg.resources[i][2]-cfg.bundles.x))
-				var tip:=world(cfg.resources[i][0]+line*length)
+				var line:Vector2=region.region_data.snags[i].normalized()
+				var length:float=3.43*minf(1.0,float(s.stock[i])/maxi(1,region.region_data.resources[i][2]-cfg.bundles.x))
+				var tip:=world(region.region_data.resources[i][0]+line*length)
 				var tilt:=atan2(length,tip.y+0.12-tree.position.y)
 				var incline:=acos(clampf(tree.basis.y.normalized().y,-1,1))
 				tree.rotation=Vector3(move_toward(incline,tilt,dt*(1.5+incline*5)),atan2(line.x,line.y),0)
 				tree.scale.y=maxf(0.01,length/3.43)
 	var sleeping:bool = s.phase in [Sim.Phase.BED,Sim.Phase.SLEEP,Sim.Phase.WAKE] or (s.phase==Sim.Phase.REPORT and s.asleep>0 and inside)
+	if sleeping and inside and rest_pad!=s.padded: exit_rest()
 	if sleeping and not inside: rest(s)
 	if not sleeping and inside: exit_rest()
 	update_trail_fires(s)
@@ -461,6 +497,9 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		land.crag_mat.set_shader_parameter("wind_dir",wind_blow)
 	if camp.flame_mat:
 		camp.flame_mat.set_shader_parameter("wind_dir",wind_blow)
+		var push:=Vector3(wind_blow.x,0,wind_blow.y)
+		camp.smoke.gravity=push*s.wind_scale()
+		camp.sparks.gravity=push*0.65*s.wind_scale()
 	var preview:bool=s.phase==Sim.Phase.PREVIEW
 	var field_anchor:=world(s.pos)
 	var walker:Vector2=s.pos
@@ -478,7 +517,7 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	land.powder.set_shader_parameter("camp",footprint_center)
 	var axis:Vector2=s.entrance_axis() if s.site>=0 else Vector2.DOWN
 	var fraction:float=s.cut_fraction(dig_progress)
-	var floor_y:float=world(s.center()).y-s.footing*fraction if fraction>0 else 0.0
+	var floor_y:float=world(s.center()).y-s.footing*fraction if fraction>0 else (section.position.y if inside else 0.0)
 	if s.site==1 and s.stage==1 and shelter: shelter.position.y=floor_y
 	var scoop:=int(dig_progress*3.0)
 	if scoop>last_scoop:
@@ -492,17 +531,18 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	flame.scale.y = intensity*(1+sin(time*14)*0.11)
 	if camp.flame_mat: camp.flame_mat.set_shader_parameter("intensity",intensity)
 	fire.light_color = Color("d84919").lerp(Color("ff9b34"),clampf(intensity,0.0,1.0))
-	fire.light_energy = intensity*(1.12+darkness*0.95)*(1.0+sin(time*12)*0.07+cos(time*21)*0.045)
+	fire.light_energy = intensity*(1.12+darkness*1.34)*(1.0+sin(time*12)*0.07+cos(time*21)*0.045)
+	var gust:float=s.gust_at(s.pos,s.minute)
+	var wf:Vector2=s.active_wind()
+	wind.volume_db=lerpf(wind.volume_db,lerpf(-32 if inside else -30,-17 if inside else -9,clampf(s.local_wind(s.pos)*s.wind_scale(),0.0,1.2))+minf(5,Sim.front(s.minute)*4),minf(dt*7,1))
+	wind.pitch_scale=lerpf(wind.pitch_scale,clampf(0.76+0.27*gust,0.78,1.36),minf(dt*5,1))
+	snow.gravity=Vector3(-wf.x*maxf(0,gust-1)*4,-0.15,-wf.y*maxf(0,gust-1)*4)
+	snow.direction=Vector3(-wf.x*maxf(0.25,gust),-0.79,-wf.y*maxf(0.25,gust)).normalized()
+	snow.emitting=s.has_vent_clog()
+	snow.position = (world(s.center()) if inside else field_anchor)+Vector3(wf.x*6,6,wf.y*6)
+	sky.fog_density=lerpf(0.006,cfg.night_fog,darkness)
 	if inside:
-		camp.light_section(s,darkness)
-		sun.light_energy *= 0.26
-		sky.background_color = Color("516a85").lerp(Color("0c1b31"),darkness)
-		sky.fog_enabled = false
-		var aim := section.position+(Vector3(-0.25,0.95,0.04) if s.site==1 else Vector3(-0.15,0.52,-0.5))
-		if s.site==2: aim=section.position+Vector3(-0.3,0.59,0.31)
-		var dist := 7.45 if s.site in [1,2] else (6.86 if s.site==3 else 5.83)
-		camera.position = aim+Vector3(dist,dist*0.19,0)
-		camera.look_at(aim,Vector3.UP)
+		night_view(s,dt,darkness)
 		return
 	sky.fog_enabled = true
 	hiker.visible = true
@@ -535,17 +575,9 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		var aim_build:Vector2=s.center()-s.pos
 		hiker.rotation.y=atan2(aim_build.x,aim_build.y)
 	if resource>=0:
-		var aim_at:Vector2=cfg.resources[resource][0]-s.pos
+		var aim_at:Vector2=region.region_data.resources[resource][0]-s.pos
 		hiker.rotation.y=atan2(aim_at.x,aim_at.y)
 	hiker.set_motion(motion.length()*cfg.pace,action=="survey" or (resource>=0 and not chop),action=="build" or chop,"Chop" if chop else "Dig")
-	var gust:float=s.gust_at(s.pos,s.minute)
-	var wf:Vector2=s.active_wind()
-	wind.volume_db=lerpf(wind.volume_db,lerpf(-30,-9,clampf(s.local_wind(s.pos)*s.wind_scale(),0.0,1.2))+minf(5,Sim.front(s.minute)*4),minf(dt*7,1))
-	wind.pitch_scale=lerpf(wind.pitch_scale,clampf(0.76+0.27*gust,0.78,1.36),minf(dt*5,1))
-	snow.gravity=Vector3(-wf.x*maxf(0,gust-1)*4,-0.15,-wf.y*maxf(0,gust-1)*4)
-	snow.direction=Vector3(-wf.x*maxf(0.25,gust),-0.79,-wf.y*maxf(0.25,gust)).normalized()
-	snow.emitting=s.has_vent_clog()
-	snow.position = field_anchor+Vector3(wf.x*6,6,wf.y*6)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	follow=lerpf(follow,1.0,smoothstep(cfg.camera_follow_start,cfg.camera_follow_full,s.pos.length()))
 	# Follow the simulated position in both field and preview, never the reference figure.
@@ -558,8 +590,8 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		# Keep trunks out of the standing figure's silhouette. Field visibility is
 		# restored from stock above on every frame, including cancel and confirm.
 		for i in supplies.size():
-			if not supplies[i].visible or (not s.standing(i) and cfg.resources[i][1]!=2): continue
-			var delta:=world(cfg.resources[i][0])-p
+			if not supplies[i].visible or (not s.standing(i) and region.region_data.resources[i][1]!=2): continue
+			var delta:=world(region.region_data.resources[i][0])-p
 			if delta.dot(offset)>0 and absf(delta.dot(camera.basis.x))<cfg.preview_margin:
 				supplies[i].hide()
 	var lateral:float=cfg.preview_tree_width if preview else cfg.tree_fade_width
@@ -567,3 +599,63 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 		var v:Vector3 = tree.position-(shelter.position if preview else field_anchor)
 		land.detail_at(tree,v.length_squared())
 		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<lateral and v.length()<cfg.tree_fade_range)
+
+
+func switch_lens():
+	manual_lens=true
+	exterior=not exterior
+	transition=1.0 if exterior else 0.0
+
+func night_view(s,dt:float,darkness:float):
+	if last_phase!=s.phase:
+		if not manual_lens:
+			exterior=s.phase==Sim.Phase.SLEEP
+			if not exterior: transition=0
+		last_phase=s.phase
+	if exterior:
+		transition=minf(1.0,transition+dt)
+		orbit_clock+=dt
+	var blend:=smoothstep(0,1,transition)
+	var covered:=blend>0.42
+	shelter.visible=covered
+	section.visible=not covered
+	hiker.visible=not covered or s.site>=2
+	sleeper.visible=hiker.visible
+	camp.light_section(s)
+	land.powder.set_shader_parameter("open_cut",not covered)
+	# Stay on the side that looks through the open section. Pull back toward the
+	# entrance on falling asleep. The hearth remains at its chosen world position.
+	var door:=shelter.basis.z
+	var side:=shelter.basis.x
+	var bearing:float=lerpf(1.01 if s.site==2 else 0.0,0.74+cfg.orbit_limit*sin(orbit_clock*cfg.orbit_rate)+orbit,blend)
+	var pitch:=deg_to_rad(lerpf(cfg.camp_pitch.x+(5 if s.site==2 else 0),cfg.camp_pitch.y,blend))
+	var direction:Vector3=(side*cos(bearing)+door*sin(bearing))*cos(pitch)+Vector3.UP*sin(pitch)
+	var bed:=section.position+Vector3.UP*(0.61 if s.site==1 else 0.40)
+	var outside:=world(s.center())+door*0.84+Vector3.UP*(0.18 if s.site>=2 else -0.07)
+	if s.site==1:
+		outside=outside.lerp(section.position+door*1.6+Vector3.UP*0.57,0.57)
+	var aim:=bed.lerp(outside,blend)
+	var radius:float=lerpf(cfg.bed_distances[s.site],cfg.night_distance[s.site]*rest_zoom,blend)
+	camera.position=aim+direction*radius
+	if covered:
+		# Keep the line of sight above an intervening hillside, even on a free orbit.
+		for j in range(2,7):
+			var t:=j/6.0
+			var ray:=aim.lerp(camera.position,t)
+			var ground:float=region.elevation(Vector2(ray.x,ray.z))
+			camera.position.y+=maxf(0,ground+0.45-ray.y)/t
+	camera.look_at(aim,Vector3.UP)
+	land.sightline(aim,camera.position,cfg.preview_tree_width if not covered else cfg.tree_fade_width)
+	# Cull only vegetation crossing the view corridor, never the surrounding forest.
+	for tree in trees:
+		var v:Vector3=tree.position-aim
+		var along:=v.dot(Vector3(direction.x,0,direction.z))
+		tree.visible=not (along>0 and along<radius and absf(v.dot(camera.basis.x))<cfg.tree_fade_width)
+		land.detail_at(tree,v.length_squared())
+	for i in supplies.size():
+		if not supplies[i].visible: continue
+		var v:Vector3=world(region.region_data.resources[i][0])-aim
+		if v.dot(Vector3(direction.x,0,direction.z))>0 and absf(v.dot(camera.basis.x))<cfg.tree_fade_width:
+			supplies[i].hide()
+	# A cool moonlit valley should still leave the warm light local to the fire.
+	sky.ambient_light_energy-=darkness*0.10

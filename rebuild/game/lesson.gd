@@ -35,7 +35,7 @@ static func guide(s) -> Dictionary:
 			return step(0,"guide_walk","走到林边","点金圈走过去。树能挡一部分风，先看看那里的雪。",place)
 		if not s.measured(s.pos):
 			return step(0,"survey",timed("探雪",cfg.survey_minutes),"停下来探脚下的雪，看看有多深。")
-		return step(1,"preview","修建 · 雪沟","雪深 %.2f 米，%s。这里能挖雪沟。" % [Sim.depth(s.pos),s.wind_label(s.pos)])
+		return step(1,"preview","修建 · 雪沟","雪深 %.2f 米，%s。这里能挖雪沟。" % [s.depth(s.pos),s.wind_label(s.pos)])
 	if s.stage<5:
 		var need:Vector3i=s.remaining()+cfg.fire_cost+Vector3i(0,1,0)-s.pile-s.pack
 		for kind in cfg.lesson_supplies.size():

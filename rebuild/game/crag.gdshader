@@ -7,8 +7,18 @@ uniform float sunlight = 1.0;
 varying vec3 world_pos;
 varying vec3 world_norm;
 varying float height;
+// In the live bed view a boulder can sit directly between the lens and the
+// opening. Collapse the entire instance rather than slicing its visible face.
+uniform vec4 sight = vec4(0.0);
+uniform vec2 corridor = vec2(0.0);
+
 
 void vertex() {
+	if (corridor.x>0.0) {
+		vec2 d=MODEL_MATRIX[3].xz-sight.xy;
+		float ahead=dot(d,sight.zw);
+		if (ahead>-1.4 && ahead<corridor.x && abs(dot(d,vec2(sight.w,-sight.z)))<corridor.y) VERTEX=vec3(0.);
+	}
 	height = VERTEX.y;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Inverse transpose for non-uniformly scaled, orthogonal instance axes.

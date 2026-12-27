@@ -2,6 +2,24 @@ extends "res://brush.gd"
 ## Procedural snow, timberline, loose stones, and foraging sites.
 var powder:=ShaderMaterial.new()
 var crag_mat:=ShaderMaterial.new()
+var understory:MeshInstance3D
+var clipped:=ShaderMaterial.new()
+
+func sightline(center:Vector3,eye:Vector3,width:float):
+	var a:=Vector2(center.x,center.z)
+	var ray:=Vector2(eye.x,eye.z)-a
+	var axis:=ray.normalized()
+	var line:=Vector4(a.x,a.y,axis.x,axis.y)
+	var extent:=Vector2(ray.length()+cfg.crag_clearance,width)
+	understory.material_override=clipped
+	for mat in [clipped,crag_mat]:
+		mat.set_shader_parameter("sight",line)
+		mat.set_shader_parameter("corridor",extent)
+
+func restore_sightline():
+	understory.material_override=v.vertex_mat
+	crag_mat.set_shader_parameter("corridor",Vector2.ZERO)
+
 # Exposure bands share materials. Terrain is sampled only at setup and on a
 # wind shift, never in the per-vertex or per-frame loop.
 const BANDS:=8
@@ -62,7 +80,9 @@ var grains_tex:ImageTexture
 var detailed:={}
 var simplified:={}
 var occlusion:PackedFloat32Array
-const SIDE:=353
+# Rectangular grid keeps the wider valley near the former 353² sample budget.
+const SIDE:=417
+const ROWS:=297
 const STEP:=0.68 # Mesh sample spacing, including the valley rim.
 
 func load_glb_mesh(path:String) -> Mesh:
@@ -93,8 +113,8 @@ func make_grains():
 
 func shade(p:Vector3,rx:float,rz:float,weight:float):
 	var u:=p.x/STEP+floori(SIDE/2.0)
-	var w:=p.z/STEP+floori(SIDE/2.0)
-	for z in range(maxi(0,floori(w-rz/STEP)),mini(SIDE,ceili(w+rz/STEP))):
+	var w:=p.z/STEP+floori(ROWS/2.0)
+	for z in range(maxi(0,floori(w-rz/STEP)),mini(ROWS,ceili(w+rz/STEP))):
 		for x in range(maxi(0,floori(u-rx/STEP)),mini(SIDE,ceili(u+rx/STEP))):
 			var d:=Vector2((x-u)*STEP/rx,(z-w)*STEP/rz).length_squared()
 			occlusion[z*SIDE+x]*=1.0-weight*pow(maxf(0,1-d),2)
@@ -104,19 +124,19 @@ func snowfield():
 	var colors:=PackedColorArray()
 	var idx:=PackedInt32Array()
 	var normals:=PackedVector3Array()
-	for z in SIDE:
+	for z in ROWS:
 		for x in SIDE:
-			var p:=Vector2(x-SIDE/2,z-SIDE/2)*STEP
+			var p:=Vector2(x-SIDE/2,z-ROWS/2)*STEP
 			# Stretch only the apron outside the largest route to cover low sightlines.
 			var skirt:Vector2=(p.abs()-cfg.valley_sizes.back()-Vector2.ONE*2).max(Vector2.ZERO)
-			p+=p.sign()*skirt*skirt
+			p+=p.sign()*skirt*skirt*5.0
 			var pos:Vector3=v.world(p)
 			var i:=pts.size()
 			pts.append(pos)
 			colors.append(Color(occlusion[i],1,1))
 			if x>0 and z>0:
 				idx.append_array(PackedInt32Array([i-SIDE-1,i-SIDE,i-1,i-1,i-SIDE,i]))
-	for z in SIDE:
+	for z in ROWS:
 		for x in SIDE:
 			var i:=z*SIDE+x
 			var dx:=pts[mini(i+1,pts.size()-1)].y-pts[maxi(0,i-1)].y
@@ -135,7 +155,7 @@ func snowfield():
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	powder.shader=preload("res://powder.gdshader")
 	powder.set_shader_parameter("grains",grains_tex)
-	powder.set_shader_parameter("slope",cfg.camps[1])
+	powder.set_shader_parameter("slope",v.region.region_data.camps[1])
 	ground.material_override=powder
 	v.add_child(ground)
 
@@ -251,6 +271,10 @@ func outer_spruce(nearby:bool)->ArrayMesh:
 	return mesh
 
 func detail_at(tree:MeshInstance3D,distance_sq:float):
+	if tree.visibility_range_end>0:
+		var near_shadow:bool=distance_sq<cfg.shadow_range*cfg.shadow_range
+		if near_shadow!=(tree.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF):
+			tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Separate enter/leave distances prevent oscillation at the boundary.
 	if distance_sq<cfg.tree_detail_range.x**2:
 		if detailed.has(tree.mesh): tree.mesh=detailed[tree.mesh]
@@ -269,24 +293,16 @@ func grove():
 		detailed[far_tree]=near_tree
 		simplified[near_tree]=far_tree
 		v.tree_meshes.append(far_tree)
-	var edge:=cfg.forest
-	var outer:=Sim.stands()
-	for i in 254+outer.size():
-		var p:=Vector2(rand(-36,36),rand(-29,29))
-		if i>=254: p=outer[i-254]
-		elif i<edge.size(): p=edge[i]
-		elif absf(p.x)<11.5 and p.y>-8 and p.y<10: continue
-		elif i>=edge.size():
-			var clear:=false
-			for item in cfg.resources:
-				if p.distance_to(item[0])<2.25: clear=true
-			if clear or (absf(p.x)<2.0 and p.y>0 and p.y<18): continue
+	var edge:Array=v.region.region_data.forest
+	var outer:Array=v.region.stands()
+	for i in edge.size()+outer.size():
+		var p:Vector2=edge[i] if i<edge.size() else outer[i-edge.size()]
 		var tree:=MeshInstance3D.new()
 		tree.mesh=v.tree_meshes[i%6 if p.length()<13.0 else (6+i%3)]
 		tree.material_override=v.vertex_mat if tree.mesh==v.tree_meshes[5] else foliage
 		tree.rotation.y=rand(0,TAU)
 		tree.position=v.world(p)
-		var size:=rand(0.65,1.37) if i>=edge.size() else rand(0.56,0.96)
+		var size:=rand(0.65,1.37) if i>=edge.size() or p.length()>cfg.highlands.x else rand(0.56,0.96)
 		tree.scale=Vector3.ONE*size
 		v.add_child(tree)
 		v.trees.append(tree)
@@ -294,6 +310,7 @@ func grove():
 		if p.length()>cfg.inner_sizes.back().length():
 			tree.visibility_range_end=cfg.forest_range
 			tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shade(tree.position,1.65*size,1.48*size,0.72)
 			continue
 		shade(tree.position,1.9*size,1.54*size,0.82)
 		for j in 3:
@@ -363,9 +380,9 @@ func crags():
 	for mesh in rock_meshes: crests.append(summit(mesh))
 	var debris:=RandomNumberGenerator.new()
 	debris.seed=cfg.map_seed
-	for idx in cfg.rocks.size():
+	for idx in v.region.region_data.rocks.size():
 		var strike:=debris.randf_range(0,TAU)
-		var ridge:Vector2=cfg.rocks[idx]
+		var ridge:Vector2=v.region.region_data.rocks[idx]
 		var center:Vector3=v.world(ridge)
 		shade(center,3.65,2.39,0.78)
 		# Lean the shoulders along a common fracture direction.
@@ -412,7 +429,8 @@ func crags():
 			v.limb(a,end,0.014,0.005,Color("694a3e"),false,3)
 			v.limb(end.lerp(a,0.49),end+axis.cross(U)*0.24*scale,0.009,0.003,BARK,false,3)
 		shade(p,0.6,0.45,0.42)
-	v.finish(v)
+	understory=v.finish(v)
+	clipped.shader=preload("res://understory.gdshader")
 
 func birch(p:Vector3,index:int):
 	# Keep the bark resource anchored to its original interaction point.
@@ -460,13 +478,13 @@ func gatherables():
 		load_glb_mesh("res://assets/models/fallen_log_A.glb"),
 		load_glb_mesh("res://assets/models/fallen_log_B.glb"),
 	]
-	for index in cfg.resources.size():
-		var item:Array=cfg.resources[index]
+	for index in v.region.region_data.resources.size():
+		var item:Array=v.region.region_data.resources[index]
 		var p:Vector3=v.world(item[0])
 		shade(p,1.25,0.99,0.75)
 		match item[1]:
 			0:
-				if index in cfg.snags:
+				if index in v.region.region_data.snags:
 					log_piece(p-U*0.14,p+U*0.24,0.19)
 					for j in 5:
 						v.limb(p+U*0.12,p+dir(j*1.28)*0.55-U*0.07,0.1,0.035,BARK)
@@ -525,7 +543,7 @@ func gatherables():
 		v.supplies.append(v.finish(v))
 
 func build():
-	occlusion.resize(SIDE*SIDE)
+	occlusion.resize(SIDE*ROWS)
 	occlusion.fill(1.0)
 	make_grains()
 	grove()

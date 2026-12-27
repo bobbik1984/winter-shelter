@@ -4,6 +4,7 @@ func run():
 	game=load("res://camp.tscn").instantiate()
 	game.record_file="user://ridge-siting-test.cfg"
 	game.offer_lesson=false
+	game.shuffle_forest=false
 	root.add_child(game)
 	game.set_process(false)
 	for kind in [2,3,0]:
@@ -48,9 +49,11 @@ func run():
 		print("WIND exposure=",exposed," lee=",game.valley.wind.volume_db," rate=",game.s.outside_rate())
 		await capture("lee")
 	print("FREE checks=",checks," taps=",count," failures=",errors)
+	game.sounds.silence(true)
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await create_timer(0.45).timeout
 	quit(1 if errors else 0)
 
 func free_play(kind:int):
@@ -93,7 +96,16 @@ func free_play(kind:int):
 	await inspect_work("fire")
 	await click("bed")
 	await capture("bed")
+	await click("lens")
+	await capture("camp")
+	expect(game.valley.exterior and game.valley.shelter.visible,"see exterior from bed")
+	await click("lens")
+	await click("back")
+	await click("bed")
 	await click("sleep")
+	await frame(22)
+	expect(game.valley.exterior and game.valley.shelter.visible,"sleep keeps real shelter in view")
+	await capture("sleep")
 	for n in 16:
 		for j in 24:
 			if s.phase!=Phase.SLEEP: break
