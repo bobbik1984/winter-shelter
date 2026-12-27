@@ -1,0 +1,55 @@
+wind1280x720.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME valley_open fps 1.0 GPU ms 0.0
+FRAME valley_route fps 2.0 GPU ms 0.0
+FRAME valley_full fps 2.0 GPU ms 4.5770001411438
+ATLAS valley page=(1280.0, 720.0) area=[P: (22.0, 40.10001), S: (914.0, 639.8)]
+FRAME deep_open fps 16.0 GPU ms 4.53499984741211
+FRAME deep_route fps 16.0 GPU ms 2.66300010681152
+FRAME deep_full fps 14.0 GPU ms 7.74700021743774
+ATLAS deep page=(1280.0, 720.0) area=[P: (22.0, 43.61539), S: (914.0, 632.7692)]
+CANOPY bands={ 0: 865, 1: 267, 2: 17, 3: 5, 4: 2, 5: 1 } slope=0.32151964306831 open=0.115 lee=0.04682142857143
+WIND gpu_ms=10.4026933352153 push=(0.02877, -2.122772) checks=2190 failures=0
+
+wind_map-bend.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FRAME valley_open fps 2.0 GPU ms 0.0
+FRAME valley_route fps 2.0 GPU ms 0.0
+FRAME valley_full fps 14.0 GPU ms 3.90599989891052
+ATLAS valley page=(1558.0, 720.0) area=[P: (223.8229, 15.0), S: (985.7142, 690.0)]
+FRAME deep_open fps 14.0 GPU ms 4.30800008773804
+FRAME deep_route fps 14.0 GPU ms 2.6340000629425
+FRAME deep_full fps 17.0 GPU ms 5.57200002670288
+ATLAS deep page=(1558.0, 720.0) area=[P: (217.3334, 15.0), S: (996.6666, 690.0)]
+CANOPY bands={ 0: 865, 1: 267, 2: 17, 3: 5, 4: 2, 5: 1 } slope=0.32151964306831 open=0.115 lee=0.04682142857143
+WIND gpu_ms=10.1677332699299 push=(0.028767, -2.122772) checks=2190 failures=0
+
+final.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FOREST variants=3 crag_batches=3 instances=216 failed=false
+GROVE start fps=59.0 gpu_ms=12.96 draws=666.0 prim=891636.0
+GROVE stone fps=58.1 gpu_ms=13.74 draws=598.0 prim=961848.0
+GROVE spruce fps=59.0 gpu_ms=11.52 draws=385.0 prim=848146.0
+GROVE slope fps=59.0 gpu_ms=6.68 draws=598.0 prim=958291.0
+GROVE ridge fps=59.1 gpu_ms=8.22 draws=470.0 prim=900030.0
+
+run_all-bend.log
+RIDGE checks=777 failures=0
+
+lesson_touch-bend.log
+GUIDE checks=340 taps=48 failures=0
+
+free_camp-bend.log
+FREE checks=813 taps=67 failures=0
+
+touch-bend.log
+TOUCH checks=2887 taps=235 failures=0
+
+work_clock-bend.log
+WORK checks=99 failures=0

@@ -508,16 +508,25 @@ func shadow(p:Vector2, obstacle:Vector2, shape:Vector3, wdir:=Vector2.ZERO) -> f
 	if along<=0 or along>=shape.x: return 0
 	return shape.z*(1.0-along/shape.x)*(1.0-smoothstep(0.0,shape.y,absf(delta.cross(wf))))
 
-func shelter_at(p:Vector2, at:int = -1) -> Dictionary:
-	var wf:Vector2=active_wind(at)
-	var key:=Vector4(p.x,p.y,wf.x,wf.y)
-	if breeze.has(key): return breeze[key]
+# Shared by the walker and the forest. Sample only fixed obstacles here:
+# a moving crown must never feed back into the wind acting on its own root.
+func terrain_cover(p:Vector2,wf:Vector2) -> Vector2:
 	var rise:=0.0
 	var height:=elevation(p)
 	for i in range(1,cfg.slope_samples+1):
 		var d:float=i*cfg.slope_stride
 		rise=maxf(rise,(elevation(p+wf*d)-height)/(1.0+d))
-	var cover:={"雪坡":minf(1,rise*cfg.slope_shelter),"林木":0.0,"岩堆":0.0,"枯树":0.0}
+	var stone:=0.0
+	for rock in cfg.rocks:
+		stone=maxf(stone,shadow(p,rock,cfg.rock_shadow,wf))
+	return Vector2(minf(1,rise*cfg.slope_shelter),stone)
+
+func shelter_at(p:Vector2, at:int = -1) -> Dictionary:
+	var wf:Vector2=active_wind(at)
+	var key:=Vector4(p.x,p.y,wf.x,wf.y)
+	if breeze.has(key): return breeze[key]
+	var terrain:=terrain_cover(p,wf)
+	var cover:={"雪坡":terrain.x,"林木":0.0,"岩堆":terrain.y,"枯树":0.0}
 	for tree in cfg.forest:
 		cover["林木"]=maxf(cover["林木"],shadow(p,tree,cfg.fir_shadow,wf))
 	if outside_core(p):
@@ -527,8 +536,6 @@ func shelter_at(p:Vector2, at:int = -1) -> Dictionary:
 	for i in cfg.log_sites.size():
 		var root_plate:Vector2=cfg.log_sites[i]-Vector2.DOWN.rotated(-cfg.log_faces[i]*PI/2)*2.5
 		cover["根盘"]=maxf(cover.get("根盘",0.0),shadow(p,root_plate,cfg.root_shadow,wf))
-	for rock in cfg.rocks:
-		cover["岩堆"]=maxf(cover["岩堆"],shadow(p,rock,cfg.rock_shadow,wf))
 	for i in stock.size():
 		var item:Array=cfg.resources[i]
 		if item[1]==2 and in_bounds(item[0]) and not (deep and cfg.sparse_stock.get(i,-1)==0):

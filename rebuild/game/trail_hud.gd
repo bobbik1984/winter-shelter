@@ -8,6 +8,8 @@ const gold := Color("ffd18a")
 const paper := Color("f3f5ec")
 const glass := Color("142b39d8")
 const accent := Color("f7bd6a")
+var relief:=TextureRect.new()
+var ink_map:=ShaderMaterial.new()
 var game
 var s
 var buttons := {}
@@ -20,6 +22,18 @@ var height := 0.0
 var middle := 0.0
 
 func _ready():
+	relief.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	relief.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	relief.show_behind_parent=true
+	relief.visible=false
+	relief.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	ink_map.shader=preload("res://contours.gdshader")
+	ink_map.set_shader_parameter("low",chart_low)
+	ink_map.set_shader_parameter("high",chart_high)
+	ink_map.set_shader_parameter("line_color",chart_line)
+	ink_map.set_shader_parameter("height_range",HEIGHT_RANGE)
+	relief.material=ink_map
+	add_child(relief)
 	font.base_font = load("res://assets/fonts/DejaVuSans.ttf")
 	font.fallbacks = [load("res://assets/fonts/DroidSansFallbackFull.ttf")]
 
@@ -227,133 +241,200 @@ func status_sheet():
 		panel(Rect2(mx,my,218,34),Color("1e3a42ee") if got else Color("172833aa"),12,Color(moss,0.75) if got else Color(rim,0.45),1)
 		label(Vector2(mx+109,my+23),("✓ " if got else "· ")+game.MILESTONE_LABELS[k],17,moss if got else muted,true)
 
+# A fixed overscan in world space lets one cached relief texture cover different
+# phone ratios. Markers and travel distances share the same metres-to-pixels scale.
+const OVERSCAN:=Vector2(2.25,1.26)
+const HEIGHT_RANGE:=32.0 # Signed height encoding spans -16 to +16 metres.
+const PIN_FONT:=22
+var atlas_area:=Rect2()
+var route_card:=Rect2()
+var chart_origin:=Vector2.ZERO
+var chart_scale:=1.0
+
 func terrain_chart() -> Texture2D:
-	var key:=Vector2i(game.map_extent())
+	var extent:Vector2=game.map_extent()
+	var key:=Vector2i(extent)
 	if not charts.has(key):
-		var img:=Image.create(480,336,false,Image.FORMAT_RGB8)
+		var img:=Image.create(340,156,false,Image.FORMAT_RG8)
+		var step:=extent*OVERSCAN*2.0/Vector2(img.get_size())
 		for y in img.get_height():
 			for x in img.get_width():
-				var p:Vector2=(Vector2(x,y)/Vector2(img.get_size())*2-Vector2.ONE)*game.map_extent()
-				var height_m:=Sim.elevation(p)
-				var hue:=chart_low.lerp(chart_high,smoothstep(-0.6,3.2,height_m))
-				var contour:=absf(fposmod(height_m+0.145,0.29)-0.145)
-				hue=hue.lerp(chart_line,0.24*(1-smoothstep(0.005,0.026,contour)))
-				img.set_pixel(x,y,hue)
+				var p:Vector2=(Vector2(x,y)+Vector2.ONE*0.5)*step-extent*OVERSCAN
+				var packed:=clampf(Sim.elevation(p)/HEIGHT_RANGE+0.5,0,1)*255
+				img.set_pixel(x,y,Color(floorf(packed)/255,packed-floorf(packed),0))
 		charts[key]=ImageTexture.create_from_image(img)
 	return charts[key]
 
-func atlas():
-	draw_rect(Rect2(Vector2.ZERO,size),veil)
-	var x:=middle-585
-	var y:=height/2-312
-	panel(Rect2(x,y,1170,624),shade,27)
-	var chart:=Rect2(x+25,y+54,748,524)
-	var center:=chart.get_center()
-	var unit:Vector2=chart.size/(game.map_extent()*2.0)
-	label(Vector2(x+31,y+36),("%s   /   %d × %d 米" % ["深谷" if s.deep else "浅谷",game.map_extent().x*2,game.map_extent().y*2]),21,gold)
-	label(Vector2(x+440,y+36),"北 ↑   "+s.wind_brief(),19,frost)
-	draw_texture_rect(terrain_chart(),chart,false)
+func chart_at(p:Vector2)->Vector2:
+	return chart_origin+p*chart_scale
+
+func map_ground():
+	var extent:Vector2=game.map_extent()
+	chart_scale=minf((height-30)/(2*extent.y),(width-366)/(2*extent.x))
+	var half:=extent*chart_scale
+	chart_origin=Vector2(minf(width*0.46,width-344-half.x),height/2)
+	atlas_area=Rect2(chart_origin-half,2*half)
+	var page:=Rect2(Vector2.ZERO,size)
+	var pad:=half*OVERSCAN
+	relief.texture=terrain_chart()
+	relief.position=chart_origin-pad
+	relief.size=pad*2
+	ink_map.set_shader_parameter("interval",1.0 if game.wide else 0.3)
 	if game.wide:
+		# Dim only the non-playable slopes beyond the valley edge.
+		draw_rect(Rect2(0,0,atlas_area.position.x,height),veil)
+		draw_rect(Rect2(atlas_area.end.x,0,width-atlas_area.end.x,height),veil)
+		for y in [0.0,atlas_area.end.y]:
+			draw_rect(Rect2(atlas_area.position.x,y,atlas_area.size.x,atlas_area.position.y),veil)
+		draw_rect(atlas_area,Color(frost,0.32),false,1.5)
 		for t in Sim.stands():
-			if chart.has_point(center+t*unit): draw_circle(center+t*unit,2,Color("8abcaa66"))
-		var core:Vector2=s.local_extent()*unit
-		draw_rect(Rect2(center-core,core*2),rim,false,2)
-	for t in cfg.forest:
-		if game.wide: break
-		if chart.has_point(center+t*unit): glyph("pine",center+t*unit,moss,0.74)
+			if atlas_area.has_point(chart_at(t)): draw_circle(chart_at(t),2,Color(moss,0.36))
+		var core:Vector2=s.local_extent()*chart_scale
+		draw_rect(Rect2(chart_origin-core,core*2),Color(frost,0.42),false,2)
+	else:
+		for t in cfg.forest:
+			if page.has_point(chart_at(t)): glyph("pine",chart_at(t),moss,0.86)
 	for r in cfg.rocks:
 		if game.wide and not s.outside_core(r): continue
-		if chart.has_point(center+r*unit):
-			var at:Vector2=center+r*unit
-			draw_circle(at,10,rim)
-			draw_circle(at+Vector2(9,3),7,muted)
-			draw_circle(at-Vector2(6,2),8,muted)
-	var pos:Vector2=center+s.pos.clamp(-game.map_extent(),game.map_extent())*unit
-	if not game.wide and s.outside_core(s.pos): pos=Vector2.INF
-	var last:=pos
-	for point in game.plan:
-		var step:Vector2=center+point.clamp(-game.map_extent(),game.map_extent())*unit
-		if last.is_finite() and (game.wide or not s.outside_core(point)): draw_line(last,step,gold,4,true)
-		last=step
+		var at:=chart_at(r)
+		if not page.has_point(at): continue
+		draw_circle(at,10,rim)
+		draw_circle(at+Vector2(9,3),7,muted)
+		draw_circle(at-Vector2(6,2),8,muted)
 	for i in s.stock.size():
-		if s.stock[i]>0:
-			var item:Array=cfg.resources[i]
-			var dot:Vector2=center+item[0]*unit
-			if not chart.has_point(dot) or (game.wide and not s.outside_core(item[0])): continue
-			draw_circle(dot,5,[gold,moss,paper][item[1]],true,-1,true)
+		var item:Array=cfg.resources[i]
+		var dot:=chart_at(item[0])
+		if not s.stock[i] or not page.has_point(dot) or (game.wide and not s.outside_core(item[0])): continue
+		draw_circle(dot,6,[gold,moss,paper][item[1]],true,-1,true)
 	for pit in s.trail_fires:
-		if s.trail_fires[pit]>s.minute and chart.has_point(center+pit*unit):
-			glyph("fire",center+pit*unit,gold,0.8)
-	var targets:Dictionary=game.chart_points()
-	for key in targets:
-		var place:Array=targets[key]
-		var at:Vector2=center+place[0]*unit
-		var title:String=place[1]
-		var rich:int=place[2]
-		var active:bool=key==game.choice
-		if rich>=0 and s.discovered.has(rich): title="已探 · "+title
-		var span:=maxf(100,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+32)
-		var left:=clampf(at.x-span/2,chart.position.x+5,chart.end.x-span-5)
-		var top:=at.y-56 if at.y>chart.position.y+63 else at.y+12
-		if rich<0 and game.wide and s.site<0:
-			left=at.x-span-12 if key=="camp0" else at.x+12
-			top=at.y-30
-		var rect:=Rect2(left,top,span,44)
-		panel(rect,gold if active else ink,15)
-		if rich<0: draw_line(at.clamp(rect.position,rect.end),at,ink if active else gold,2,true)
-		label(rect.get_center()+Vector2(0,7),title,20,ink if active else paper,true)
-		draw_circle(at,9,ink)
-		draw_circle(at,6,gold if active else paper)
-		buttons[key]=rect.expand(at).grow(6)
-	if pos.is_finite():
-		draw_circle(pos,13,ink)
-		draw_circle(pos,9,frost)
-		draw_circle(pos,4,paper)
-	label(Vector2(x+31,y+607),"你在图外   ·   切回全谷查看" if not game.wide and s.outside_core(s.pos) else "蓝圈是你   ·   点地名选路",18,muted)
-	for i in 3:
-		draw_circle(Vector2(x+462+i*102,y+600),5,[gold,moss,paper][i])
-		label(Vector2(x+475+i*102,y+607),Sim.MATERIAL[i],18,muted)
-	var col:=x+806
-	button("zoommap","看营地附近" if game.wide else "看全谷",col,y+29,186,true)
-	button("close","收起",x+1014,y+29,128)
-	if not targets.has(game.choice):
-		label(Vector2(col,y+148),"选择目的地",27,gold)
-		label(Vector2(col,y+203),"点地名查看路线和用时",22,paper)
-		label(Vector2(col,y+250),"沿途停步也能选址",20,muted)
-		return
-	var sel:Array=targets[game.choice]
+		if s.trail_fires[pit]>s.minute and page.has_point(chart_at(pit)):
+			glyph("fire",chart_at(pit),gold,0.85)
+
+func map_route():
+	var path:=PackedVector2Array([chart_at(s.pos)])
+	for point in game.plan:
+		var next:=chart_at(point)
+		if not next.is_equal_approx(path[-1]): path.append(next)
+	if path.size()>1:
+		draw_polyline(path,ink,8,true)
+		draw_polyline(path,gold,4,true)
+
+func map_marker(key:String,place:Array):
+	var at:Vector2=chart_at(place[0])
+	var title:String=place[1]
+	var rich:int=place[2]
+	var active:bool=key==game.choice
+	if rich>=0 and s.discovered.has(rich): title="已探 · "+title
+	var span:=maxf(106,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,PIN_FONT).x+36)
+	var bounds:=Rect2(20,18,width-366,height-36)
+	var anchor:=at.clamp(bounds.position+Vector2.ONE*10,bounds.end-Vector2.ONE*10)
+	var left:=clampf(anchor.x-span/2,bounds.position.x,bounds.end.x-span)
+	var top:=anchor.y-68 if anchor.y>bounds.position.y+80 else anchor.y+18
+	if rich<0 and game.wide and s.site<0:
+		left=anchor.x-span-22 if key=="camp0" else anchor.x+22
+		top=anchor.y-82 if key=="camp0" else anchor.y-26
+	var rect:=Rect2(left,top,span,52)
+	# A custom shelter can be beside an existing grove. Keep the two touch
+	# targets separate even when their pins share a small patch of snow.
+	var hit:=rect.expand(anchor).grow(6)
+	for taken:Rect2 in buttons.values():
+		if not taken.intersects(hit): continue
+		var y:=taken.end.y+18
+		if y+52>bounds.end.y: y=taken.position.y-70
+		rect.position.y=y
+		hit=rect.grow(6)
+	draw_line(anchor.clamp(rect.position,rect.end),anchor,gold if active else paper,2,true)
+	panel(rect,gold if active else ink,16)
+	label(rect.get_center()+Vector2(0,8),title,PIN_FONT,ink if active else paper,true)
+	draw_circle(anchor,10,ink)
+	draw_circle(anchor,6,gold if active else paper)
+	buttons[key]=hit
+
+func map_controls(selected:bool):
+	var extent:Vector2=game.map_extent()
+	var title:="深谷" if s.deep else "浅谷"
+	panel(Rect2(width-330,22,306,151),shade,21)
+	label(Vector2(width-306,63),title+"  /  "+("全谷" if game.wide else "林间"),26,paper)
+	label(Vector2(width-306,100),"%d × %d 米" % [extent.x*2,extent.y*2],20,muted)
+	label(Vector2(width-306,142),s.wind_brief(),20,frost)
+	var n:=Vector2(width-77,84)
+	draw_arc(n,31,0,TAU,48,rim,2,true)
+	draw_colored_polygon(PackedVector2Array([n-Vector2(0,23),n+Vector2(13,16),n+Vector2(0,9),n+Vector2(-13,16)]),gold)
+	label(n+Vector2(0,-37),"北",17,gold,true)
+	button("zoommap","看林间" if game.wide else "看全谷",width-330,185,166)
+	button("close","返回",width-152,185,128)
+	if not selected:
+		var hint:="你在图外 · 切回全谷" if not game.wide and s.outside_core(s.pos) else "点地名查看路线"
+		if not game.wide and s.site>=0 and s.outside_core(s.approach()): hint="营地在图外 · 看全谷"
+		panel(Rect2(width-330,height-158,306,134),glass,18)
+		label(Vector2(width-177,height-112),hint,22,paper,true)
+		for i in 3:
+			var x:=width-304+i*94
+			draw_circle(Vector2(x,height-65),6,[gold,moss,paper][i])
+			label(Vector2(x+14,height-58),Sim.MATERIAL[i],19,muted)
+
+func route_info(sel:Array):
 	var index:int=sel[2]
-	label(Vector2(col,y+149),sel[1],29,gold)
+	var duration:int=s.path_minutes(game.plan,s.pos)
+	var trip:Dictionary=s.excursion(index,s.path_cost(game.plan,s.pos),game.home_time)
+	var has_trip:bool=not trip.is_empty() and not game.plan.is_empty()
+	var h:=424.0 if has_trip else 362.0
+	var x:=width-308
+	var y:=height-h-24
+	route_card=Rect2(x-22,y,306,h)
+	panel(route_card,shade,21)
+	label(Vector2(x,y+41),sel[1],26,gold)
 	if index<0:
 		var camp_id:=int(game.choice.right(1))
-		label(Vector2(col,y+195),"已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "地标 · 到达后可探雪"),22)
-		label(Vector2(col,y+234),s.wind_label(s.center()) if s.site>=0 else s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id],21,muted)
+		var info:String="已扎营" if s.site>=0 else ("雪深 %.2f 米" % s.probes[camp_id] if s.probes.has(camp_id) else "到达后可探雪")
+		label(Vector2(x,y+79),info,21)
+		var cover:String=s.wind_label(s.center()) if s.site>=0 else s.wind_label(cfg.camps[camp_id]) if s.probes.has(camp_id) else ["林边近柴","深雪坡面"][camp_id]
+		label(Vector2(x,y+112),cover,19,muted)
 	else:
 		var kind:int=cfg.resources[index][1]
-		label(Vector2(col,y+195),"每次 %d %s   ·   余 %d" % [mini(s.stock[index],cfg.rich_yields[index]),Sim.MATERIAL[kind],s.stock[index]],22)
+		label(Vector2(x,y+79),"每次 %d %s   ·   余 %d" % [mini(s.stock[index],cfg.rich_yields[index]),Sim.MATERIAL[kind],s.stock[index]],21)
 		var birch:=false
 		for i in s.stock.size():
 			if cfg.resources[i][1]==2 and s.stock[i] and sel[0].distance_to(cfg.resources[i][0])<=cfg.discovery_radius: birch=true
-		label(Vector2(col,y+234),"附近还有白桦可取皮" if birch else "附近未见白桦",21,muted)
-	draw_line(Vector2(col,y+269),Vector2(x+1136,y+269),rim,2)
-	var duration:int=s.path_minutes(game.plan,s.pos)
-	label(Vector2(col,y+320),"途中有极冷风险 · 先回暖" if game.route_risk else "步行约 %d 分  ·  %s 到达" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻",22)
-	var trip:Dictionary=s.excursion(index,s.path_cost(game.plan,s.pos),game.home_time)
-	if not trip.is_empty() and not game.plan.is_empty():
+		label(Vector2(x,y+112),"附近还有白桦可取皮" if birch else "附近未见白桦",19,muted)
+	draw_line(Vector2(x,y+135),Vector2(width-46,y+135),rim,2)
+	var eta:="步行 %d 分 · %s 到" % [duration,Sim.clock(s.minute+duration)] if game.plan.size() else "通路受阻"
+	label(Vector2(x,y+170),eta,21)
+	if has_trip:
 		if trip.amount>0:
 			var what:String=Sim.MATERIAL[cfg.resources[index][1]]
-			label(Vector2(col,y+363),"取 %d %s 用 %d 分  ·  回程 %d 分" % [trip.amount,what,trip.work,ceili(game.home_time)],20)
+			label(Vector2(x,y+207),"取%d%s %d分 · 回程%d分" % [trip.amount,what,trip.work,ceili(game.home_time)],19)
 			var gap:int=trip.daylight
-			var budget:="距日落 %d 分" % gap if gap>=0 else "日落后 %d 分" % -gap
+			var budget:="日落前 %d 分" % gap if gap>=0 else "日落后 %d 分" % -gap
 			if trip.back>=cfg.dawn: budget="途中天亮"
-			label(Vector2(col,y+418),"%s 返营  ·  %s" % [Sim.clock(trip.back),budget],22,gold)
+			label(Vector2(x,y+245),"%s 返营 · %s" % [Sim.clock(trip.back),budget],19,gold)
 			var limit:String="背包只剩 1 格" if s.space_left()==1 else "按采集一次估算"
-			label(Vector2(col,y+466),limit+"  ·  采集点不可建",18,muted)
+			label(Vector2(x,y+283),limit,19,muted)
 		else:
-			label(Vector2(col,y+374),"这里已采空" if not s.stock[index] else "背包已满，先回营卸料",22,gold)
-			label(Vector2(col,y+424),"返营约 %d 分" % ceili(game.home_time),20,muted)
+			label(Vector2(x,y+213),"这里已采空" if not s.stock[index] else "背包已满，先回营卸料",21,gold)
+			label(Vector2(x,y+255),"返营约 %d 分" % ceili(game.home_time),20,muted)
 	else:
 		var late:bool=s.minute<cfg.sunset and s.minute+duration>=cfg.sunset
-		label(Vector2(col,y+425),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
-		label(Vector2(col,y+471),("沿途停步也能修建" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆",19,muted)
-	button("go","出发",col,y+516,332,true,game.plan.is_empty())
+		label(Vector2(x,y+209),"途中可能天亮" if s.minute+duration>=cfg.dawn else ("途中将日落" if late else ("日落 " + Sim.clock(cfg.sunset) if s.minute<cfg.sunset else "天亮 "+Sim.clock(cfg.dawn))),21,gold)
+	var note:String=("沿途停步也能修建" if s.site<0 else "已选营址，可回营") if index<0 else "采集点 · 附近可试摆"
+	label(Vector2(x,y+h-108),"途中有极冷风险 · 先回暖" if game.route_risk else note,19,alert if game.route_risk else muted)
+	button("go","出发",x,y+h-84,262,true,game.plan.is_empty())
+
+func atlas():
+	route_card=Rect2()
+	map_ground()
+	var targets:Dictionary=game.chart_points()
+	var selected:bool=targets.has(game.choice)
+	if selected: map_route()
+	for key in targets:
+		map_marker(key,targets[key])
+	var pos:Vector2=chart_at(s.pos)
+	if Rect2(Vector2.ZERO,size).grow(-12).has_point(pos) and (game.wide or not s.outside_core(s.pos)):
+		draw_circle(pos,22,Color(frost,0.24))
+		draw_circle(pos,15,ink)
+		draw_circle(pos,11,frost)
+		draw_circle(pos,5,paper)
+		var dir:=Vector2(sin(game.valley.yaw),cos(game.valley.yaw))
+		draw_colored_polygon(PackedVector2Array([pos-dir*29,pos-dir*14+dir.orthogonal()*7,pos-dir*14-dir.orthogonal()*7]),frost)
+	map_controls(selected)
+	if selected: route_info(targets[game.choice])

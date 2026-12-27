@@ -7,6 +7,15 @@ extends Resource
 @export var field_distance := 23.5
 ## [TUNE] One vertical screen of touch travel spans the zoom range.
 @export var field_zoom := Vector2(10,28)
+## [TUNE] Visual bend at the crown, terrain attenuation and gust response.
+@export var tree_flex := 0.115
+@export var tree_lee := 0.83
+@export var tree_frequency := 0.73
+@export var tree_response := 2.6
+@export var tree_spring := 6.0
+@export var tree_damping := 0.72
+@export var tree_gust_weight := 0.88
+@export var tree_lag := 0.58
 ## [TUNE] Outer spruce detail enters and leaves at different radii.
 @export var tree_detail_range := Vector2(10.0,12.0)
 ## [TUNE] Keep the same foreground trees culled throughout placement.

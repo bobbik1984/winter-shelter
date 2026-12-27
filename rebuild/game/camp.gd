@@ -23,11 +23,12 @@ var wide:=false
 func map_extent() -> Vector2:
 	return s.boundary if wide else s.local_extent()
 
-func default_place():
-	if s.site>=0: choose("camp"+str(s.site))
-	else:
-		choice=""
-		plan.clear()
+func clear_route():
+	choice=""
+	plan.clear()
+	home_time=-1
+	route_risk=false
+	hud.queue_redraw()
 
 var stats:=false
 var unlocked:=false
@@ -161,7 +162,9 @@ func context() -> String:
 func chart_points() -> Dictionary:
 	var points:={}
 	for i in ([s.site] if s.site>=0 else [0,1]):
-		points["camp"+str(i)]=[s.approach() if s.site==i else cfg.camps[i],Sim.NAMES[i] if s.site==i else Sim.LOCATIONS[i],-1]
+		var at:Vector2=s.approach() if s.site==i else cfg.camps[i]
+		if not wide and s.outside_core(at): continue
+		points["camp"+str(i)]=[at,Sim.NAMES[i] if s.site==i else Sim.LOCATIONS[i],-1]
 	for index in cfg.groves:
 		if s.in_bounds(cfg.resources[index][0]) and wide==s.outside_core(cfg.resources[index][0]):
 			points["grove"+str(index)]=[cfg.resources[index][0],cfg.groves[index],index]
@@ -169,6 +172,7 @@ func chart_points() -> Dictionary:
 
 func choose(id:String):
 	choice=id
+	hud.queue_redraw()
 	var place:Array=chart_points()[id]
 	var dest:Vector2=place[0]
 	if place[2]>=0:
@@ -247,7 +251,7 @@ func activate(id:String):
 			stats=false
 		elif map_open and id=="zoommap":
 			wide=not wide
-			default_place()
+			clear_route()
 		elif map_open and id in chart_points(): choose(id)
 		elif map_open and id=="go" and choice: depart(plan)
 		return
@@ -258,7 +262,7 @@ func activate(id:String):
 			if id=="map":
 				map_open=true
 				wide=s.outside_core(s.pos)
-				default_place()
+				clear_route()
 			if id=="home" and s.site>=0: depart(s.path_to(s.approach()))
 			return
 	if id=="mute":
@@ -475,6 +479,11 @@ func record():
 	if record.save(path)!=OK: tell("本机记录写入失败")
 
 func _process(dt):
+	# The map owns the entire viewport. Skip drawing the obscured 3D valley.
+	if map_open and hud.relief.visible: return # Redraw only on selection, zoom or resize.
+	if hud.relief.visible!=map_open:
+		valley.visible=not map_open
+		hud.relief.visible=map_open
 	message_time -= dt
 	calmer=maxf(0,calmer-dt)
 	if not paused and not map_open and not stats:
@@ -641,6 +650,9 @@ func pointer(id:int, p:Vector2, pressed:bool):
 			if hud.buttons[k].has_point(p):
 				activate(k)
 				return
+		if map_open:
+			if not hud.route_card.has_point(p): clear_route()
+			return
 		if not paused and s.phase==Phase.REPORT and details and not journal_events and hud.plot.grow(14).has_point(p):
 			event_index=-1
 			scrub_touch=id

@@ -2,6 +2,62 @@ extends "res://brush.gd"
 ## Procedural snow, timberline, loose stones, and foraging sites.
 var powder:=ShaderMaterial.new()
 var crag_mat:=ShaderMaterial.new()
+# Exposure bands share materials. Terrain is sampled only at setup and on a
+# wind shift, never in the per-vertex or per-frame loop.
+const BANDS:=8
+var foliage:=ShaderMaterial.new()
+var wind_bands:Array[ShaderMaterial]=[]
+var live_trees:Array[MeshInstance3D]=[]
+var sampled_from:=Vector2.ZERO
+var tree_push:=Vector2.ZERO
+var wave:=0.0
+var gusts:=FastNoiseLite.new()
+var bend:=Vector2.ZERO
+var recoil:=Vector2.ZERO
+
+func wind_materials():
+	gusts.seed=cfg.map_seed
+	gusts.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	gusts.fractal_type=FastNoiseLite.FRACTAL_NONE
+	gusts.frequency=cfg.tree_frequency
+	for i in BANDS:
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://boughs.gdshader")
+		var shelter:=float(i)/(BANDS-1)
+		mat.set_shader_parameter("reach",cfg.tree_flex*(1.0-shelter*cfg.tree_lee))
+		wind_bands.append(mat)
+	foliage=wind_bands[0]
+
+func exposure_band(s,p:Vector2,wf:Vector2)->int:
+	var cover:Vector2=s.terrain_cover(p,wf)
+	var combined:=1.0-(1.0-cover.x)*(1.0-cover.y)
+	return clampi(roundi(combined*(BANDS-1)),0,BANDS-1)
+
+func stir(s,dt:float,wind:Vector2):
+	var wf:Vector2=s.active_wind()
+	if sampled_from!=wf:
+		sampled_from=wf
+		for tree in live_trees:
+			var band:=exposure_band(s,Vector2(tree.position.x,tree.position.z),wf)
+			tree.material_override=wind_bands[band]
+	# Two slightly delayed samples of the same gust. Each tree mixes the
+	# responses at its root, so nothing travels up and down its branches.
+	var elapsed:=minf(dt,0.2)
+	wave+=elapsed
+	tree_push=tree_push.lerp(wind,1.0-exp(-cfg.tree_response*elapsed))
+	var samples:=Vector2(gusts.get_noise_1d(wave),gusts.get_noise_1d(wave-cfg.tree_lag))
+	var load_factor:=Vector2(smoothstep(-0.4,0.5,samples.x),smoothstep(-0.4,0.5,samples.y))
+	var target:=Vector2.ONE.lerp(load_factor,cfg.tree_gust_weight)
+	# Integrate the damped return in bounded substeps, including on slow devices.
+	var count:=maxi(1,ceili(elapsed*60))
+	var step:=elapsed/count
+	for i in count:
+		recoil+=((target-bend)*cfg.tree_spring-2.0*cfg.tree_damping*recoil)*(cfg.tree_spring*step)
+		bend+=recoil*step
+	for mat in wind_bands:
+		mat.set_shader_parameter("push",tree_push)
+		mat.set_shader_parameter("bend",bend)
+
 var grains_tex:ImageTexture
 var detailed:={}
 var simplified:={}
@@ -202,6 +258,7 @@ func detail_at(tree:MeshInstance3D,distance_sq:float):
 		if simplified.has(tree.mesh): tree.mesh=simplified[tree.mesh]
 
 func grove():
+	wind_materials()
 	for i in 6: v.tree_meshes.append(pine(i))
 	for i in 3:
 		# Replay the same branch skeleton for both resolutions.
@@ -226,13 +283,14 @@ func grove():
 			if clear or (absf(p.x)<2.0 and p.y>0 and p.y<18): continue
 		var tree:=MeshInstance3D.new()
 		tree.mesh=v.tree_meshes[i%6 if p.length()<13.0 else (6+i%3)]
-		tree.material_override=v.vertex_mat
+		tree.material_override=v.vertex_mat if tree.mesh==v.tree_meshes[5] else foliage
 		tree.rotation.y=rand(0,TAU)
 		tree.position=v.world(p)
 		var size:=rand(0.65,1.37) if i>=edge.size() else rand(0.56,0.96)
 		tree.scale=Vector3.ONE*size
 		v.add_child(tree)
 		v.trees.append(tree)
+		if tree.material_override==foliage: live_trees.append(tree)
 		if p.length()>cfg.inner_sizes.back().length():
 			tree.visibility_range_end=cfg.forest_range
 			tree.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -457,7 +515,13 @@ func gatherables():
 					v.limb(mid,tip,0.013,0.009,hue,false,3)
 					v.limb(tip,tip+d*0.074+U*0.155,0.046,0.008,hue.lightened(0.13),false,4)
 			2:
-				birch(p,index)
+				birch(Vector3.ZERO,index)
+				var trunk:MeshInstance3D=v.finish(v)
+				trunk.position=p
+				trunk.material_override=foliage
+				live_trees.append(trunk)
+				v.supplies.append(trunk)
+				continue
 		v.supplies.append(v.finish(v))
 
 func build():

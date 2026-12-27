@@ -323,7 +323,7 @@ func backdrop_world(cave:bool):
 		var side:=1 if j%2 else -1
 		var h:=rand(0.22,0.54)
 		tree.mesh=v.tree_meshes[6+j%3 if j%3 else j%4]
-		tree.material_override=v.vertex_mat
+		tree.material_override=v.land.foliage
 		tree.scale=Vector3.ONE*h
 		tree.position=Vector3(rand(-7,-2.8),-0.85,(2.48+rand(0.25,4.1))*side)
 		if not cave: tree.position.z-=0.5

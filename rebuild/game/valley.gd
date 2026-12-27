@@ -455,6 +455,7 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	land.powder.set_shader_parameter("sun_dir",sun_vec)
 	var wind_blow:Vector2=-s.active_wind().normalized() if s.has_method("active_wind") else -cfg.wind_from.normalized()
 	land.powder.set_shader_parameter("wind_dir",wind_blow)
+	land.stir(s,dt,wind_blow*s.wind_scale()*(1.0+Sim.front(s.minute)))
 	if land.crag_mat.shader:
 		land.crag_mat.set_shader_parameter("sunlight",1.0-darkness)
 		land.crag_mat.set_shader_parameter("wind_dir",wind_blow)
