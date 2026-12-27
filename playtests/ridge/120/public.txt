@@ -1,0 +1,13 @@
+2026-12-27
+SERVER APK VERIFIED 30101756 49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461
+index.html: OK
+index.html.5a5d879: OK
+PUBLISHED 49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461
+Public HTTPS GET https://test.bobbik.org/winter/download/
+Download links ['winter-shelter-ridge-5a5d879.apk', 'winter-shelter-0f1c587.apk']
+Public HTTPS GET https://test.bobbik.org/winter/download/winter-shelter-ridge-5a5d879.apk
+X1T and Windows / unauthenticated public downloads from the parsed button link
+MANIFEST org.bobbik.wintershelter.ridge 1.2.0-ridge 13 arm64-v8a
+X1T PUBLIC VERIFIED 30101756 49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461
+X1T CMP signed and public APK identical
+Windows PUBLIC VERIFIED 30101756 49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461

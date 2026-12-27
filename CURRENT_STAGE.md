@@ -1,8 +1,16 @@
 # CURRENT_STAGE.md — 当前施工合同
 
-## 《隔脊》风中的树与全屏地图 · 本地验证
+## 《隔脊》1.2.0-ridge · 2026-12-27 · Android 发布
 
-[GAME] 地图覆盖横屏，比例尺在两个方向上相同。进入地图隐藏野外画面，点地名显示行程，点空白清除路线。外围营地只在全谷显示。树根固定，树干弯曲带动枝叶、挂雪与树影，风向转变后缓慢回弹。山坡和岩堆共用原有挡风采样，不改变角色热量、行走和建造规则。尚未生成 APK，下载页仍为 1.1.0。
+[GAME] 源码 `5a5d879`，包含 `b04bba3` 的树木风动和全屏地图、连续施工、冬林与岩堆。暂停菜单从项目设置读取版本。原版 0.9.4 的入口和说明保持不变。
+
+[TUNE] [本地回归](playtests/ridge/120/windows.txt) · [包内回归与签名](playtests/ridge/120/apk-checks.txt)。Windows Godot 4.7.2 与 X1T Godot 4.3 各通过 777 项逻辑检查。X1T 从已签名 APK 解出游戏资源，加载独立测试脚本，在 844×390 下完整绘制风动与地图、教学场景。UI 专测关闭 3D 绘制，使用独立存档。未在 Android 真机测试覆盖安装、帧率或温升。
+
+[GAME] [下载页](https://test.bobbik.org/winter/download/) · [正式 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-5a5d879.apk) · [公网回下载记录](playtests/ridge/120/public.txt)。包名 `org.bobbik.wintershelter.ridge`，versionCode 13，ARM64，v2/v3 与 1.1.0 同证书。先核对服务器包的字节数与哈希，再替换《隔脊》卡片。匿名访问公开页面，从实际按钮完整下载 30,101,756 字节，SHA-256 `49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461` 与签名包一致。
+
+## 《隔脊》风中的树与全屏地图 · 1.2.0 开发验证
+
+[GAME] 地图覆盖横屏，比例尺在两个方向上相同。进入地图隐藏野外画面，点地名显示行程，点空白清除路线。外围营地只在全谷显示。树根固定，树干弯曲带动枝叶、挂雪与树影，风向转变后缓慢回弹。山坡和岩堆共用原有挡风采样，不改变角色热量、行走和建造规则。已随 1.2.0 发布。
 
 [TUNE] 844×390 的浅谷选路从[旧窗口](playtests/ridge/wind-map/before.png)改为[全屏](playtests/ridge/wind-map/valley_route.png)，活动范围约从 405×284 增至 534×374 像素。[未选点](playtests/ridge/wind-map/valley_open.png) · [全谷](playtests/ridge/wind-map/deep_full.png) · [16:9](playtests/ridge/wind-map/wide-deep_full.png) · [返程预估](playtests/ridge/wind-map/deep_chart.png)。
 
@@ -12,7 +20,7 @@
 
 ## 《隔脊》连续施工 · 2026-12-27 · 本地验证
 
-[GAME] 一次点击自动衔接有材料的工序。玩家可加速、停工或继续，日落、缺料或刚进入极冷时停工。日轨与暮色在每帧更新，模拟逐分钟结算。保留五步施工成果，成品保暖和营地完工记录推迟到最后一步真正做完。未生成 APK，线上仍为 1.1.0。
+[GAME] 一次点击自动衔接有材料的工序。玩家可加速、停工或继续，日落、缺料或刚进入极冷时停工。日轨与暮色在每帧更新，模拟逐分钟结算。保留五步施工成果，成品保暖和营地完工记录推迟到最后一步真正做完。已随 1.2.0 发布。
 
 [TUNE] [Windows 测试摘录](playtests/ridge/work-clock/windows.txt)。Godot 4.7.2，逻辑 777、教程 340、自由选址 813、常规触控 2,887、施工专测 99 项检查均通过。844×390 触控脚本含截图和加速推进，帧数据仅作排查。实景见[教学](playtests/ridge/work-clock/lesson_step2.png)、[雪沟缺料](playtests/ridge/work-clock/near_shortage.png)、[高床洞预报](playtests/ridge/work-clock/far_step1.png)、[单坡棚](playtests/ridge/work-clock/pine_step1.png)与[倒木棚](playtests/ridge/work-clock/trunk_step1.png)。
 
@@ -20,7 +28,7 @@
 
 ## 《隔脊》冬林与岩堆 · 2026-12-27 · 本地视觉版
 
-[GAME] 云杉按枝叶积雪，林外树木随玩家接近补上细枝。白桦有分叉和断续树皮纹。岩堆沿同一方向分层，主岩根据模型顶面生成积雪边缘，周围放置半埋碎石。原有资源、营址、挡风、移动和体温规则不变。未打包，下载页仍沿用 1.1.0。
+[GAME] 云杉按枝叶积雪，林外树木随玩家接近补上细枝。白桦有分叉和断续树皮纹。岩堆沿同一方向分层，主岩根据模型顶面生成积雪边缘，周围放置半埋碎石。原有资源、营址、挡风、移动和体温规则不变。已随 1.2.0 发布。
 
 [TUNE] [五个机位前后对照](playtests/ridge/grove/compare.html) · [测试方法与数据](playtests/ridge/grove/README.md) · [日志摘录](playtests/ridge/grove/windows.txt)。Windows Godot 4.7.2 逻辑 723、教学 321、自由选址 762、常规触控 2,837 项检查通过。1120×510 固定机位约 59 FPS，Iris Xe 平均 GPU 时间由 9.12 ms 增至 10.41 ms。Android 真机性能尚未测试。
 

@@ -1,0 +1,26 @@
+SOURCE 5a5d8790301e73251ebaa72afd2d79bba38d3f56
+Windows / release candidate / Godot 4.7.2 / Intel Iris Xe
+Capture frames include simulation and screenshot overhead. Not Android timings.
+
+tests/run_all.gd
+RIDGE checks=777 failures=0
+
+tests/lesson_touch.gd
+GUIDE checks=340 taps=48 failures=0
+
+tests/free_camp.gd
+FREE checks=813 taps=67 failures=0
+
+tests/touch.gd
+TOUCH checks=2887 taps=235 failures=0
+
+tests/work_clock.gd
+SOLAR 15:47 -> 16:49 max_deg=0.10891376294809 frames=329 taps=5
+WORK checks=99 failures=0
+
+tests/wind_map.gd
+ATLAS valley page=(1558.0, 720.0) area=[P: (223.8229, 15.0), S: (985.7142, 690.0)]
+FRAME deep_full fps 21.0 GPU ms 5.60900020599365
+ATLAS deep page=(1558.0, 720.0) area=[P: (217.3334, 15.0), S: (996.6666, 690.0)]
+CANOPY bands={ 0: 865, 1: 267, 2: 17, 3: 5, 4: 2, 5: 1 } slope=0.32151964306831 open=0.115 lee=0.04682142857143
+WIND gpu_ms=10.241666645805 push=(0.028767, -2.122772) checks=2190 failures=0

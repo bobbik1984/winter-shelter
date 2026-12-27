@@ -1,0 +1,36 @@
+SOURCE 5a5d8790301e73251ebaa72afd2d79bba38d3f56
+TREE MATCH rebuild a3554bd2a1f937fba88558b8e7631e871640f4b8
+X1T / Godot 4.3 / Android ARM64
+First export could not see the installed templates under isolated XDG_DATA_HOME.
+Retried in a clean build directory with the installed 4.3.stable templates linked.
+APK winter-shelter-ridge-5a5d879.apk
+MANIFEST org.bobbik.wintershelter.ridge 1.2.0-ridge 13 arm64-v8a
+APK FILE PASS 30101756 49e43a6c6da904295d8fe753e6a139d02870dfdba87dcd8174af5c76b5a59461
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+Staging / headless RIDGE checks=777 failures=0
+APK assets extracted: 84, including boughs.gdshader, crag.gdshader, contours.gdshader, valley.gdc
+Xvfb / llvmpipe / 844x390 / extracted game assets plus test drivers.
+This environment does not support changing V-Sync. Frame times are not Android measurements.
+apksigner reported META-INF metadata warnings, with v2 and v3 verified.
+3D / wind_map
+CANOPY bands={ 0: 865, 1: 267, 2: 17, 3: 5, 4: 2, 5: 1 } slope=0.32151964306831 open=0.115 lee=0.04682142857143
+WIND gpu_ms=1702.0893002828 push=(0.028767, -2.122772) checks=2190 failures=0
+UI-only / 3D drawing disabled, distinct XDG dirs, test driver waits for audio at shutdown
+UI work_clock
+SOLAR 15:47 -> 16:49 max_deg=0.10891375627799 frames=329 taps=5
+WORK checks=99 failures=0
+UI free_camp
+FREE checks=813 taps=67 failures=0
+UI lesson_touch
+GUIDE checks=340 taps=48 failures=0
+UI touch
+TOUCH checks=2887 taps=235 failures=0
+APK_UI_DONE
+3D / lesson_touch
+LESSON 13:58 营地完工 / 13:58 点火 / 14:03 烘衣 / 14:28 加铺 / 14:42 入睡 / 19:35 余烬熄灭 / 07:00 安稳过夜
+lowest=62.9546472940044 supplies=(0, 0, 0)
+GUIDE checks=340 taps=48 failures=0
+APK_3D_DONE
+Android device installation and performance not measured.
