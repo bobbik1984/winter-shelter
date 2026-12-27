@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 varying vec3 wp;
+varying float cut_shade;
 uniform vec3 rim : source_color = vec3(0.8,0.9,1.0);
 uniform vec2 walker;
 uniform vec3 camp;
@@ -12,9 +13,26 @@ uniform float sunlight = 1.0;
 uniform float evening = 0.0;
 uniform sampler2D grains : repeat_enable, filter_linear_mipmap;
 
+uniform sampler2D imprint : repeat_disable, filter_linear;
+uniform vec3 snow_window;
+uniform vec3 fade_rate;
+uniform vec2 sink;
+uniform float snowfall;
+uniform vec2 excavation;
+
+vec3 marks(vec2 p) {
+	vec2 uv=(p-snow_window.xy)*snow_window.z;
+	vec2 edge=abs(uv-0.5);
+	float border=1.0-smoothstep(.44,.5,max(edge.x,edge.y));
+	vec4 h=textureLod(imprint,uv,0.0);
+	return max(vec3(0.0),h.rgb-fade_rate*max(0.0,snowfall-h.a))*border;
+}
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 	// Shave through the existing bank at the sill. Blend back to undisturbed snow.
+	cut_shade=0.;
+	vec3 trail=marks(wp.xz);
+	VERTEX.y-=dot(trail.rb,sink);
 	vec2 d=wp.xz-camp.xy;
 	vec2 q=vec2(dot(d,vec2(dig.y,-dig.x)),dot(d,dig.xy));
 	float cut=length((q+vec2(0.,.35))/vec2(1.45,2.1));
@@ -24,7 +42,12 @@ void vertex() {
 		if(dig.w<.5) cut=max(abs(q.x)/1.18,abs(q.y+.46)/1.83);
 		else cut=min(length(q)/1.76,max(abs(q.x)/.86,abs(q.y-1.6)/1.35));
 		float digDepth=(1.-smoothstep(.83,1.43,cut))*max(0.,wp.y-dig.z+.13);
-		VERTEX.y-=digDepth;
+		// First shovelfuls cut a narrow opening. Heap the displaced snow at the sides.
+		float scoop=smoothstep(0.,.38,excavation.x);
+		VERTEX.y-=digDepth*scoop;
+		cut_shade=clamp(digDepth*1.6,0.,1.)*scoop;
+		float lip=1.-smoothstep(.02,.48,abs(cut-1.42));
+		VERTEX.y+=lip*smoothstep(.48,1.25,abs(q.x))*excavation.y*(.88+.12*sin(q.y*5.));
 	}
 	wp.y=VERTEX.y;
 }
@@ -65,6 +88,17 @@ void fragment(){
 	vec3 warm_rim=mix(vec3(1.0,.91,.78), vec3(1.0,.72,.46), evening);
 	hue=mix(hue, hue*warm_rim*1.06, sun_graze*sunlight*(0.16+0.26*evening)*ao);
 
+	vec3 track=marks(p);
+	// Blue shadow under a compressed track, damp edge and char in the hottest core.
+	float worn=clamp(track.r*(.82+.26*c.g),0.,1.);
+	hue*=mix(vec3(1.),vec3(.51,.66,.79),worn);
+	hue*=mix(vec3(1.),vec3(.36,.46,.57),track.g*(1.-.83*smoothstep(.33,.93,worn)));
+	hue*=mix(vec3(1.),vec3(.46,.59,.76),cut_shade);
+	float ridge=smoothstep(.015,.12,track.g)*(1.-smoothstep(.12,.29,track.g));
+	hue+=vec3(.068,.065,.052)*ridge*(1.-worn);
+	float pit=track.b*(.98+.26*c.r+.28*b.g);
+	hue=mix(hue,vec3(.23,.31,.36),smoothstep(.035,.71,pit));
+	hue=mix(hue,vec3(.052,.036,.028)*(.94+.65*c.b),smoothstep(.69,1.03,pit));
 	ALBEDO=hue*(.97+.052*a.r+.032*b.r+.025*c.g+.012*furrow);
 	EMISSION=rim*(spark*.58*sunlight+.024*ao) + warm_rim*(sun_graze*evening*sunlight*0.045*ao);
 }

@@ -253,3 +253,21 @@ extends Resource
 @export var day2_wind_boost := 1.22
 @export var day2_min_warmth := 68.0
 @export var day2_min_stamina := 65.0
+
+@export_group("Snow history")
+## [TUNE] Visual only. Metres, simulated minutes and compacted-snow fractions.
+@export var print_pitch := 0.105
+@export var print_stride := 0.46
+@export var print_load_gain := 0.42
+@export var pack_radius := 0.39
+@export var pack_gain := 0.26
+@export var pit_radius := 1.12
+@export var thaw_minutes := 95.0
+@export var thaw_interval := 12
+@export var flurry_per_hour := 0.004
+@export var storm_per_hour := 0.018
+@export var night_drift_rate := 0.005
+@export var cover_fade := Vector3(2.2,8.4,3.2)
+@export var snow_sink := Vector2(0.035,0.085)
+@export var cave_entry_fraction := 0.55
+@export var spoil_rise := 0.29

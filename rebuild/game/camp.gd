@@ -392,9 +392,6 @@ func start_day2_run():
 	risk_key=""
 	reset_input()
 	s.start_day2()
-	for mark in valley.tracks: mark.queue_free()
-	valley.tracks.clear()
-	valley.last_step=Vector2.INF
 	valley.seen=""
 	valley.update(s,0,Vector2.ZERO,"")
 	tell("第 2 日晨 · 留守旧营迎转向暴风雪")
@@ -425,9 +422,6 @@ func retry(switch_valley:=false,from_lesson:=false):
 	night_fraction = 0.0
 	reset_input()
 	valley.reset_field_view()
-	for mark in valley.tracks: mark.queue_free()
-	valley.tracks.clear()
-	valley.last_step = Vector2.INF
 	valley.seen=""
 	valley.update(s,0,direction,"")
 	if from_lesson or lesson: return
@@ -482,7 +476,10 @@ func _process(dt):
 		if s.phase==Phase.REPORT:
 			if not saved: details=false
 			record()
-		valley.update(s,dt,direction,task)
+		var dig_progress:=0.0
+		if task=="build" and s.can_excavate():
+			dig_progress=smoothstep(0.0,1.0,1.0-left/task_span)
+		valley.update(s,dt,direction,task,dig_progress)
 	hud.queue_redraw()
 
 func field(dt:float):
@@ -505,7 +502,14 @@ func field(dt:float):
 					var idx:int=s.resource()
 					var chop:bool=s.chopping(idx)
 					var at_pt:Vector2=cfg.resources[idx][0] if idx>=0 else s.pos
+					var falling:bool=idx>=0 and s.standing(idx)
+					var before:int=s.stock[idx] if idx>=0 else 0
 					tell(s.collect())
+					if idx>=0 and s.stock[idx]<before:
+						s.surface_history.stamp(at_pt,0.60,Vector3(0.55,0.14,0))
+						if falling:
+							var axis:Vector2=cfg.snags[idx].normalized()
+							s.surface_history.stamp(at_pt+axis*1.7,1.82,Vector3(0.85,0.30,0),axis,0.22)
 					sounds.cue("wood" if chop else "brush")
 					valley.burst(at_pt,"wood" if chop else "snow")
 				"bask","dry","shield","wall","watch":

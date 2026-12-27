@@ -454,7 +454,65 @@ func weather_and_day2_checks():
 		else: d1.respond("warm")
 	check(d1.survived() and d1.day_num==2 and d1.wind_shifted,"survived escalated day 2 shifting storm")
 
+func snow_checks():
+	var s=Sim.new()
+	var h=s.surface_history
+	var p:=Vector2(-0.035,0.02)
+	h.walk(p,Vector2.RIGHT,0)
+	var once:float=h.sample(p).x
+	check(once>0 and h.tiles.size()==4,"single foot crosses negative tile boundary")
+	h.walk(p,Vector2.RIGHT,0)
+	check(h.sample(p).x==once,"standing does not deepen snow")
+	for j in 3:
+		h.walk(p+Vector2.RIGHT,Vector2.RIGHT,1)
+		h.walk(p,Vector2.LEFT,1)
+	check(h.sample(p).x>once*3,"return trips compact a continuous lane")
+	var other=Sim.new()
+	check(other.surface_history.tiles.is_empty(),"new run clears snow tiles")
+	s.pack=Vector3i(3,0,1)
+	s.trail_action(false)
+	var pit:Vector2=s.nearest_fire()
+	check(pit.is_finite(),"lit wild fire")
+	if not pit.is_finite(): return
+	h.sync(s)
+	var early:float=h.sample(pit).z
+	s.pass_day(90,"bask")
+	h.sync(s)
+	check(early>0 and h.sample(pit).z>early and h.sample(pit+Vector2(1.5,0)).z==0,"bounded wild melt grows with burn time")
+	var edge:float=h.sample(pit+Vector2(0.6,0)).z
+	check(edge>0,"melt extends beyond fire ring")
+	s.minute=s.trail_fires[pit]+1
+	h.sync(s)
+	s.snowfall+=0.14
+	h.sync(s)
+	check(h.sample(pit+Vector2(0.6,0)).z<edge,"expired pit receives new snow")
+	s.start_day2()
+	check(s.surface_history==h and h.sample(p).x>0 and h.sample(p).x<1 and s.trail_fires.is_empty(),"snow fades across nights but old lane remains")
+	var clear=Sim.new(false,1)
+	clear.pass_day(60,"")
+	check(clear.snowfall==0 and s.snowfall>0,"clear weather does not bury tracks")
+	for site in 2:
+		var c=Sim.new()
+		c.move(Sim.cfg.camps[site])
+		c.survey()
+		c.preview()
+		c.confirm()
+		c.pile=Vector3i(8,3,2)
+		check(c.can_excavate() and c.cut_fraction()==0 and c.cut_fraction(0.45)>0,"progressive paid cut "+str(site))
+		var first:float=c.cut_fraction(1)
+		c.build()
+		check(c.cut_fraction()==first,"no floor pop on stage completion")
+		for step in 4: c.build()
+		check(c.cut_fraction()==1.0 and not c.can_excavate(),"floor matches measured depth")
+		c.kindle()
+		c.surface_history.sync(c)
+		var hot:float=c.surface_history.sample(c.hearth()).z
+		c.pass_day(100,"bask")
+		c.surface_history.sync(c)
+		check(hot>0 and c.surface_history.sample(c.hearth()).z>hot,"camp pit heat history")
+
 func _initialize():
+	snow_checks()
 	weather_and_day2_checks()
 	lesson_checks()
 	free_checks()

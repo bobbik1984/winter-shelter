@@ -142,6 +142,15 @@ func earthworks(root:Node3D,cave:bool,stage:int):
 		var shade:=Color("849fba") if cave and stage>=2 and j<21 else Color("bdd2e5")
 		v.triangle(line[0],line[2],line[1],shade)
 		v.triangle(line[1],line[2],line[3],shade)
+	# Each cut deposits more broken snow to the sides, in the same local frame as the opening.
+	var depth:float=maxf(0.0,point(root.global_position).y-root.global_position.y)
+	for side in [-1,1]:
+		for k in 10:
+			var a:=float(k)/9.0
+			var bank:=Vector3(side*((1.83 if cave else 1.47)+rand(-0.11,0.14)),0.0,(2.36 if cave else 1.66)-a*2.52)
+			bank.y=point(root.to_global(bank)).y-root.position.y-0.025
+			var r:=rand(0.26,0.48)
+			lump(bank,Vector3(r,(0.6+0.4*sin(PI*a))*cfg.spoil_rise*minf(depth,1.5),r*1.41),Color("e0ecfa"),7)
 	# Fresh spoil thins out on the ground beside the path.
 	for i in 23:
 		var p:=Vector3(rand(0.68,1.27)*(1 if i%2 else -1),0,end+rand(-0.72,0.42))

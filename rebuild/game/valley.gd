@@ -20,18 +20,16 @@ var fire := OmniLight3D.new()
 var wild_models:Dictionary={}
 var flame := Node3D.new()
 var section := Node3D.new()
-var tracks: Array[Node3D] = []
-var last_step := Vector2.INF
 var yaw: float
 var zoom: float
 var inside := false
 var seen := ""
+var last_scoop := 0
 var wind := AudioStreamPlayer.new()
 var snow := CPUParticles3D.new()
 var work_fx := CPUParticles3D.new()
 var work_fx_mat := StandardMaterial3D.new()
 var time := 0.0
-var footprint: ArrayMesh
 var tree_meshes := []
 var bed_top := 0.0
 var bed_axis := Vector3.ZERO
@@ -140,12 +138,6 @@ func prepare():
 		limb(p,p+Vector3.UP*1.55,0.035,0.027,Color("634739"))
 		triangle(p+Vector3.UP*1.52,p+Vector3(0.56,1.39,0.08),p+Vector3.UP*1.25,Color("d64c1e"))
 		markers.append(finish(self))
-	# Bootprints follow the surface gradient and cast no raised-box shadow.
-	land.lump(Vector3(0,0,0.036),Vector3(0.077,0.014,0.109),Color("94afc4"),8)
-	land.lump(Vector3(0,0,-0.099),Vector3(0.061,0.012,0.052),Color("7a98b2"),7)
-	footprint=surface.commit()
-	surface=SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	add_child(snow)
 	snow.amount = 350
 	snow.lifetime = 5
@@ -303,7 +295,7 @@ func refresh(s):
 	add_child(shelter)
 	shelter.position = world(s.center())
 	shelter.rotation.y = s.facing*PI/2
-	if s.stage>0: shelter.position.y-=s.footing
+	if s.stage>0: shelter.position.y-=s.footing*s.cut_fraction()
 	var preview:bool = s.phase == Sim.Phase.PREVIEW
 	var show_stage := 5 if preview else maxi(s.stage,1)
 	for part in shelter.find_children("*","MeshInstance3D",true,false):
@@ -383,10 +375,18 @@ func update_trail_fires(s):
 			light.show()
 			wild_models[point]=model
 		var pit:Node3D=wild_models[point]
+		pit.position.y=world(point).y+0.025-cfg.snow_sink.y*s.surface_history.sample(point).z
 		pit.visible=not inside
 		pit.scale.y=1+sin(time*18)*0.14
 
-func update(s,dt:float,motion:Vector2,action:String):
+func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
+	var history=s.surface_history
+	history.sync(s)
+	if s.phase==Sim.Phase.FIELD and not motion.is_zero_approx():
+		history.walk(s.pos,motion,float(s.pack.x)/cfg.capacity)
+	if s.phase in [Sim.Phase.FIELD,Sim.Phase.PREVIEW]:
+		history.display(s.pos,land.powder)
+		land.powder.set_shader_parameter("snowfall",s.snowfall)
 	time += dt
 	hiker.set_body_state(s.warmth,motion.length()>0 or not action.is_empty())
 	refresh(s)
@@ -467,14 +467,23 @@ func update(s,dt:float,motion:Vector2,action:String):
 		walker=s.center()+stand.rotated(-yaw)
 	land.powder.set_shader_parameter("walker",walker)
 	var footprint_center:=Vector3(99,99,1)
-	if s.site>=0 and s.stage:
+	if s.site>=0 and (s.stage or dig_progress>0):
 		var anchor:Vector2=s.center()
 		footprint_center=Vector3(anchor.x,anchor.y,cfg.clearance[s.site]+0.66)
 	land.powder.set_shader_parameter("camp",footprint_center)
 	var axis:Vector2=s.entrance_axis() if s.site>=0 else Vector2.DOWN
-	var floor_y:float=shelter.position.y if shelter else 0.0
-	land.powder.set_shader_parameter("dig",Vector4(axis.x,axis.y,floor_y,float(s.site) if s.stage else -1.0))
+	var fraction:float=s.cut_fraction(dig_progress)
+	var floor_y:float=world(s.center()).y-s.footing*fraction if fraction>0 else 0.0
+	if s.site==1 and s.stage==1 and shelter: shelter.position.y=floor_y
+	var scoop:=int(dig_progress*3.0)
+	if scoop>last_scoop:
+		burst(s.center()+axis.orthogonal()*(1.1 if scoop%2 else -1.1),"snow")
+	last_scoop=scoop
+	land.powder.set_shader_parameter("dig",Vector4(axis.x,axis.y,floor_y,float(s.site) if fraction>0 else -1.0))
+	land.powder.set_shader_parameter("excavation",Vector2(fraction,cfg.spoil_rise*minf(1.0,s.footing)*fraction))
 	var intensity:=clampf(s.power(s.minute),0.1,1.45)
+	if s.fire_end and s.site>=0:
+		flame.position.y=world(s.hearth()).y+0.025-cfg.snow_sink.y*history.sample(s.hearth()).z
 	flame.scale.y = intensity*(1+sin(time*14)*0.11)
 	if camp.flame_mat: camp.flame_mat.set_shader_parameter("intensity",intensity)
 	fire.light_color = Color("d84919").lerp(Color("ff9b34"),clampf(intensity,0.0,1.0))
@@ -493,13 +502,17 @@ func update(s,dt:float,motion:Vector2,action:String):
 	sky.fog_enabled = true
 	hiker.visible = true
 	var p := world(walker)
+	var wear:Vector3=history.sample(walker)
+	p.y-=Vector2(wear.x,wear.z).dot(cfg.snow_sink)
 	# Blend onto the excavated entrance ramp using the same profile as earthworks.
-	if s.stage and s.site<2:
+	if fraction>0.0:
 		var local:Vector3=shelter.to_local(p)
 		var end:=3.16 if s.site==1 else 1.98
-		var sill:float=shelter.position.y+(-0.045 if s.site==1 and s.stage>=2 else 0.015)
+		var sill:float=floor_y+(-0.045 if s.site==1 and s.stage>=2 else 0.015)
 		var ramp:=lerpf(sill,p.y,smoothstep(end-1.1,end,local.z))
-		if local.z>0: p.y=lerpf(ramp,p.y,smoothstep(0.44,0.73,absf(local.x)))
+		if local.z>0:
+			var descent:=1.0 if s.stage else smoothstep(0.0,0.38,fraction)
+			p.y=lerpf(p.y,ramp,descent*(1.0-smoothstep(0.44,0.73,absf(local.x))))
 	hiker.position = p
 	if preview:
 		var inward:Vector2=s.center()-walker
@@ -509,23 +522,12 @@ func update(s,dt:float,motion:Vector2,action:String):
 		hiker.rotation.y=atan2(face.x,face.y)
 	if motion.length()>0:
 		hiker.rotation.y = atan2(motion.x,motion.y)
-		if s.pos.distance_to(last_step)>0.48:
-			var mark := MeshInstance3D.new()
-			mark.mesh = footprint
-			mark.material_override=vertex_mat
-			mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mark)
-			mark.rotation.y = hiker.rotation.y
-			var foot:=p+mark.basis.x*(0.11 if tracks.size()%2 else -0.11)
-			mark.position=land.point(foot)+Vector3.UP*(0.018+p.y-field_anchor.y)
-			var forward:Vector3=land.point(foot+mark.basis.z*0.16)-land.point(foot-mark.basis.z*0.16)
-			mark.basis=Basis.looking_at(-forward.normalized(),Vector3.UP)
-			tracks.append(mark)
-			last_step = s.pos
-			if tracks.size()>90: tracks.pop_front().queue_free()
 	hiker.set_load(s.pack.x,s.pack.y)
 	var resource:int=s.resource() if action=="collect" else -1
 	var chop:bool=s.chopping(resource)
+	if action=="build" and s.site>=0:
+		var aim_build:Vector2=s.center()-s.pos
+		hiker.rotation.y=atan2(aim_build.x,aim_build.y)
 	if resource>=0:
 		var aim_at:Vector2=cfg.resources[resource][0]-s.pos
 		hiker.rotation.y=atan2(aim_at.x,aim_at.y)
@@ -536,7 +538,7 @@ func update(s,dt:float,motion:Vector2,action:String):
 	wind.pitch_scale=lerpf(wind.pitch_scale,clampf(0.76+0.27*gust,0.78,1.36),minf(dt*5,1))
 	snow.gravity=Vector3(-wf.x*maxf(0,gust-1)*4,-0.15,-wf.y*maxf(0,gust-1)*4)
 	snow.direction=Vector3(-wf.x*maxf(0.25,gust),-0.79,-wf.y*maxf(0.25,gust)).normalized()
-	snow.speed_scale=0.45 if s.weather_id==1 else 1.0
+	snow.emitting=s.has_vent_clog()
 	snow.position = field_anchor+Vector3(wf.x*6,6,wf.y*6)
 	var follow := lerpf(1.0,0.53,smoothstep(10,cfg.field_distance,zoom))
 	follow=lerpf(follow,1.0,smoothstep(cfg.camera_follow_start,cfg.camera_follow_full,s.pos.length()))

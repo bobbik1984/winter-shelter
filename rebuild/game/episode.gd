@@ -232,6 +232,7 @@ func _init(far:=false, weather:=0, map_seed_in:=-1, wind_dir_in:=Vector2.ZERO):
 
 func start_day2():
 	# [GAME] Day-2 Storm Reinforcement Mode: preserve built camp, pile, pack, felled snags & depleted stock.
+	surface_history.sync(self)
 	var prev_wind:Vector2 = active_wind()
 	day_num = 2
 	weather_id = 2
@@ -249,6 +250,9 @@ func start_day2():
 	fire_end = 0
 	hot_until = 0
 	heat = 0.0
+	surface_history.last=Vector2.INF
+	surface_history.fires.clear()
+	trail_lit.clear()
 	trail_fires.clear()
 	asleep = 0
 	low = warmth
@@ -620,6 +624,10 @@ func bed_c() -> float:
 func tick_clock(activity:String):
 	if stage==5: heat=next_heat(heat,minute)
 	if bonus_wall() and flame() and phase==Phase.SLEEP: wall_minutes_hot+=1
+	if recording and has_vent_clog():
+		var fall:float=cfg.flurry_per_hour+front(minute)*cfg.storm_per_hour
+		if minute>=cfg.sunset: fall+=cfg.night_drift_rate
+		snowfall=minf(1.0,snowfall+fall*wind_scale()/60.0)
 	minute+=1
 	if weather_id==2 and minute>=cfg.wind_shift_minute and not wind_shifted:
 		wind_shifted=true
@@ -634,6 +642,11 @@ func tick_clock(activity:String):
 		note("积雪堵口")
 
 # [GAME] Temporary fires are paid from the backpack. They cannot feed the bed model.
+# Snow history belongs to the played run. Forecast copies never edit it.
+var surface_history = preload("res://snow_memory.gd").new()
+var snowfall := 0.0
+var lit_at := 0
+var trail_lit := {}
 var trail_fires:Dictionary={}
 
 func nearest_fire() -> Vector2:
@@ -678,7 +691,8 @@ func trail_action(bask:bool) -> String:
 	if not point.is_finite(): return "离开石堆和营址，换块空地"
 	pack-=cost
 	var span:int=cfg.extra_log if near.is_finite() else cfg.fire_minutes
-	trail_fires[point]=trail_fires.get(point,minute)+roundi(span*(1.0-local_wind(point)*cfg.fuel_wind_cost))
+	if not near.is_finite(): trail_lit[point]=minute
+	trail_fires[point]=maxi(minute,trail_fires.get(point,minute))+roundi(span*(1.0-local_wind(point)*cfg.fuel_wind_cost))
 	pass_day(cfg.ignition_minutes,"kindle")
 	note("野外添柴" if near.is_finite() else "野外生火")
 	return "烧至 %s  ·  只暖火边，不暖铺位" % clock(trail_fires[point])
@@ -873,6 +887,16 @@ func estimate() -> int:
 	for i in range(stage,5): total += duration(minute + total,i)
 	return total
 
+func can_excavate() -> bool:
+	if site<0 or site>1 or stage>=(2 if site==1 else 1) or nearby()!=site: return false
+	return (cost_at(stage)-pile-pack).max(Vector3i.ZERO)==Vector3i.ZERO
+
+func cut_fraction(progress:=0.0)->float:
+	if site==0: return 1.0 if stage>0 else progress
+	if site!=1: return 0.0
+	if stage==0: return cfg.cave_entry_fraction*progress
+	return lerpf(cfg.cave_entry_fraction,1.0,progress) if stage==1 else 1.0
+
 func build() -> String:
 	if phase != Phase.FIELD or site < 0 or nearby() != site or stage >= 5: return ""
 	unload()
@@ -905,6 +929,7 @@ func kindle() -> String:
 	var was:=flame()
 	var prior:=bed_c()
 	pile-=cost
+	if not was: lit_at=minute
 	fire_end=maxi(minute,fire_end)+burn_span()
 	hot_until=minute+cfg.blaze_minutes
 	pos=approach()
