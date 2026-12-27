@@ -53,8 +53,12 @@ godot --headless --path $game -s res://tests/run_all.gd
 godot --path $game --resolution 844x390 -s res://tests/lesson_touch.gd
 godot --path $game --resolution 844x390 -s res://tests/touch.gd
 godot --path $game --resolution 844x390 -s res://tests/free_camp.gd
+godot --path $game --resolution 844x390 -s res://tests/work_clock.gd
+godot --path $game --resolution 844x390 -s res://tests/wind_map.gd
 ```
 
-三条触控命令需要可渲染的窗口，截图写到组装目录的上一级。教学、普通和自由选址测试分别使用 `user://ridge-lesson-test.cfg`、`user://ridge-test.cfg` 和 `user://ridge-siting-test.cfg`，试玩使用 `user://ridge.cfg`，Windows 下位于 `%APPDATA%/WinterShelterRidgePlaytest`。旧版记录保持独立。
+除首条逻辑测试外，其余命令需在可渲染窗口中依次运行，截图写到组装目录的上一级。`work_clock.gd` 验证自动停工、续建和日轨连续性，使用 `user://ridge-sun-test.cfg`。`wind_map.gd` 验证两谷选路、树根位置、地形遮挡与转风回弹，使用 `user://ridge-wind-map-test.cfg`。对照 [1.2.0 本地检查](../playtests/ridge/120/windows.txt)及[签名包解包回归](../playtests/ridge/120/apk-checks.txt)。
+
+教学、普通和自由选址测试分别使用 `user://ridge-lesson-test.cfg`、`user://ridge-test.cfg` 和 `user://ridge-siting-test.cfg`，试玩使用 `user://ridge.cfg`，Windows 下位于 `%APPDATA%/WinterShelterRidgePlaytest`。旧版记录保持独立。
 
 [实测记录和截图](../playtests/ridge/README.md) · [设计与试玩观察卡](../雪中庇护所_完整游戏策划案.md) · [工程边界](../ARCHITECTURE_GODOT.md)

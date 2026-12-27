@@ -4,7 +4,13 @@
 > A winter-survival game about reading the terrain, building the right shelter before dark, and finding out — honestly — why you lived or didn't.
 > Full design docs are in Chinese (`VISION.md`, `CORE_GAMEPLAY.md`, `PRODUCTION_PLAN.md`, …); this page is the English entry point.
 
-## Run it
+## Across the Ridge · Android
+
+Choose **隔脊 · 1.2.0-ridge** on the [Android download page](https://test.bobbik.org/winter/download/). Follow tracks through fresh snow, read wind from the treetops and plan a route on the full-screen map. Construction follows the daylight cycle and supports pausing, resuming and fast-forwarding.
+
+See the [Ridge setup and tests](rebuild/README.md) and [release checks](CURRENT_STAGE.md). The root Godot project and the instructions below cover the original 0.9.4 game.
+
+## Run the original game
 
 Requires **Godot 4.3 stable** (Compatibility renderer).
 

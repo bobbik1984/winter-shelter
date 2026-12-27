@@ -2,11 +2,13 @@
 
 在天黑之前，选一片有把握过夜的雪地。林边的柴近，脊后的雪深。你愿意多走一趟，换一张高出洞口的床吗？
 
-[在线游玩](https://test.bobbik.org/winter/) · [Android 下载](https://test.bobbik.org/winter/download/) · [0.9.4 版本归档](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.9.4) · [English](README_EN.md)
+[原版 Web 0.9.4](https://test.bobbik.org/winter/) · [Android 下载](https://test.bobbik.org/winter/download/) · [0.9.4 版本归档](https://github.com/bobbik1984/winter-shelter/releases/tag/v0.9.4) · [English](README_EN.md)
 
 ## 从这里接手
 
-**[《隔脊》本地试玩与源码](rebuild/README.md)** 已能在同一张地图完成林边雪沟和坡脚高床洞两条路线。[窗口实测](playtests/ridge/README.md)记录了夜里发生的事和只改变床垫的对照。线上入口仍指向归档版本。
+**《隔脊》1.2.0-ridge 已发布到 [Android 下载页](https://test.bobbik.org/winter/download/)。** 选择《隔脊》即可下载 ARM64 正式包。沿雪道找回营地，观察树梢判断风向，打开全屏地图规划路线。搭建时日光连续变化，可以加速、停工或续建。
+
+开发《隔脊》请从 [rebuild 的组装与测试说明](rebuild/README.md) 开始。直接打开仓库根工程会启动原版。[发布记录](CURRENT_STAGE.md) · [冬林与岩堆对照](playtests/ridge/grove/README.md) · [施工中途](playtests/ridge/work-clock/solar_progress.png) · [全谷选路](playtests/ridge/wind-map/deep_chart.png)
 
 **0.9.4 是重构前的可玩基线。** Web 和正式签名 APK 都来自 `0f1c587`。旧版有五章、八种常规庇护所及独立帐篷套装。下一轮的五晚方案仍处于设计阶段。
 
