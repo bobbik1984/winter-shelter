@@ -1,0 +1,26 @@
+6e39a96 / 1120x510
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+GROVE start fps=59.1 gpu_ms=10.84 draws=666.0 prim=922845.0
+GROVE stone fps=59.1 gpu_ms=4.97 draws=598.0 prim=975527.0
+GROVE spruce fps=59.0 gpu_ms=8.54 draws=387.0 prim=805651.0
+GROVE slope fps=59.1 gpu_ms=10.96 draws=602.0 prim=987790.0
+GROVE ridge fps=59.0 gpu_ms=10.28 draws=466.0 prim=852593.0
+
+Grove / 1120x510
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 32.0.101.7026 - Compatibility - Using Device: Intel - Intel(R) Iris(R) Xe Graphics
+
+FOREST variants=3 crag_batches=3 instances=216 failed=false
+GROVE start fps=59.0 gpu_ms=11.12 draws=666.0 prim=891636.0
+GROVE stone fps=59.0 gpu_ms=10.51 draws=598.0 prim=961848.0
+GROVE spruce fps=59.1 gpu_ms=9.48 draws=385.0 prim=848146.0
+GROVE slope fps=59.0 gpu_ms=10.31 draws=598.0 prim=958291.0
+GROVE ridge fps=59.0 gpu_ms=10.62 draws=470.0 prim=900030.0
+
+Headless logic + 844x390 touch / summaries
+run_all RIDGE checks=723 failures=0
+lesson_touch GUIDE checks=321 taps=52 failures=0
+free_camp FREE checks=762 taps=79 failures=0
+touch TOUCH checks=2837 taps=250 failures=0

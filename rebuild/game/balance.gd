@@ -7,6 +7,8 @@ extends Resource
 @export var field_distance := 23.5
 ## [TUNE] One vertical screen of touch travel spans the zoom range.
 @export var field_zoom := Vector2(10,28)
+## [TUNE] Outer spruce detail enters and leaves at different radii.
+@export var tree_detail_range := Vector2(10.0,12.0)
 ## [TUNE] Keep the same foreground trees culled throughout placement.
 @export var tree_fade_range := 11.5
 @export var tree_fade_width := 2.5

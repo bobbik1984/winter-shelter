@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隔脊 · 冬林前后对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101d27;color:#eaf3fa;font:16px/1.55 system-ui,"Microsoft Yahei",sans-serif}
+main{max-width:1170px;margin:auto;padding:4vh 2vw}h1{font-size:clamp(22px,3vw,32px);letter-spacing:.06em;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:.5em;margin:1em 0}
+button{padding:.55em 1em;font:inherit;border:1px solid #587285;color:inherit;background:#1c3040;border-radius:2em;cursor:pointer}
+button[aria-pressed=true]{background:#ffc578;border-color:#ffc578;color:#162c38}
+figure{position:relative;margin:0;--cut:47%;overflow:hidden;border-radius:8px}
+img{width:100%;display:block}#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;left:var(--cut);top:0;bottom:0;border-left:2px solid white;filter:drop-shadow(0 1px 3px #192f40)}
+i:after{content:"↔";font:24px/38px system-ui;position:absolute;top:50%;transform:translate(-52%,-50%);width:38px;text-align:center;background:white;color:#1b3545;border-radius:50%}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid #ffc578}footer{display:flex;justify-content:space-between;padding-top:8px;color:#ccdae3;font-size:14px}p{color:#b4c7d4}
+</style>
+<main>
+<h1>隔脊 · 冬林前后对照</h1>
+<nav aria-label="固定机位"></nav>
+<figure><img id="now" src="after-spruce.png" alt="改后"><img id="old" src="before-spruce.png" alt="原版"><i></i>
+<input type="range" min="0" max="100" value="47" aria-label="左右拖动比较原版和改后画面"></figure>
+<footer><span>左侧　1.1.0</span><span>拖动分界线</span><span>右侧　本地新版</span></footer>
+<p>同一机位、时刻与缩放，Godot 4.7.2 实景截图。飘雪粒子位置会变化。</p>
+</main>
+<script>
+const find=s=>document.querySelector(s), figure=find("figure");
+for(const [key,label] of Object.entries({spruce:"林下枝雪",stone:"岩层与白桦",start:"开局空地",slope:"坡脚暮光",ridge:"谷外林缘"})){
+ const b=document.createElement("button");
+ b.textContent=label;
+ b.setAttribute("aria-pressed",key==="spruce");
+ b.onclick=()=>{
+  for(const item of document.querySelectorAll("button"))item.setAttribute("aria-pressed",item===b);
+  find("#old").src="before-"+key+".png";
+  find("#now").src="after-"+key+".png";
+ };
+ find("nav").append(b);
+}
+find("input").oninput=e=>figure.style.setProperty("--cut",e.target.value+"%");
+</script></html>

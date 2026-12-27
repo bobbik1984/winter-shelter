@@ -559,4 +559,5 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	var lateral:float=cfg.preview_tree_width if preview else cfg.tree_fade_width
 	for tree in trees:
 		var v:Vector3 = tree.position-(shelter.position if preview else field_anchor)
+		land.detail_at(tree,v.length_squared())
 		tree.visible = not (v.dot(offset)>0 and absf(v.dot(camera.basis.x))<lateral and v.length()<cfg.tree_fade_range)
