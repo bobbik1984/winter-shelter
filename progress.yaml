@@ -4,29 +4,24 @@
 project:
   name: Winter Shelter (Snow Shelter Challenge)
   code: wild
-  version: "1.2.0-ridge"
+  version: "1.3.0-ridge"
   status: dev
   tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
-  current_milestone: "0.9.4 归档。《隔脊》1.2.0 已发布并完成两端公网验包，Android 真机覆盖安装和性能待验证"
+  current_milestone: "0.9.4 归档。《隔脊》1.3.0 已发布并完成公网回下载校验，Android 真机覆盖安装和性能待验证"
   branch: master
   blocker: "Android 真机覆盖安装、交互与性能，以及真人读图观察待验"
   updated: "2026-12-28"
-  local_candidate:
-    version: "1.3.0-ridge-dev"
-    scope: "按种子生成山谷、自由落点、实地过夜与野外视距"
-    verification: "Godot 桌面逻辑与触控回放，未生成 APK，真机待验"
-    evidence: [playtests/ridge/night-valley/checks.txt, playtests/ridge/night-valley/index.html]
-  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、全屏地图与连续施工"
-  game_revision: "5a5d879"
-  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/120/apk-checks.txt, playtests/ridge/120/public.txt]
+  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、连续施工、随机山谷、自由落点与实地过夜"
+  game_revision: "bb8c3f6"
+  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/night-valley/checks.txt, playtests/ridge/130/windows.txt, playtests/ridge/130/apk-checks.txt, playtests/ridge/130/public.txt]
 
 ridge_android:
-  version: "1.2.0-ridge"
-  version_code: 13
-  source: "5a5d879"
+  version: "1.3.0-ridge"
+  version_code: 14
+  source: "bb8c3f6"
   delivery: done
   device_validation: todo
-  evidence: playtests/ridge/120/public.txt
+  evidence: playtests/ridge/130/public.txt
 
 legacy_version: "0.9.4"
 legacy_revision: "0f1c587"
@@ -34,26 +29,26 @@ legacy_pending: "原版 Android 覆盖安装与 U5 新玩家独立试玩"
 legacy_playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
 
 phases:
-  - id: R120-F
-    name: "《隔脊》1.2.0 玩法与画面"
+  - id: R130-F
+    name: "《隔脊》1.3.0 玩法与画面"
     tasks:
-      - {id: R120-GROVE, text: "冬林与岩堆同机位对照、逻辑与触控回归", status: done, evidence: playtests/ridge/grove/README.md}
-      - {id: R120-WIND, text: "树根固定、树冠风动与坡后遮挡", status: done, evidence: playtests/ridge/120/windows.txt}
-      - {id: R120-MAP, text: "横屏全屏地图、路线与全谷视图", status: done, evidence: playtests/ridge/wind-map/windows.txt}
-      - {id: R120-WORK, text: "连续施工、工时、停工与续建", status: done, evidence: playtests/ridge/work-clock/windows.txt}
-  - id: R120-D
-    name: "《隔脊》1.2.0 回归与交付"
+      - {id: R130-GROVE, text: "随机山谷、林缘树木支撑与挡风", status: done, evidence: playtests/ridge/night-valley/checks.txt}
+      - {id: R130-NIGHT, text: "行走视距、镜头切换与实地过夜", status: done, evidence: playtests/ridge/130/windows.txt}
+      - {id: R130-MAP, text: "全谷自选落点、行程与抵达时间", status: done, evidence: playtests/ridge/130/windows.txt}
+      - {id: R130-WORK, text: "连续施工、工时、停工与续建", status: done, evidence: playtests/ridge/130/windows.txt}
+  - id: R130-D
+    name: "《隔脊》1.3.0 回归与交付"
     tasks:
-      - {id: R120-LOOP, text: "首夜教学、自由营地与常规触控回归", status: done, evidence: playtests/ridge/120/windows.txt}
-      - {id: R120-APK, text: "签名、包内资源和跨引擎回归", status: done, evidence: playtests/ridge/120/apk-checks.txt}
-      - {id: R120-GET, text: "下载入口、文件大小与签名包摘要一致", status: done, evidence: playtests/ridge/120/public.txt}
-  - id: R120-V
+      - {id: R130-LOOP, text: "首夜教学、自由营地与常规触控回归", status: done, evidence: playtests/ridge/130/windows.txt}
+      - {id: R130-APK, text: "签名、包内资源和跨引擎回归", status: done, evidence: playtests/ridge/130/apk-checks.txt}
+      - {id: R130-GET, text: "下载入口、文件大小与签名包摘要一致", status: done, evidence: playtests/ridge/130/public.txt}
+  - id: R130-V
     name: "《隔脊》真机与真人验收"
     tasks:
-      - {id: R120-UPGRADE, text: "从 1.1.0 覆盖安装，核对版本与教学、解锁记录", status: todo}
-      - {id: R120-DEVICE, text: "真机验证树冠差异、地图边缘选点、日落停工和续建", status: todo}
-      - {id: R120-PERF, text: "真机记录持续帧率与温升", status: todo}
-      - {id: R120-PLAYER, text: "真人独立读图、选址、解释过夜结果并重试，记录经验迁移", status: todo}
+      - {id: R130-UPGRADE, text: "从 1.2.0 覆盖安装，核对版本与教学、解锁记录", status: todo}
+      - {id: R130-DEVICE, text: "真机验证全谷选路、昼夜切换、睡眠环顾与铺位查看", status: todo}
+      - {id: R130-PERF, text: "真机记录持续帧率与温升", status: todo}
+      - {id: R130-PLAYER, text: "真人独立读图、选址、解释过夜结果并重试，记录经验迁移", status: todo}
 
 # 以下均为原版历史记录，不汇入本期。
 legacy_phases:
@@ -170,6 +165,7 @@ legacy_phases:
       - {id: N3, text: "夜间事件面板与行动（添柴、活动、清通风口、顶落积雪、烘袜子）", status: written-unverified, depends: [N1], evidence: "smoke：醒来暂停并显示行动面板、按 [1] 执行第一个行动、Enter 接着睡；截图：倒棚火要灭 → 添柴；手柄 Start = 接着睡"}
       - {id: N4, text: "报告：曲线 + 时间线 + 失温来源 + 三样只受一样 + 早晨后果", status: written-unverified, depends: [N1], evidence: "smoke：报告页有夜间曲线与时间线；结局 / 标题 / 结论来自整夜曲线；Heat 一行按火实际熄灭时刻写；中英"}
       - {id: N5, text: "机器人夜间策略与平衡（±10% 参数不翻转结局）", status: done, depends: [N2, N3, N4], evidence: "tests/test_night_curve.gd（连按活动、冻醒上限、行动耗时、5 章 × 第 1/5/10 阶目标路线）；tools/playtest_bot.gd 输出 smart / sleep / tol；tools/ci.sh 加入反例（迎风、露天必须 DANGEROUS）", note: "目标路线用合成输入，真实地图归 S7；真人试玩未做"}
+  - id: S
     name: "章节 / 庇护所 / 地形轨道（D13，PRODUCTION_PLAN §4.S）"
     tasks:
       - {id: S1, text: "地形配方 v2（形态 × 起伏 × 树密度；背风积雪沿真实风向）", status: done, evidence: "tests/test_terrain_recipe.gd 84（默认 = 旧地图参考值；盆地 / 湖岸 / 悬崖各 4 山谷的积雪与地形特征；全覆盖；湖随旋转）+ 47432 点逐位对比旧代码一致；改动默认脊线后测试失败；run_all 761；ci.sh 全量 PASS（机器人结果不变）；snapshots/s1_terrain_shapes_overview.png", note: "规范帧 + 整图旋转（未改为逐形态重算背风）。尚未接入章节（S3）；地物 / 出生点按规则摆放 = S2"}
@@ -227,4 +223,63 @@ android_v02_20261115:
   evidence: "语言 2821 项；全量 15 suites / 4061 assertions PASS；真实窗口手机配置 30/15/15 FPS，后台/恢复及物理 60 Hz PASS；snapshots/power_20261115_*.png"
   limitations: "桌面 CPU 对比通过；Android 真机安装、温度和耗电未验收；渲染后端提示与退出泄漏仍存在"
 
-progress_review: {"accept": "回归复测通过 · 真机 0/4", "note": "1.2.0 六组桌面检查复测通过。首次地图查看断言失败，新存档原脚本 2887 项通过，原因待查。公网 APK 摘要匹配。覆盖安装、操作、帧率温升和真人读图待验。", "revision": "6c56d3e3", "date": "2026-12-27", "evidence": "playtests/progress-audit-20261227.md", "automatic": "passed_with_observations"}
+progress_review: {"accept": "1.3.0 技术验收 7/11，真机与真人待验 4 项", "note": "两版 Godot 逻辑检查、桌面及解包回放和公网完整回下载通过。尚未在手机验证。", "revision": "bb8c3f6", "date": "2026-12-28", "evidence": "CURRENT_STAGE.md", "automatic": "passed_with_observations"}
+
+# Dashboard v1 · 复核依据见对应阶段记录。无独立清单保留 null。
+dashboard_metrics:
+  version: 1
+  as_of: '2026-12-28'
+  maturity:
+    implementation: 1.3.0 桌面与包内回归、正式签名和公网回下载
+    workflow: 1.3.0 桌面与包内回归、正式签名和公网回下载
+    delivery: 1.3.0 桌面与包内回归、正式签名和公网回下载
+  iteration:
+    scope: R130-Android
+    items:
+    - id: R130-Valley
+      status: done
+      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
+    - id: R130-Route
+      status: done
+      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
+    - id: R130-Night
+      status: done
+      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
+    - id: R130-View
+      status: done
+      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
+    - id: R130-Publish
+      status: done
+      evidence: playtests/ridge/130/public.txt
+  acceptance:
+    scope: R130
+    items:
+    - id: R130-A01  # 随机山谷与林缘树木
+      status: passed
+      evidence: playtests/ridge/night-valley/checks.txt
+    - id: R130-A02  # 视距与实地过夜
+      status: passed
+      evidence: playtests/ridge/130/windows.txt
+    - id: R130-A03  # 自由落点与抵达时间
+      status: passed
+      evidence: playtests/ridge/130/windows.txt
+    - id: R130-A04  # 施工时间
+      status: passed
+      evidence: playtests/ridge/130/windows.txt
+    - id: R130-A05  # 桌面回归复测
+      status: passed
+      evidence: playtests/ridge/130/windows.txt
+    - id: R130-A06  # 安装包核验
+      status: passed
+      evidence: playtests/ridge/130/apk-checks.txt
+    - id: R130-A07  # 公网下载
+      status: passed
+      evidence: playtests/ridge/130/public.txt
+    - id: R130-A08  # 覆盖升级
+      status: pending
+    - id: R130-A09  # 真机操作
+      status: pending
+    - id: R130-A10  # 帧率与温升
+      status: pending
+    - id: R130-A11  # 真人独立读图
+      status: pending

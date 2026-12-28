@@ -1,0 +1,15 @@
+2026-12-28 · 1.3.0-ridge · bb8c3f6
+SERVER APK VERIFIED 30110149 b8dfae2259b3c4b267d543ce635c5a1f78728f6dc20df25a58c714c6688166c0
+index.html: OK
+index.html.bb8c3f6: OK
+PUBLISHED b8dfae2259b3c4b267d543ce635c5a1f78728f6dc20df25a58c714c6688166c0
+index.html SHA-256 6738ccff7803d3638a615379db1bcff0a44a1f416809e4a4eab386409cd60312
+Public HTTPS GET https://test.bobbik.org/winter/download/
+Download links ['winter-shelter-ridge-bb8c3f6.apk', 'winter-shelter-0f1c587.apk']
+Public HTTPS GET https://test.bobbik.org/winter/download/winter-shelter-ridge-bb8c3f6.apk
+X1T and Windows, anonymous public GET using the parsed download link.
+MANIFEST org.bobbik.wintershelter.ridge 1.3.0-ridge 14 arm64-v8a
+X1T PUBLIC VERIFIED 30110149 b8dfae2259b3c4b267d543ce635c5a1f78728f6dc20df25a58c714c6688166c0
+CMP signed and public APK identical
+Windows PUBLIC VERIFIED 30110149 b8dfae2259b3c4b267d543ce635c5a1f78728f6dc20df25a58c714c6688166c0
+The original 0.9.4 download card and checksum were preserved.

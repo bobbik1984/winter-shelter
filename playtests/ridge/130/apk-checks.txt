@@ -1,0 +1,29 @@
+2026-12-28   1.3.0-ridge
+SOURCE bb8c3f6c7e2205a969a5aab5f57d1d158f6445a8
+TREE MATCH rebuild 9684e65100743eed87645999edc94c557a6c214f
+X1T / Godot 4.3 / Android ARM64 / release export
+APK winter-shelter-ridge-bb8c3f6.apk
+MANIFEST org.bobbik.wintershelter.ridge 1.3.0-ridge 14 arm64-v8a
+APK 30110149 bytes
+SHA-256 b8dfae2259b3c4b267d543ce635c5a1f78728f6dc20df25a58c714c6688166c0
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+Same signer as 1.2.0-ridge / versionCode 13
+Android staging project / headless
+RIDGE checks=1378 failures=0
+Extracted 87 APK assets including basin.gdc, valley.gdc and understory.gdshader.
+Xvfb / Godot 4.3 / llvmpipe / 844 × 390 / extracted assets plus test drivers
+3D wind_map
+WIND gpu_ms=855.415504376094 push=(0.028767, -2.122772) checks=2190 failures=0
+3D lesson_touch
+GUIDE checks=352 taps=48 failures=0
+APK_3D_DONE
+UI playback in a separate extracted copy with 3D drawing disabled
+OVERNIGHT checks=1089 taps=85 failures=0
+WORK checks=99 failures=0
+FREE checks=972 taps=79 failures=0
+GUIDE checks=352 taps=48 failures=0
+TOUCH checks=2947 taps=235 failures=0
+APK_UI_DONE
+These are desktop automated replays. No on-device installation, touch or thermal measurements.

@@ -1,6 +1,6 @@
 # 隔脊 · 一晚与四种庇护所
 
-[GAME] **1.3.0-ridge-dev · 本地开发版**　[查看桌面渲染对照](../playtests/ridge/night-valley/index.html) · [回放记录](../playtests/ridge/night-valley/checks.txt)。教学后自由进入森林会生成新地形。打开全谷图，点一处无名雪坡，检查路线再出发。入睡后横拖观察四周、竖拖调远近，点「看铺位」查看营地内部。想检验不同决策就选「同图再试」，想重新探路就选「换张地图」。
+[GAME] **[1.3.0-ridge · Android 已发布](https://test.bobbik.org/winter/download/)**　[签名与回归](../playtests/ridge/130/apk-checks.txt) · [公网校验](../playtests/ridge/130/public.txt) · [查看桌面渲染对照](../playtests/ridge/night-valley/index.html) · [回放记录](../playtests/ridge/night-valley/checks.txt)。教学后自由进入森林会生成新地形。打开全谷图，点一处无名雪坡，检查路线再出发。入睡后横拖观察四周、竖拖调远近，点「看铺位」查看营地内部。想检验不同决策就选「同图再试」，想重新探路就选「换张地图」。
 
 [GAME] 1.2.0 可以看树梢读风。树根固定，转风后树冠会慢慢回弹，坡后和岩堆背风处的树摆得更轻。全屏地图可点地名估算行程。施工时太阳和树影跟着时间移动，中途能加速、停工或续建。暂停菜单显示当前版本。
 

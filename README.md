@@ -6,7 +6,7 @@
 
 ## 从这里接手
 
-**《隔脊》1.2.0-ridge 已发布到 [Android 下载页](https://test.bobbik.org/winter/download/)。** 选择《隔脊》即可下载 ARM64 正式包。沿雪道找回营地，观察树梢判断风向，打开全屏地图规划路线。搭建时日光连续变化，可以加速、停工或续建。
+**《隔脊》1.3.0-ridge 已发布到 [Android 下载页](https://test.bobbik.org/winter/download/)。** [ARM64 正式包](https://test.bobbik.org/winter/download/winter-shelter-ridge-bb8c3f6.apk) · [发布核验](playtests/ridge/130/public.txt)。自由进入森林会生成新的山谷。全谷图可直接点无名雪坡规划路线。入睡后可环顾自己搭建的营地，也能切回铺位看门火和雪层。
 
 开发《隔脊》请从 [rebuild 的组装与测试说明](rebuild/README.md) 开始。直接打开仓库根工程会启动原版。[发布记录](CURRENT_STAGE.md) · [冬林与岩堆对照](playtests/ridge/grove/README.md) · [施工中途](playtests/ridge/work-clock/solar_progress.png) · [全谷选路](playtests/ridge/wind-map/deep_chart.png)
 

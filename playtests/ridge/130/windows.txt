@@ -1,0 +1,32 @@
+2026-12-28  bb8c3f6  Windows Godot 4.7.2  844 × 390
+rebuild/prepare.py --android  /  headless run_all + rendered input replays
+Windows desktop, not Android device measurements.
+
+tests/run_all.gd    exit 0
+RIDGE checks=1378 failures=0
+
+tests/overnight.gd    exit 0
+REST hollow fps=58.9 gpu_ms=9.3
+RESULT hollow ["13:49  营地完工", "13:49  点火 · 2 柴", "13:54  开始烘衣", "14:19  衣物已干", "14:19  加铺床垫", "14:33  入睡", "18:26  门火转为余烬", "19:26  余烬熄灭", "07:00  安稳过夜"] low=62.482147294737
+REST crest fps=57.9 gpu_ms=10.68
+RESULT crest ["14:42  营地完工", "14:42  点火 · 2 柴", "14:47  开始烘衣", "15:12  衣物已干", "15:12  加铺床垫", "15:26  入睡", "19:18  门火转为余烬", "20:18  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  清理通风口", "07:00  安稳过夜"] low=83.1851150066854
+ARRIVAL 12:57 actual=12:57
+REST outpost fps=60.1 gpu_ms=9.34
+OUTPOST 180028 (-87.4781, 23.77737) 1 ["15:16  营地完工", "15:16  点火 · 2 柴", "15:21  加铺床垫", "15:35  开始烘衣", "16:00  衣物已干", "16:00  入睡", "19:54  门火转为余烬", "20:54  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  清理通风口", "07:00  安稳过夜"] low=84.1071572612657
+OVERNIGHT checks=1071 taps=85 failures=0
+
+tests/wind_map.gd    exit 0
+CANOPY bands={ 0: 1278, 1: 280, 2: 11, 3: 3 } slope=0.28401067852974 open=0.115 lee=0.07409285714286
+WIND gpu_ms=12.4492666800817 push=(0.028767, -2.122772) checks=2190 failures=0
+
+tests/lesson_touch.gd    exit 0
+GUIDE checks=352 taps=48 failures=0
+
+tests/work_clock.gd    exit 0
+WORK checks=99 failures=0
+
+tests/touch.gd    exit 0
+TOUCH checks=2947 taps=235 failures=0
+
+tests/free_camp.gd    exit 0
+FREE checks=972 taps=79 failures=0
