@@ -40,6 +40,7 @@ var work_fx := CPUParticles3D.new()
 var work_fx_mat := StandardMaterial3D.new()
 var time := 0.0
 var tree_meshes := []
+var rest_origin:=Vector3.ZERO
 var bed_top := 0.0
 var bed_axis := Vector3.ZERO
 var lantern: Node3D:
@@ -268,6 +269,7 @@ func rest(s):
 	var bed = obj.find_child("sec_bed",true,false)
 	var bag = obj.find_child("sec_bag",true,false)
 	var pillow = obj.find_child("sec_pillow",true,false)
+	if s.raised: bed.position.y+=cfg.bench_rise
 	if s.padded:
 		var bottom:float = (bed.transform * bed.get_aabb()).position.y
 		bed.scale.y *= 1.65
@@ -296,10 +298,12 @@ func rest(s):
 	# Model's head is 1.60 m above the foot origin and the coat projects 16 cm.
 	hiker.transform = section.transform*Transform3D(Basis(cross,bed_axis,Vector3.UP),head-bed_axis*1.60+Vector3.UP*0.16)
 	bed_axis=section.basis*bed_axis
+	rest_origin=hiker.position
 	camp.inside(s,bed_top)
 
 func exit_rest():
 	inside = false
+	fire.omni_range=cfg.flare_range
 	exterior=false
 	manual_lens=false
 	last_phase=-1
@@ -533,8 +537,12 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	fire.light_color = Color("d84919").lerp(Color("ff9b34"),clampf(intensity,0.0,1.0))
 	fire.light_energy = intensity*(1.12+darkness*1.34)*(1.0+sin(time*12)*0.07+cos(time*21)*0.045)
 	var gust:float=s.gust_at(s.pos,s.minute)
+	var audible:float=s.local_wind(s.pos)*s.wind_scale()
+	if inside:
+		audible=s.bed_wind(s.minute)
+		gust=audible*(1.0+Sim.front(s.minute))
 	var wf:Vector2=s.active_wind()
-	wind.volume_db=lerpf(wind.volume_db,lerpf(-32 if inside else -30,-17 if inside else -9,clampf(s.local_wind(s.pos)*s.wind_scale(),0.0,1.2))+minf(5,Sim.front(s.minute)*4),minf(dt*7,1))
+	wind.volume_db=lerpf(wind.volume_db,lerpf(-32 if inside else -30,-17 if inside else -9,clampf(audible,0.0,1.2))+minf(5,Sim.front(s.minute)*4)*minf(1.0,audible),minf(dt*7,1))
 	wind.pitch_scale=lerpf(wind.pitch_scale,clampf(0.76+0.27*gust,0.78,1.36),minf(dt*5,1))
 	snow.gravity=Vector3(-wf.x*maxf(0,gust-1)*4,-0.15,-wf.y*maxf(0,gust-1)*4)
 	snow.direction=Vector3(-wf.x*maxf(0.25,gust),-0.79,-wf.y*maxf(0.25,gust)).normalized()
@@ -622,6 +630,13 @@ func night_view(s,dt:float,darkness:float):
 	hiker.visible=not covered or s.site>=2
 	sleeper.visible=hiker.visible
 	camp.light_section(s)
+	# Local movement only. Keep the quilt seams on the mat.
+	var stress:=1.0-smoothstep(cfg.critical,cfg.cool_at,s.warmth)
+	var breath:=sin(TAU*time/cfg.breath_cycle)
+	var shiver:float=stress*cfg.shiver_size*sin(time*cfg.shiver_rate)*smoothstep(-0.2,0.4,breath)
+	hiker.position=rest_origin+Vector3.UP*(cfg.shiver_size*breath*0.28)+camera.basis.x*shiver
+	# No unshadowed outdoor point light leaking through a closed cutaway.
+	fire.omni_range=cfg.flare_range if covered or s.site>=2 else minf(cfg.flare_range,cfg.fire_distance[s.site]*0.62)
 	land.powder.set_shader_parameter("open_cut",not covered)
 	# Stay on the side that looks through the open section. Pull back toward the
 	# entrance on falling asleep. The hearth remains at its chosen world position.

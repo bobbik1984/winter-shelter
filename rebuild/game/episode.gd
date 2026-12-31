@@ -1,5 +1,6 @@
 extends RefCounted
 ## [GAME] Authoritative simulation. No camera, wall clock or UI dependencies.
+const Tx=preload("res://thermal_text.gd")
 const cfg = preload("res://balance.tres")
 const SitePlan=preload("res://siting.gd")
 const LOCATIONS = ["林边","坡脚","林间","根盘"]
@@ -124,7 +125,14 @@ var lowest_facts := {}
 var events: Array[String] = []
 var result := ""
 var next_wake := 0
-var heat := 0.0
+var raised:=false
+var lift_option:=false
+var lift_forecast:=-1
+var packed_minutes:=0
+var ray_key:=[]
+var ray_factor:=0.0
+var heat:float:
+	get: return target_heat(minute) if stage==5 else 0.0
 var hot_until := 0
 var shielded := false
 var stamina := 100.0
@@ -263,7 +271,6 @@ func start_day2():
 	wet = 0.0
 	fire_end = 0
 	hot_until = 0
-	heat = 0.0
 	surface_history.last=Vector2.INF
 	surface_history.fires.clear()
 	trail_lit.clear()
@@ -644,9 +651,6 @@ static func front(at:int) -> float:
 func gust_at(p:Vector2,at:int) -> float:
 	return local_wind(p,at)*wind_scale()*(1.0+front(at))
 
-func night_weather(at:int) -> float:
-	return wind(at)*(cfg.gust_chill*front(at)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,at))
-
 func fire_wind(at:int = -1) -> float:
 	var wall:=0.0
 	if stage>=cfg.wall_stage or phase==Phase.PREVIEW:
@@ -692,21 +696,69 @@ func fire_name() -> String:
 func fuel_cost() -> Vector3i:
 	return Vector3i(1,0,0) if fire_end else cfg.fire_cost
 
-# [GAME] A source transfers warmth through the entrance. The high bed is sheltered
-# from direct radiation. Air heats and cools gradually, even while out gathering.
-func target_heat(at:int) -> float:
-	return cfg.fire_gain*power(at)*(cfg.heat_transfer[site]+(cfg.reflected if bonus_wall() and at<fire_end else 0.0))*(1.0-wind(at)*cfg.wind_leak)
+# [GAME] Sill and sleeping deck share the floor datum. Digging the whole
+# footprint deeper screens wind but cannot raise the bed above its own inlet.
+func sill() -> float:
+	return cfg.bed_sill[site]+(cfg.bench_rise if raised and site==0 else 0.0)
 
-func next_heat(current:float,at:int) -> float:
-	var target := target_heat(at)
-	return current+(target-current)/(cfg.warm_time if target>current else cfg.cooling_time)
+func bed_wind(at:int) -> float:
+	var protection:float=cfg.raised_draft_cut*smoothstep(0.0,cfg.layer_depth,sill())
+	return wind(at)*cfg.bed_draft[site]*(1.0-protection)
+
+func pool(at:int) -> float:
+	if site>=2: return 0.0
+	return (1.0-smoothstep(0.0,cfg.layer_depth,sill()))*(1.0-clampf(bed_wind(at)*(1.0+front(at)),0,1))
 
 func bed_c() -> float:
-	return cfg.bed_base_c[site]-cold_extra()*1.6-wind()*cfg.wind_chill+heat/cfg.heat_per_degree
+	return cfg.bed_base_c[site]-cold_extra()*cfg.weather_degrees-pool(minute)*cfg.cold_layer_c
+
+# [GAME] A finite source seen through the door. Cache the static sightline,
+# not the weather or the burning state. No rays through a bent snow tunnel.
+func view_factor() -> float:
+	if not fire_space or site==1 or site<0: return 0.0
+	var key:=[site,center(),facing,fire_side,footing,raised,shielded]
+	if key==ray_key: return ray_factor
+	ray_key=key
+	ray_factor=0.0
+	var delta:=hearth()-center()
+	var axis:=entrance_axis()
+	var forward:=delta.dot(axis)
+	if forward<=0: return 0.0
+	var fraction:float=cfg.footprint[site].y/forward
+	var side:=absf(delta.cross(axis))*fraction
+	var aperture:float=cfg.opening_half[site]
+	var lateral:=1.0-smoothstep(aperture-cfg.radiant_height*0.5,aperture+cfg.radiant_height*0.5,side)
+	var deck:float=elevation(center())-footing
+	var source:float=elevation(hearth())+cfg.radiant_height-deck
+	var receiver:float=sill()+cfg.body_height
+	var ray_y:=lerpf(receiver,source,fraction)
+	var lintel:float=cfg.opening_height[site]
+	var vertical:=smoothstep(-cfg.radiant_height,0.0,ray_y)*(1.0-smoothstep(lintel-cfg.radiant_height*0.5,lintel+cfg.radiant_height*0.5,ray_y))
+	for obstacle in SitePlan.obstacles(self,center()):
+		if obstacle[2]=="野外火": continue
+		var point:Vector2=obstacle[0]-center()
+		var t:=point.dot(delta)/delta.length_squared()
+		if t<=0.0 or t>=1.0: continue
+		var clearance:float=point.distance_to(delta*t)
+		lateral*=smoothstep(0.0,obstacle[1],clearance)
+	var distance_sq:float=delta.length_squared()+pow(source-receiver,2)
+	ray_factor=lateral*vertical*minf(1.0,cfg.radiant_range*cfg.radiant_range/distance_sq)
+	if shielded: ray_factor*=cfg.screen_view
+	return ray_factor
+
+func target_heat(at:int) -> float:
+	var strength:=power(at)
+	if strength<=0 or site<0: return 0.0
+	var reflected:=0.0
+	if bonus_wall() and at<fire_end:
+		var align:=entrance_axis().dot((wall_position()-center()).normalized())
+		var width:float=minf(1.0,cfg.reflector_half_width/cfg.wall_gap)
+		var coverage:float=minf(1.0,cfg.log_pitch*cfg.reflector_courses/cfg.radiant_height)
+		reflected=cfg.reflected*maxf(0,align)*width*coverage
+	return cfg.fire_gain*strength*view_factor()*(cfg.heat_transfer[site]+reflected)
 
 func tick_clock(activity:String):
-	if stage==5: heat=next_heat(heat,minute)
-	if bonus_wall() and flame() and phase==Phase.SLEEP: wall_minutes_hot+=1
+	if bonus_wall() and flame() and phase==Phase.SLEEP and heat>0: wall_minutes_hot+=1
 	if recording and has_vent_clog():
 		var fall:float=cfg.flurry_per_hour+front(minute)*cfg.storm_per_hour
 		if minute>=cfg.sunset: fall+=cfg.night_drift_rate
@@ -907,7 +959,9 @@ func collect() -> String:
 	var felled:=standing(i)
 	var prior:=local_wind(center()) if site>=0 else 0.0
 	stock[i] -= amount
-	if felled: breeze.clear()
+	if felled:
+		breeze.clear()
+		ray_key.clear()
 	pack[kind] += amount
 	pass_day(spent,"collect")
 	var text:="+%d %s  ·  %d 分" % [amount,MATERIAL[kind],spent]
@@ -1051,7 +1105,6 @@ func kindle() -> String:
 	var missing:=items((cost-pile).max(Vector3i.ZERO))
 	if missing: return "还缺 "+missing
 	var was:=flame()
-	var prior:=bed_c()
 	pile-=cost
 	if not was: lit_at=minute
 	fire_end=maxi(minute,fire_end)+burn_span()
@@ -1060,7 +1113,7 @@ func kindle() -> String:
 	note(("添柴" if was else "点火")+" · "+str(cost.x)+" 柴")
 	pass_day(cfg.ignition_minutes,"kindle")
 	if stage<5: return "工地火堆可烧至 "+clock(fire_end)+"  ·  可继续施工"
-	return "火至 %s  ·  铺位 %+.1f°C  ·  余 %d 柴" % [clock(fire_end),bed_c()-prior,pile.x]
+	return Tx.t("fire_end") % [clock(fire_end),heat_text(),pile.x]
 
 func prepare(action:String) -> String:
 	if phase!=Phase.FIELD or not at_camp(): return ""
@@ -1076,13 +1129,21 @@ func prepare(action:String) -> String:
 			note("守火 %d 分" % span)
 			pass_day(span,"watch")
 			return "守火 %d 分  ·  保暖 %+.1f  ·  体力 %d" % [span,warmth-before,roundi(stamina)]
+		"lift":
+			if site!=0 or raised or minute+cfg.bench_minutes>=cfg.dawn: return ""
+			pass_day(cfg.bench_minutes,"work",Tx.t("raise"))
+			if phase!=Phase.FIELD: return ""
+			raised=true
+			note(Tx.t("done"))
+			return Tx.t("done")
 		"pad":
 			if padded or pile.y<1: return "加铺需要 1 草"
 			pile.y-=1
 			padded=true
+			packed_minutes=0
 			note("加铺床垫")
 			pass_day(cfg.bed_minutes,"","加铺床垫")
-			return "厚垫已铺  ·  每小时少散热 %.1f" % cfg.ground_loss
+			return Tx.t("mat")
 		"wall":
 			if site<2 or reflector or not fire_space: return ""
 			if pile.x<cfg.wall_logs: return "反射墙缺少木材"
@@ -1107,8 +1168,7 @@ func prepare(action:String) -> String:
 			note("开始烘衣" if action=="dry" else "火边取暖")
 			pass_day(span,action)
 			if action=="dry" and is_zero_approx(wet) and phase!=Phase.REPORT: note("衣物已干")
-			if stage<5: return "保暖 %+.1f  ·  衣湿 %d%%" % [warmth-before,roundi(wet*100)]
-			return "保暖 %+.1f  ·  衣湿 %d%%  ·  铺位 %.1f°C" % [warmth-before,roundi(wet*100),bed_c()]
+			return Tx.t("outside") % [warmth-before,roundi(wet*100)]
 		"clear":
 			if blocked:
 				blocked=false
@@ -1120,6 +1180,12 @@ func prepare(action:String) -> String:
 			phase=Phase.BED
 			forecast=forecast_cold()
 			pad_before=""
+			lift_option=site==0 and not raised and minute+cfg.bench_minutes<cfg.dawn
+			if lift_option:
+				var alt=copy_state()
+				alt.prepare("lift")
+				lift_option=alt.phase==Phase.FIELD and alt.raised
+				if lift_option: lift_forecast=alt.forecast_cold()
 			pad_option=not padded and pile.y>0 and not blocked and minute+cfg.bed_minutes<cfg.dawn
 			if pad_option:
 				var trial=pad_trial()
@@ -1133,7 +1199,7 @@ func copy_state():
 	var trial=get_script().new(deep,weather_id,seed_val,wind_origin,basin)
 	trial.recording=false
 	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","work_span","work_done","work_part","facing","pos","pile","pack","minute","wet","warmth","stamina",
-			"shielded","fire_end","hot_until","heat","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
+			"shielded","fire_end","hot_until","raised","padded","packed_minutes","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
 		trial.set(key,get(key))
 	trial.stock=stock.duplicate()
 	trial.trail_fires=trail_fires.duplicate()
@@ -1160,40 +1226,63 @@ func pad_from_bed():
 func exposure(at:int = -1) -> float:
 	return (1.0 + entrance_axis().dot(active_wind(at))) / 2.0
 
-func heat_text() -> String:
-	if flame() and bonus_wall(): return "反射回热至 "+clock(fire_end)
-	if flame(): return ("门火间接增温" if site==1 else "开口借热")+"至 "+clock(fire_end)
-	return ("余烬尚温" if power(minute)>0 else "门火已灭") if fire_end else "门外未点火"
+func lift_from_bed():
+	if phase!=Phase.BED or not lift_option or raised or site!=0: return
+	var was:=cold_text(forecast)
+	phase=Phase.FIELD
+	prepare("lift")
+	if phase==Phase.FIELD:
+		prepare("bed")
+		pad_before=was
 
-# Same minute integration as sleep, including dynamic wind shift at wind_shift_minute.
+func heat_text() -> String:
+	if power(minute)<=0: return fire_name()
+	if site==1: return Tx.t("zero")
+	if heat<=0: return Tx.t("shield")
+	if not flame(): return Tx.t("weak")
+	return Tx.t("wall" if bonus_wall() else "lit")
+
+# [GAME] Units per hour, net of sleeping metabolism. A thick mat has
+# finite resistance and gradually loses loft under load and damp clothing.
+# x air, y contact, z inlet flow, w extra loss in the cold layer.
+func losses(at:int,loaded:int) -> Vector4:
+	var compression:float=cfg.compression*clampf(loaded/(60.0*cfg.mat_settle_hours),0,1)
+	var loft:float=(1.0-compression)*(1.0-cfg.contact_wet*clampf(wet,0,1))
+	var insulation:float=(cfg.pad_resistance if padded else 1.0)*loft
+	var ground:float=cfg.ground_min+cfg.ground_loss/insulation
+	var air:float=cfg.loss[site]+cold_extra()
+	var draft:float=bed_wind(at)*(cfg.wind_loss+cfg.gust_chill*front(at)+cfg.night_chill*smoothstep(cfg.sunset,cfg.snow_event,at))
+	return Vector4(air,ground,draft,pool(at)*cfg.cold_layer_c/cfg.weather_degrees)
+
+func net(v:Vector4,gain:float) -> float:
+	return v.x+v.y+v.z+v.w+wet*cfg.wet_loss-gain
+
+# Conditional on uninterrupted sleep. A snow blockage is a separate wake event.
 func forecast_cold() -> int:
 	var reserve:=warmth
-	var stored:=heat
-	var fixed_loss:float=float(cfg.loss[site])+cold_extra()+(0.0 if padded else cfg.ground_loss)+wet*cfg.wet_loss+(cfg.vent_penalty if blocked else 0.0)
-	var first_wind:float=wind(minute)*cfg.wind_loss+night_weather(minute)
-	if reserve<=cfg.wake_at and fixed_loss+first_wind>=stored and minute>=next_wake: return minute
+	if reserve<=cfg.critical: return minute
 	for at in range(minute,cfg.dawn-1):
-		var wind_term:float=wind(at)*cfg.wind_loss+night_weather(at)
-		reserve=clampf(reserve-(fixed_loss+wind_term-stored)/60.0,0,100)
-		stored=next_heat(stored,at)
-		if reserve<=cfg.wake_at and at+1>=next_wake: return at+1
+		var rate:=net(losses(at,packed_minutes+at-minute),target_heat(at))
+		reserve=clampf(reserve-rate/60.0,0,100)
+		if reserve<=cfg.critical or (reserve<=cfg.wake_at and at+1>=next_wake): return at+1
 	return -1
 
 func facts() -> Dictionary:
-	var terms := {"基础散热":float(cfg.loss[site])+cold_extra(), "薄垫":0.0 if padded else cfg.ground_loss,
-		"湿衣":wet * cfg.wet_loss, "入口受风":wind() * cfg.wind_loss+night_weather(minute),
-		"积雪":cfg.vent_penalty if blocked else 0.0}
-	var rate := 0.0
-	var reason := ""
-	var biggest := 0.0
+	var v:=losses(minute,packed_minutes)
+	var gain:=heat
+	var terms:={"基础散热":v.x, (Tx.t("floor") if padded else "薄垫"):v.y,
+		"湿衣":wet*cfg.wet_loss, "入口受风":v.z, Tx.t("layer"):v.w}
+	var reason:=""
+	var biggest:=0.0
 	for key in terms:
-		rate += terms[key]
-		if key != "基础散热" and terms[key] > biggest:
-			biggest = terms[key]
-			reason = key
-	var gain:float = heat
-	return {"minute":minute, "warmth":warmth, "rate":rate-gain, "cause":reason,
-		"heat":heat_text(), "terms":terms, "fire":gain}
+		var extra:float=terms[key]
+		if key in ["薄垫",Tx.t("floor")]: extra-=cfg.ground_min+cfg.ground_loss/cfg.pad_resistance
+		if key!="基础散热" and extra>biggest:
+			biggest=extra
+			reason=key
+	return {"minute":minute,"warmth":warmth,"rate":net(v,gain),"cause":reason,
+		"heat":heat_text(),"terms":terms,"fire":gain,"extra":biggest,
+		"losses":v,"air":bed_c(),"sill":sill(),"wet":wet}
 
 func approach() -> Vector2:
 	return center() + entrance_axis() * (cfg.clearance[site]+0.22)
@@ -1256,7 +1345,8 @@ func advance(amount:int):
 	for tick in amount:
 		if phase!=Phase.SLEEP: return
 		last_facts=facts()
-		var no_fire:=maxf(0,warmth-(last_facts.rate+heat)/60.0)
+		var no_fire:=clampf(warmth-(last_facts.rate+last_facts.fire)/60.0,0,100)
+		packed_minutes+=1
 		warmth=clampf(warmth-last_facts.rate/60.0,0,100)
 		saved_heat+=warmth-no_fire
 		if flame(): heated_minutes+=1
@@ -1281,6 +1371,7 @@ func advance(amount:int):
 
 func respond(action:String):
 	if phase!=Phase.WAKE: return
+	if blocked and action not in ["clear","up"]: return
 	if action=="up":
 		get_up()
 		return
@@ -1316,7 +1407,7 @@ func respond(action:String):
 		if minute>=cfg.dawn:
 			finish_night()
 			return
-	if blocked and action!="rest":
+	if blocked:
 		wake("风雪压住通风口")
 		return
 	if warmth<=cfg.critical:
@@ -1351,10 +1442,12 @@ func advice() -> String:
 		return "守火撑到了天亮。下次留些时间睡一觉，恢复体力。" if watch_time else "熬到了天亮。进铺位睡一觉能恢复更多体力。"
 	if result=="安稳过夜":
 		if vent_due and not blocked and asleep<cfg.snow_event: return "积雪堵住了通风口。疏通后睡到天亮，没有冷醒。"
-		if padded: return "厚垫隔开了地面冷气，这一夜没有冷醒。"
+		if padded: return Tx.t("dry_pad")
 		if is_zero_approx(wind()): return "入口背风，这一夜没有冷醒。"
 		return "这一夜没有冷醒。下次可以试试少跑一趟。"
 	var f := report_facts()
+	if f.cause==Tx.t("layer"): return Tx.t("lower")
+	if f.cause==Tx.t("floor"): return Tx.t("floor_tip")
 	match f.get("cause",""):
 		"夜间外出": return "夜里在外面降温很快。先在门边备好柴。"
 		"湿衣": return "湿衣增加了散热。下次在门外烘干再睡。"
@@ -1366,4 +1459,5 @@ func advice() -> String:
 			return "入睡时没有多余垫料。下次留一捆草加铺。"
 		"入口受风": return "入口吃风。下次把开口转向下风侧。"
 		"积雪": return "积雪压住了通风口。下次醒来先清理。"
+	if site==1: return Tx.t("cave_tip")
 	return "整夜没有冷醒，试试少跑一趟。" if wakes==0 else "下次多备些柴，门火转弱时可以起身续火。"

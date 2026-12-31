@@ -218,6 +218,9 @@ func play(site:int,improve:=false):
 		if i==0:
 			expect(game.valley.lantern.visible,"lamp on when awake")
 			await capture("wake")
+			await click("details")
+			await capture("cold" if not s.blocked else "vent")
+			await click("details")
 		if i==0:
 			await click("up")
 			expect(s.tending() and not game.valley.inside,"walkable night camp")
@@ -230,10 +233,10 @@ func play(site:int,improve:=false):
 			var reserve:float=s.warmth
 			var fuel:int=s.pile.x
 			await click("fire")
-			expect(s.pile.x==fuel-1 and s.bed_c()>before,"stoke heats sleeping space")
+			expect(s.pile.x==fuel-1 and is_equal_approx(s.bed_c(),before) and (s.heat==0 if site else s.heat>0),"radiation follows the doorway, not air temperature")
 			await capture("fire")
 			await click("bask")
-			expect(s.warmth>reserve and s.bed_c()>before,"warm up at fire")
+			expect(s.warmth>reserve and is_equal_approx(s.bed_c(),before),"warm the body at fire")
 			if not site and not improve:
 				await click("pad")
 				await click("dry")

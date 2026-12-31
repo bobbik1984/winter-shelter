@@ -1,4 +1,6 @@
 extends "res://trail_hud.gd"
+const Tx=Sim.Tx
+const cooling:=Color("cfafff")
 const Lesson=preload("res://lesson.gd")
 
 func _draw():
@@ -48,7 +50,7 @@ func _draw():
 	if s.phase==Phase.FIELD: field()
 	elif s.phase==Phase.PREVIEW: preview()
 	else: night()
-	if game.message_time>0 and (not game.lesson or s.asleep) and s.phase in [Phase.FIELD,Phase.SLEEP]:
+	if not game.details and game.message_time>0 and (not game.lesson or s.asleep) and s.phase in [Phase.FIELD,Phase.SLEEP]:
 		var w := font.get_string_size(game.message,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+46
 		var y := height-235 if s.phase==Phase.SLEEP else height-219
 		panel(Rect2(middle-w/2,y,w,47),ink)
@@ -441,6 +443,7 @@ func preview():
 
 # A low rail leaves the real doorway, fire and approach tracks in view.
 func heat_trend(rate:float) -> String:
+	if rate<0 and s.warmth>=100: return Tx.t("full")
 	return "保暖稳定" if absf(rate)<0.05 else "保暖 %+.1f / 时" % -rate
 
 func sleep_bar(f:Dictionary):
@@ -451,12 +454,12 @@ func sleep_bar(f:Dictionary):
 	var now:=left+bar*clampf((s.minute-s.asleep)/span,0,1)
 	var until:=left+bar*clampf((s.fire_end-s.asleep)/span,0,1)
 	panel(Rect2(24,y,width-48,98),ink,18)
-	var sign:="回暖" if s.target_heat(s.minute)>s.heat+0.03 else ("降温" if s.heat>s.target_heat(s.minute)+0.03 else "平稳")
-	label(Vector2(47,y+38),"熟睡中   ·   铺位 %+.1f°C %s   ·   %s" % [s.bed_c(),sign,heat_trend(f.rate)],21,paper)
-	var status:String=("门火还可烧 %d 分" % s.flame()) if s.flame() else s.fire_name()
-	var cue:String="横拖环顾，竖拖远近" if game.valley.exterior else ("厚草垫" if s.padded else "薄草垫")
-	if game.details: cue="收起明细后继续"
-	label(Vector2(47,y+74),status+"   ·   "+cue,20,gold if s.flame() else muted)
+	label(Vector2(47,y+38),Tx.t("sleeping")+"   ·   "+diagnosis(f)+"   ·   "+heat_trend(f.rate),21,paper)
+	var status:String=s.heat_text()
+	if s.flame(): status+="  "+Sim.clock(s.fire_end)
+	var cue:String="横拖环顾，竖拖远近" if game.valley.exterior else sill_text()
+	if game.details: cue=Tx.t("trend")
+	label(Vector2(47,y+74),status+"   ·   "+cue,20,gold if f.fire>0 else muted)
 	label(Vector2(left,y+36),Sim.clock(s.asleep)+" 入睡",18,muted)
 	label(Vector2(left+bar-94,y+36),Sim.clock(cfg.dawn)+" 天亮",18,muted)
 	draw_line(Vector2(left,y+64),Vector2(left+bar,y+64),rim,6)
@@ -467,7 +470,9 @@ func sleep_bar(f:Dictionary):
 
 func night():
 	var f:Dictionary=s.facts()
+	night_effects(f)
 	body(f.rate)
+	buttons["details"]=Rect2(24,95,268,60)
 	if s.phase==Phase.SLEEP:
 		sleep_bar(f)
 		night_tools(f)
@@ -475,13 +480,12 @@ func night():
 	var y:=height-177
 	panel(Rect2(24,y,width-48,155),ink,18)
 	var title:String="睡前检查" if s.phase==Phase.BED else ("熟睡中" if s.phase==Phase.SLEEP else s.wake_reason)
-	if f.cause and not s.blocked and s.phase==Phase.WAKE: title+="  ·  "+f.cause
+	if not s.blocked: title+="  ·  "+diagnosis(f)
 	label(Vector2(46,y+37),title,24,gold)
-	var sign:="升温" if s.target_heat(s.minute)>s.heat+0.03 else ("降温" if s.heat>s.target_heat(s.minute)+0.03 else "平稳")
-	label(Vector2(46,y+73),"铺位 %+.1f°C %s   ·   %s" % [s.bed_c(),sign,heat_trend(f.rate)],22)
-	var info:String=s.heat_text()+"   ·   "+("厚垫" if s.padded else "薄垫")+"   ·   %d 柴" % s.pile.x
-	label(Vector2(46,y+108),info,20,muted)
-	var hint:String="火弱时可起身添柴，铺位会慢慢回暖"
+	label(Vector2(46,y+73),sill_text()+"   ·   "+heat_trend(f.rate),21)
+	var info:String=s.heat_text()+"   ·   "+Tx.t("mat_thick" if s.padded else "mat_thin")+"   ·   "+Tx.t("left") % s.pile.x
+	label(Vector2(46,y+108),info,20,gold if f.fire>0 else muted)
+	var hint:String=Tx.t("warm_hint")
 	if s.phase==Phase.BED:
 		if game.lesson and not s.asleep:
 			var tip:=Lesson.guide(s)
@@ -492,6 +496,11 @@ func night():
 		elif s.warmth<=cfg.critical: hint="极冷，先在火边回暖"
 		elif s.pad_before: hint=s.pad_before+"  →  "+hint
 		elif not s.padded and not s.pile.y: hint+="  ·  加铺还缺 1 份垫料"
+		if s.site==1 and not s.vent_due and s.has_vent_clog() and not s.blocked: hint+=" · "+Tx.t("risk")
+		if s.lift_option and not game.lesson and not game.details:
+			panel(Rect2(24,y-84,493,74),ink,16)
+			button("lift",Tx.t("work") % cfg.bench_minutes,30,y-79,222)
+			label(Vector2(267,y-39),Tx.t("lift") % Sim.cold_text(s.lift_forecast),19,frost)
 		if s.pad_option:
 			var left:=width-795
 			draw_line(Vector2(left-18,y+25),Vector2(left-18,y+128),rim,2)
@@ -500,34 +509,122 @@ func night():
 		button("back","回到营地",width-431,y+47,170)
 		button("sleep","入睡",width-242,y+47,193,true,game.lesson and not s.asleep and s.pad_option)
 	elif s.phase==Phase.WAKE:
-		hint="出门可添柴、烤火、烘衣或加铺"
+		hint=Tx.t("back_out") if s.site==1 else Tx.t("warm_hint")
 		if s.blocked: hint="通风口堵住了，先清理积雪"
 		elif s.warmth<=cfg.critical: hint="极冷，继续睡可能失温"
 		elif s.stamina<cfg.activity_cost: hint="体力不足，起身到火边回暖"
-		elif s.pile.x==0: hint="没有备柴，起身后可在附近收集"
+		elif cfg.dawn-s.minute<=cfg.bask_minutes+cfg.ignition_minutes: hint=Tx.t("soon") % (cfg.dawn-s.minute)
+		elif s.pile.x==0 and s.site!=1: hint="没有备柴，起身后可在附近收集"
 		button("up","起身照料",width-646,y+47,165,not s.blocked)
 		if s.blocked:
 			button("clear","疏通 %d分" % cfg.clear_minutes,width-467,y+47,160,true)
 		else:
 			button("warm","活动 %d分" % cfg.exercise_minutes,width-467,y+47,160,false,s.stamina<cfg.activity_cost)
-		button("rest","继续睡",width-293,y+47,152)
-		if s.fire_end and not s.blocked:
+		button("rest","继续睡",width-293,y+47,152,false,s.blocked)
+		if s.fire_end and not s.blocked and not game.details and cfg.dawn-s.minute>cfg.bask_minutes+cfg.ignition_minutes:
 			button("wood","添柴烤火 · 1柴 / %d分" % (cfg.ignition_minutes+cfg.bask_minutes),width-501,y-81,312,false,s.pile.x<1)
 	label(Vector2(46,y+139),hint,19,gold)
 	night_tools(f)
 
+func sill_text() -> String:
+	return Tx.t("sill") % roundi(s.sill()*100) if s.site<2 else Tx.t("open")
+
+func diagnosis(f:Dictionary) -> String:
+	if s.blocked: return Tx.t("blocked")
+	if s.warmth>=100 and f.rate<=0: return Tx.t("gaining")
+	if f.rate<0: return Tx.t("gaining")
+	if f.cause=="湿衣": return Tx.t("damp")
+	if f.cause=="入口受风": return Tx.t("draft")
+	if f.cause==Tx.t("layer"): return Tx.t("low")
+	if not s.padded: return Tx.t("back")
+	if s.site==1: return Tx.t("high")
+	return Tx.t("slow")
+
+# A small, projected overlay. Reuse the active camera and the same loss terms
+# used in the forecast. No offscreen render pass or screen-space blur.
+func stream(a:Vector2,b:Vector2,tint:Color,power:float):
+	if power<=0.0 or a.distance_to(b)<8: return
+	var axis:=(b-a).normalized()
+	var side:=axis.orthogonal()
+	var thickness:=clampf(power,1.5,6.0)
+	draw_line(a,b,Color(tint,0.16),thickness*3.5,true)
+	draw_line(a,b,Color(tint,0.86),thickness,true)
+	var phase:float=fposmod(game.valley.time,1.0)
+	var mid:=a.lerp(b,0.16+phase*0.78)
+	for k in [-1,1]:
+		draw_line(mid,mid-axis*11+side*k*8,tint,thickness,true)
+
+func night_effects(f:Dictionary):
+	var v=game.valley
+	var stress:=1.0-smoothstep(cfg.critical,cfg.cool_at,s.warmth)
+	var pulse:float=sin(TAU*v.time/cfg.breath_cycle)
+	if stress>0:
+		for i in 9:
+			var fade:float=stress*cfg.night_frost*(1.0-i/9.0)*(1.0+pulse*0.22)
+			draw_rect(Rect2(Vector2.ZERO,size).grow(-5-i*10),Color(frost,fade),false,11)
+	if not v.section.visible: return
+	var torso:Vector3=v.hiker.position+v.bed_axis*0.93
+	var camera:Camera3D=v.camera
+	var bed:=camera.unproject_position(torso)
+	var side:=camera.unproject_position(torso-v.bed_axis)-bed
+	var face:=camera.unproject_position(v.hiker.position+v.bed_axis*1.59+Vector3.UP*0.21)
+	var ember:=camera.unproject_position(v.flame.position+Vector3.UP*cfg.radiant_height)
+	var draft:float=s.bed_wind(s.minute)*(1.0+Sim.front(s.minute))
+	var door:=camera.unproject_position(v.section.position+v.shelter.basis.z*cfg.footprint[s.site].y+Vector3.UP*0.14)
+	# Small wisps leaving the face, and streaks travelling inward only in a draft.
+	for i in 6:
+		var u:=fposmod(v.time/cfg.breath_cycle-i*0.034,1.0)
+		var p:=face+Vector2(13*sin(i+u)+u*draft*40,-u*95)
+		draw_circle(p,4+u*13,Color(paper,sin(u*PI)*(0.08+stress*0.10)),true,-1,true)
+	if draft>0:
+		for i in 9:
+			var u:=fposmod(v.time*(0.52+draft)+i*0.371,1)
+			var p:=door.lerp(bed,u)+Vector2(0,13*sin(i*5.6+u*PI))
+			draw_line(p,p+(bed-door).normalized()*18,Color(frost,clampf(draft,0,1)*sin(u*PI)*0.62),2,true)
+	if not game.details: return
+	var under:=bed+Vector2.DOWN*32
+	var loss:Vector4=f.losses
+	if s.site<2:
+		var base:Vector3=v.section.position+v.shelter.basis.z*(0.89 if s.site==1 else 0.79)
+		var pool:float=1-clampf(draft,0,1)
+		var half:=0.67 if s.site==1 else 0.45
+		var a:=camera.unproject_position(base+v.shelter.basis.z*half)
+		var b:=camera.unproject_position(base-v.shelter.basis.z*half)
+		var top:=camera.unproject_position(base+Vector3.UP*cfg.layer_depth)
+		var depth:=maxf(0.0,a.lerp(b,0.5).y-top.y)
+		for i in 8:
+			var u:=i/8.0
+			var p:=a.lerp(b,0.05*u)+Vector2.UP*(depth*u)
+			var q:=b.lerp(a,0.05*u)+Vector2.UP*(depth*u)
+			draw_line(p,q,Color(frost,pool*0.53*(1.0-u)),depth/8.0+1,true)
+	for k in [-1,0,1]:
+		var at:Vector2=under+side*0.53*k
+		stream(at,at+Vector2.DOWN*(28+11*loss.y),cooling,loss.y*1.6)
+	if f.fire>0:
+		stream(ember,bed+(ember-bed).normalized()*39,gold,f.fire)
+	if loss.z>0: stream(door+Vector2.UP*17,bed+Vector2.UP*32,frost,loss.z)
+	if s.wet>0:
+		for k in [-1,1]:
+			var p:Vector2=bed+side*0.25*k+Vector2.UP*38
+			stream(p,p+Vector2.UP*(28+s.wet*52),frost,s.wet*5)
+
 func night_tools(f:Dictionary):
-	button("lens","看铺位" if game.valley.exterior else "看营地",width-362,109,162)
-	button("details","收起" if game.details else "热量明细",width-186,109,162)
-	if game.details:
-		panel(Rect2(width-353,180,329,268))
-		var row:=216
-		for key in f.terms:
-			label(Vector2(width-329,row),key,20,muted)
-			label(Vector2(width-139,row),"− %.1f" % f.terms[key],20)
-			row+=34
-		label(Vector2(width-329,row),"门火补偿    + %.1f / 时" % f.fire,20,gold)
-		label(Vector2(width-329,row+35),"铺位为模拟温度，保暖上限 100",18,muted)
+	if not game.details: button("lens","看铺位" if game.valley.exterior else "看营地",width-362,109,162)
+	button("details",Tx.t("view" if game.details else "heat"),width-186,109,162)
+	if not game.details: return
+	var x:=width-338
+	panel(Rect2(x,186,314,302),ink,18)
+	label(Vector2(x+22,223),Tx.t("air") % f.air,22,paper)
+	var v:Vector4=f.losses
+	var row:=261
+	for item in [[Tx.t("air_loss"),v.x,muted],[Tx.t("under"),v.y,cooling],
+			["入口受风",v.z,frost],[Tx.t("layer"),v.w,frost],[Tx.t("wet"),s.wet*cfg.wet_loss,frost],
+			[Tx.t("direct"),-f.fire,gold]]:
+		label(Vector2(x+22,row),item[0],20,item[2])
+		label(Vector2(x+208,row),"%+.1f" % -float(item[1]) if item[1]!=0 else "0.0",20,item[2])
+		row+=30
+	draw_line(Vector2(x+22,row-11),Vector2(x+285,row-11),rim,1)
+	label(Vector2(x+22,row+24),Tx.t("total") % -f.rate,21,gold if f.rate<0 else paper)
 
 # Both traces and the touch cursor share one linear time axis, including midnight.
 var plot:=Rect2()
@@ -648,11 +745,13 @@ func report():
 		label(Vector2(x+40,y+194),Sim.clock(s.asleep)+"    入睡    ·    营地在 "+Sim.clock(s.finished)+" 完工",23)
 		label(Vector2(x+40,y+248),s.cold_summary() if s.wakes else Sim.clock(s.low_time)+"    最低保暖    ·    "+f.heat,22)
 		if s.wakes and f.cause:
-			label(Vector2(x+40,y+298),"冷醒时额外散热最多的是"+f.cause+"  ·  每小时多损失 %.1f 点" % f.terms[f.cause],21,frost)
+			label(Vector2(x+40,y+298),"冷醒时额外散热最多的是"+f.cause+"  ·  每小时多损失 %.1f 点" % f.extra,21,frost)
 		else:
 			label(Vector2(x+40,y+298),"睡时有火 %.1f 小时  ·  铺位少损 %.1f 点  ·  火边回暖 %.1f 点" % [s.heated_minutes/60.0,s.saved_heat,s.warmed_outside],22,muted)
 		if s.site>=2:
-			label(Vector2(x+40,y+328),"入口挡风 %d%% · 反射墙回热 %.1f 小时" % [roundi(100*(1-s.wind())),s.wall_minutes_hot/60.0],18,moss)
+			label(Vector2(x+40,y+328),Tx.t("tilt") % [roundi(100*clampf(1-s.bed_wind(s.minute),0,1)),s.wall_minutes_hot/60.0],18,moss)
+		else:
+			label(Vector2(x+40,y+328),Tx.t("report") % [sill_text(),s.saved_heat],18,moss)
 		label(Vector2(x+40,y+358),"睡了 %.1f 小时   ·   活动 %d 次   ·   出门 %d 次   ·   剩 %d 柴" % [s.rest_minutes/60.0,s.efforts,s.trips,s.pile.x],22)
 	else:
 		label(Vector2(x+40,y+210),"未入睡  ·  完工 %d / 5  ·  最低保暖 %d" % [s.stage,roundi(s.journey[s.coldest].x)],25)

@@ -78,18 +78,18 @@ func thermal_checks():
 		s.pile=Vector3i(4,1,1)
 		var cold:float=s.bed_c()
 		s.kindle()
-		check(s.bed_c()>cold and s.pile.x==2 and s.pile.z==0,"first ignition heats interior")
+		check(is_equal_approx(s.bed_c(),cold) and s.pile.x==2 and s.pile.z==0,"ignition does not heat bed air")
 		var before:float=s.warmth
 		s.prepare("bask")
 		check(s.warmth>before,"outside rewarming")
-		s.pass_day(Sim.cfg.blaze_minutes+Sim.cfg.warm_time*2)
+		s.pass_day(Sim.cfg.blaze_minutes+Sim.cfg.low_fire_minutes)
 		var old_heat:float=s.heat
 		var old_end:int=s.fire_end
 		var span:int=s.burn_span()
 		s.kindle()
 		check(s.fire_end==old_end+span and s.pile.x==1,"extend fire")
-		check(s.heat>old_heat,"stoking raises stored heat")
-		print("HEAT ",i," cold=",cold," steady=",s.bed_c()-(s.heat-old_heat)/Sim.cfg.heat_per_degree," stoked=",s.bed_c())
+		check(s.heat>old_heat if i==0 else s.heat==0 and old_heat==0,"stoking requires an open path")
+		print("HEAT ",i," air=",cold," steady=",old_heat," stoked=",s.heat)
 		s.prepare("dry")
 		s.prepare("pad")
 		check(s.wet==0 and s.padded,"fix damp bedding at night")
@@ -100,9 +100,9 @@ func thermal_checks():
 		old_stock=s.stock.duplicate()
 		s.pass_day(s.flame())
 		var residual:float=s.heat
-		check(s.flame()==0 and s.power(s.minute)>0 and residual>0,"embers hold heat")
+		check(s.flame()==0 and s.power(s.minute)>0 and (residual>0 if i==0 else residual==0),"embers obey occlusion")
 		s.pass_day(Sim.cfg.ember_minutes)
-		check(s.power(s.minute)==0 and s.heat<residual,"embers cool")
+		check(s.power(s.minute)==0 and s.heat==0,"embers cool")
 		s.kindle()
 		check(s.flame()>0 and s.pile.x==0 and s.stock==old_stock,"restart from prepared hearth")
 		var result=route(i,3,false,false,true)
@@ -364,6 +364,13 @@ func weather_and_day2_checks():
 	var exp_before:float=sw.exposure(Sim.cfg.wind_shift_minute-1)
 	var exp_after:float=sw.exposure(Sim.cfg.wind_shift_minute)
 	check(is_equal_approx(exp_before,0.5) and is_equal_approx(exp_after,1.0),"north door becomes direct headwind after west->north shift")
+	# Full reserve can now last through a late shift. Check that case too.
+	var rested=sw.copy_state()
+	rested.prepare("bed")
+	rested.sleep()
+	rested.advance(2000)
+	check(rested.forecast==-1 and rested.survived(),"short exposure at full reserve")
+	sw.warmth=Sim.cfg.comfortable_at # a partially chilled traveller
 	sw.prepare("bed")
 	var predicted_wake:int=sw.forecast
 	check(predicted_wake>0,"shifting wind headwind predicts cold wake")
@@ -591,7 +598,93 @@ func basin_checks():
 		check(s.region_data.resources==data.resources and s.basin==trial.basin,"same forest second night")
 	check(fixed.region_data.camps[0]==Vector2(-5,0) and fixed.region_data.resources[11][0]==Vector2(-16,1),"no mutation of practice map")
 
+func energy_checks():
+	# Same daylight and local weather for comparisons, independent of route cost.
+	for kind in 4:
+		var s=Sim.new()
+		s.site=kind
+		s.anchor=[Sim.cfg.camps[0],Sim.cfg.camps[1],Vector2(-6.5,1.5),Sim.cfg.log_sites[1]][kind]
+		s.facing=Sim.cfg.log_faces[1] if kind==3 else 1
+		s.stage=5
+		s.pos=s.approach()
+		s.footing=s.dig()
+		s.pile=Vector3i(4,2,1)
+		s.minute=Sim.cfg.sunset
+		var plain=s.facts()
+		s.padded=true
+		var thick=s.facts()
+		check(thick.losses.y>0 and thick.rate<plain.rate and thick.air==plain.air,"resistance independent of air "+str(kind))
+		check(s.losses(s.minute,600).y>thick.losses.y,"compression "+str(kind))
+		s.wet=0.6
+		check(s.facts().losses.y>thick.losses.y and s.facts().rate>thick.rate,"wet contact "+str(kind))
+		s.wet=0.0
+		var dry=s.copy_state()
+		check(dry.padded and dry.facts().losses==thick.losses,"copy mat")
+		s.fire_end=s.minute+Sim.cfg.fire_minutes
+		s.hot_until=0
+		var lit=s.facts()
+		check(lit.air==thick.air and is_equal_approx(lit.rate+lit.fire,thick.rate),"radiation goes to body")
+		if kind==1:
+			check(lit.fire==0 and lit.losses.w==0 and s.sill()>0,"cave above layer, tunnel blocks fire")
+			dry.prepare("bed")
+			dry.sleep()
+			dry.advance(2000)
+			check(dry.blocked and dry.wakes==0,"independent vent wake")
+			dry.respond("rest")
+			check(dry.phase==Phase.WAKE and dry.blocked,"cannot skip blocked vent")
+			dry.respond("clear")
+			dry.advance(2000)
+			check(dry.survived() and not dry.wakes and dry.saved_heat==0,"quiet dry fireless cave")
+		else:
+			check(lit.fire>0 and s.target_heat(s.fire_end)<lit.fire and s.target_heat(s.fire_end+Sim.cfg.ember_minutes)==0,"ember decay")
+			s.shielded=true
+			check(s.heat<lit.fire,"windbreak screens part of fire")
+			s.shielded=false
+			s.fire_side=10
+			check(s.heat<lit.fire,"offset loses aperture")
+			s.fire_side=1
+		if kind==0:
+			var low=s.sill()
+			s.footing*=0.5
+			check(is_equal_approx(s.sill(),low),"excavating both planes cannot raise bed")
+			s.footing=dry.footing
+			s.prepare("bed")
+			var arrival:int=s.minute
+			var stock:Vector3i=s.pile
+			var forecast:int=s.lift_forecast
+			s.lift_from_bed()
+			s.lift_from_bed()
+			check(s.raised and not s.lift_option and s.pile==stock and s.minute==arrival+Sim.cfg.bench_minutes,"one raise charge")
+			check(s.sill()>low and s.facts().losses.w<lit.losses.w and s.forecast==forecast,"low layer and quoted forecast")
+			check(s.copy_state().raised and not dry.raised,"independent forecast copy")
+		else:
+			s.prepare("lift")
+			check(not s.raised,"no artificial raised floor")
+		print("BUDGET ",Sim.NAMES[kind]," air=",snappedf(lit.air,0.01)," thin=",snappedf(plain.rate,0.01)," thick=",snappedf(thick.rate,0.01)," incident=",snappedf(lit.fire,0.01)," net_loss=",snappedf(lit.rate,0.01))
+	# Replay both wind directions, with and without a fresh layer of bedding.
+	for weather in 3:
+		for face in [1,3]:
+			for improved in [false,true]:
+				var s=Sim.new(false,weather)
+				s.site=0
+				s.anchor=Sim.cfg.camps[0]
+				s.facing=face
+				s.stage=5
+				s.footing=s.dig()
+				s.pos=s.approach()
+				s.pile=Vector3i(4,1,1)
+				s.minute=Sim.cfg.sunset
+				s.wet=0.25
+				s.kindle()
+				s.prepare("bed")
+				if improved: s.pad_from_bed()
+				var forecast:int=s.forecast
+				s.sleep()
+				s.advance(2000)
+				check((s.phase==Phase.REPORT and forecast==-1) or (s.phase==Phase.WAKE and s.minute==forecast),"minute agreement "+str([weather,face,improved]))
+
 func _initialize():
+	energy_checks()
 	basin_checks()
 	work_checks()
 	snow_checks()
@@ -623,7 +716,7 @@ func _initialize():
 	var near = route(0,1,true,true,true)
 	check(near.facts().fire>0,"open bed fire reaches")
 	var far = route(1,1,true,true,true)
-	check(far.facts().fire>0 and far.facts().fire<near.facts().fire,"weaker indirect heating in cave")
+	check(far.facts().fire==0 and far.flame()>0,"low snow tunnel blocks direct fire")
 	check(near.finished<far.finished and far.finished<Sim.cfg.sunset,"daylight margin")
 	check(run(far,true).wakes==0,"quiet warm night")
 	check(run(near,true).result!="严重失温","near survival")

@@ -96,6 +96,18 @@ func free_play(kind:int):
 	await inspect_work("fire")
 	await click("bed")
 	await capture("bed")
+	await click("details")
+	expect(game.details and game.valley.section.visible,"heat view uses this shelter")
+	await capture("heat")
+	await click("details")
+	if kind==0:
+		var until:int=s.lift_forecast
+		var t:int=s.minute
+		var height:float=game.valley.bed_top
+		await click("lift")
+		expect(s.raised and s.minute==t+Sim.cfg.bench_minutes and s.forecast==until,"raise once at quoted time and forecast")
+		expect(is_equal_approx(game.valley.bed_top-height,Sim.cfg.bench_rise),"mat and sleeper lifted together")
+		await capture("raised")
 	await click("lens")
 	await capture("camp")
 	expect(game.valley.exterior and game.valley.shelter.visible,"see exterior from bed")

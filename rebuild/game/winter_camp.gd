@@ -258,9 +258,9 @@ func reflector_logs(base:Vector3):
 	for side in [-1,1]:
 		var foot:Vector3=base+X*(side*0.77)
 		log_piece(foot-U*0.16,foot+U*1.0,0.068)
-	for j in 5:
-		var center:=base+U*(j*0.159+0.08)-Z*0.11
-		log_piece(center-X*0.92,center+X*0.92,0.091,j==4)
+	for j in cfg.reflector_courses:
+		var center:=base+U*((j+0.5)*cfg.log_pitch)-Z*0.11
+		log_piece(center-X*cfg.reflector_half_width,center+X*cfg.reflector_half_width,0.091,j==cfg.reflector_courses-1)
 
 func timber(s,stage:int):
 	var root:Node3D=v.shelter
@@ -291,6 +291,18 @@ func inside(s,bed_top:float):
 	rng.seed=cfg.map_seed+9+s.site
 	# Bedding sprigs spread out below the mat on the open face of the cut.
 	var height:=0.46 if cave else 0.08
+	if s.raised:
+		# Packed platform under the bedding. Keep the low doorway clear.
+		var platform:=BoxMesh.new()
+		platform.size=Vector3(1.08,cfg.bench_rise,2.19)
+		var base:=MeshInstance3D.new()
+		base.mesh=platform
+		base.position=Vector3(-0.48,cfg.bench_rise*0.5,-0.69)
+		var mat:=StandardMaterial3D.new()
+		mat.albedo_color=WHITE
+		base.material_override=mat
+		section.add_child(base)
+		height+=cfg.bench_rise
 	var at_x:float=0.45 if s.site==2 else (-0.18 if cave else -0.08)
 	for j in 76:
 		var p:=Vector3(at_x-0.36,height+rand(0,0.036),rand(-1.02,1.02) if s.site==2 else rand(-1.56,0.25))
@@ -344,7 +356,7 @@ func inside(s,bed_top:float):
 	bounce.light_color=Color("ff8437")
 	bounce.omni_range=3.4
 	section.add_child(bounce)
-	bounce.position=Vector3(0.15,0.6,1.46)
+	bounce.position=section.to_local(v.flame.position).lerp(origin+axis*0.85,0.52)+U*0.42
 
 func light_section(s):
 	var awake:bool=s.phase in [Sim.Phase.BED,Sim.Phase.WAKE]

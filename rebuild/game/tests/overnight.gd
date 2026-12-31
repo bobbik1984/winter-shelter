@@ -115,6 +115,13 @@ func journey(kind:int):
 			expect(v.shelter.visible and v.flame.visible==(s.flame()>0),"real campfire")
 			expect(Vector2(v.flame.position.x,v.flame.position.z).is_equal_approx(s.hearth()),"same fire position")
 			await capture("night")
+			await click("details")
+			var stopped:int=s.minute
+			await frame(12)
+			expect(game.details and s.minute==stopped and v.section.visible,"thermal view stops accelerated time")
+			await capture("heat")
+			await click("details")
+			expect(v.exterior,"thermal view restores player's lens")
 			await measure_rest()
 			var before:Vector3=v.camera.position
 			await swipe(Vector2(0.55,0.44),Vector2(0.45,0.45))
@@ -135,6 +142,7 @@ func journey(kind:int):
 	expect(game.s.seed_val==s.seed_val and game.s.region_data.resources==s.region_data.resources,"retry the same forest")
 
 func outpost():
+	var v=game.valley
 	var s=game.s
 	var bank:Vector2=s.basin.pockets.front()
 	await click("map")
@@ -187,6 +195,13 @@ func outpost():
 		elif s.minute>Sim.cfg.sunset+65 and not seen:
 			seen=true
 			await capture("night")
+			await click("details")
+			var stopped:int=s.minute
+			await frame(12)
+			expect(game.details and s.minute==stopped and v.section.visible,"thermal view stops accelerated time")
+			await capture("heat")
+			await click("details")
+			expect(v.exterior,"thermal view restores player's lens")
 			await measure_rest()
 	expect(s.survived() and s.outside_core(s.center()),"survive at a remote bank")
 	print("OUTPOST ",s.seed_val," ",s.center()," ",s.site," ",s.events," low=",s.low)

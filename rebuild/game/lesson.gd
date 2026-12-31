@@ -53,7 +53,7 @@ static func guide(s) -> Dictionary:
 	if s.stage<5:
 		return step(3,"build",timed("继续施工" if s.stage or s.work_span else "开始施工",s.work_plan().minutes),WORK[s.stage])
 	if not s.fire_end:
-		return step(4,"fire","点燃门火","在门外生火，火能暖到铺位，也能烘衣。")
+		return step(4,"fire","点燃门火",Sim.Tx.t("fire_tip"))
 	if s.wet>0 and s.flame()>=cfg.dry_minutes:
 		return step(4,"dry",timed("烘衣",cfg.dry_minutes),"施工后衣湿 %d%%，先烘干，睡着后散热更慢。" % roundi(100*s.wet))
 	return step(4,"bed","查看铺位","进雪沟看看铺位和今晚的冷醒预报。")

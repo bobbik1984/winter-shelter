@@ -80,6 +80,8 @@ var previous := {}
 var saved := false
 var record_file := "user://ridge.cfg"
 var details := false
+var return_outside:=false
+var return_manual:=false
 var page := 0
 var journal_events:=false
 var cursor:=-1
@@ -243,7 +245,7 @@ func activate(id:String):
 		if id=="speed":
 			fast_work=not fast_work
 			return
-	if id=="lens" and not paused and valley.inside and s.phase!=Phase.REPORT:
+	if id=="lens" and not details and not paused and valley.inside and s.phase!=Phase.REPORT:
 		night_touch=-1
 		valley.switch_lens()
 		valley.update(s,0,Vector2.ZERO,"")
@@ -327,6 +329,16 @@ func activate(id:String):
 		scrub_touch=-1
 		return
 	if id=="details":
+		if valley.inside and s.phase!=Phase.REPORT:
+			night_touch=-1
+			if not details:
+				return_outside=valley.exterior
+				return_manual=valley.manual_lens
+				if valley.exterior: valley.switch_lens()
+			else:
+				if return_outside: valley.switch_lens()
+				valley.manual_lens=return_manual
+			valley.update(s,0,Vector2.ZERO,"")
 		page=0
 		cursor=-1
 		event_index=-1
@@ -407,7 +419,11 @@ func activate(id:String):
 				if not s.confirm(): return
 				tell("已选址  ·  带回的材料自动卸到工地")
 		Phase.BED:
-			if id=="bed_pad" and s.pad_option:
+			if id=="lift" and s.lift_option:
+				s.lift_from_bed()
+				valley.exit_rest()
+				details=false
+			elif id=="bed_pad" and s.pad_option:
 				s.pad_from_bed()
 				valley.exit_rest()
 				details=false
@@ -420,14 +436,13 @@ func activate(id:String):
 			details=false
 		Phase.WAKE:
 			var before:float = s.warmth
-			var old_bed:float = s.bed_c()
 			s.respond(id)
 			slow=cfg.slow_seconds
 			if s.phase==Phase.SLEEP:
 				match id:
 					"warm": tell("起身活动  ·  保暖 +%d" % roundi(s.warmth-before))
-					"clear": tell("通风口已清理  ·  积雪带来的散热已消除")
-					"wood": tell("回暖 %+.1f  ·  铺位 %+.1f°C  ·  余 %d 柴" % [s.warmth-before,s.bed_c()-old_bed,s.pile.x])
+					"clear": tell(Sim.Tx.t("clear"))
+					"wood": tell(Sim.Tx.t("result") % [s.warmth-before,s.heat_text(),s.pile.x])
 			details = false
 	valley.update(s,0,Vector2.ZERO,"")
 

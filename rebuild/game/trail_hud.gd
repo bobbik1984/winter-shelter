@@ -228,7 +228,7 @@ func status_sheet():
 		label(Vector2(b+46,row+8),"%s   随身 %d   营地 %d" % [Sim.MATERIAL[i],s.pack[i],s.pile[i]],21)
 	draw_line(Vector2(a,y+268),Vector2(x+724,y+268),rim,1.8)
 	label(Vector2(a,y+308),"背包 %d / %d  ·  %s  ·  %s" % [s.pack.x+s.pack.y+s.pack.z,cfg.capacity,s.wind_label(s.pos),("日落 " + Sim.clock(cfg.sunset)) if s.minute<cfg.sunset else ("黎明 "+Sim.clock(cfg.dawn))],21,gold)
-	label(Vector2(a,y+354),s.fire_name()+("  ·  "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("  ·  铺位 %+.1f°C" % s.bed_c() if s.stage==5 else "")+"  ·  种子 #"+str(s.seed_val),20)
+	label(Vector2(a,y+354),s.fire_name()+("  ·  "+Sim.clock(s.fire_end)+" 转余烬" if s.flame() else "")+("  ·  "+s.heat_text() if s.stage==5 and s.fire_end else "")+"  ·  种子 #"+str(s.seed_val),20)
 	label(Vector2(a,y+396),cfg.weather_notes[s.weather_id],19,muted)
 	draw_line(Vector2(a,y+418),Vector2(x+724,y+418),rim,1.2)
 	label(Vector2(a,y+448),"野外规律印记（%d / %d）" % [game.milestones.size(),game.MILESTONE_LABELS.size()],19,gold)

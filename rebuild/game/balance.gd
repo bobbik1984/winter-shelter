@@ -126,7 +126,7 @@ extends Resource
 @export var dry_minutes := 25
 @export var bed_minutes := 14
 @export var build_wet := [0.22, 0.48, 0.12, 0.10]
-@export var loss := [3.15, 1.50, 4.15, 3.85]
+@export var loss := [1.63, 0.94, 3.21, 3.00]
 @export var ground_loss := 2.25
 @export var wind_loss := 2.8
 @export var wet_loss := 3.2
@@ -136,7 +136,6 @@ extends Resource
 @export var exercise_gain := 13.0
 @export var exercise_minutes := 12
 @export var snow_event := 1570
-@export var vent_penalty := 2.8
 @export var resources := [
 	[Vector2(-7,3),0,8], [Vector2(-3.5,3),1,5], [Vector2(-9,-2),2,3],
 	[Vector2(1.6,1.2),2,3], [Vector2(3.5,3.8),1,5], [Vector2(9,1),0,6],
@@ -179,14 +178,35 @@ extends Resource
 @export var blaze_power := 1.6
 @export var ember_power := 0.18
 @export var low_power := 0.5
-## [GAME] Simulated bed air index in game degrees, not a measured temperature.
+## [TUNE] Air, exposure and direct radiation. Rates are game reserve points/hour.
 @export var bed_base_c := [-7.0,-2.5,-9.0,-8.5]
-@export var heat_transfer := [1.0,0.38,1.38,1.24]
-@export var wind_leak := 0.38
-@export var warm_time := 18.0
-@export var cooling_time := 36.0
-@export var heat_per_degree := 0.64
-@export var wind_chill := 3.0
+@export var weather_degrees := 1.6
+@export var cold_layer_c := 1.35
+@export var layer_depth := 0.33
+@export var bench_rise := 0.18
+@export var bench_minutes := 16
+@export var bed_sill := [0.055,0.41,0.0,0.0]
+@export var bed_draft := [1.10,0.32,1.0,0.92]
+@export var raised_draft_cut := 0.54
+@export var ground_min := 0.32
+@export var pad_resistance := 10.0
+@export var mat_settle_hours := 5.0
+@export var compression := 0.16
+@export var contact_wet := 0.32
+@export var heat_transfer := [1.12,0.0,1.42,1.32]
+@export var radiant_range := 2.85
+@export var radiant_height := 0.52
+@export var body_height := 0.29
+@export var opening_half := [0.56,0.0,1.28,0.87]
+@export var opening_height := [1.19,0.0,1.65,1.34]
+@export var screen_view := 0.60
+@export var reflector_half_width := 0.92
+@export var reflector_courses := 5
+@export var log_pitch := 0.159
+@export var night_frost := 0.18
+@export var breath_cycle := 3.9
+@export var shiver_rate := 37.0
+@export var shiver_size := 0.012
 @export var baffle_minutes := 18
 @export var baffle_factor := 0.32
 @export var baffle_cost := Vector3i(1,1,0)
