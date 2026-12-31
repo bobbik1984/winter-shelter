@@ -1,5 +1,15 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》1.4.1-ridge · 2026-12-31 · R141 守火
+
+[GAME] 以已发布的 1.4.0-ridge 为基线。一次只添一份，火旺时锁定续柴。小火时按冷醒预测、辐射路径与备柴决定是否醒来看火，和冷醒分开记录。规则及调参见 [CORE_GAMEPLAY](CORE_GAMEPLAY.md)，外景表现见 [VISUAL_LANGUAGE](VISUAL_LANGUAGE.md)。本地 master 源码 31ed555，仅替换《隔脊》Android 下载入口，保留原版 0.9.4 与 Web。
+
+- [GAME] [下载页](https://test.bobbik.org/winter/download/) · [ARM64 正式包](https://test.bobbik.org/winter/download/winter-shelter-ridge-31ed555.apk) · [签名与回放](playtests/ridge/fire-watch/apk-checks.txt) · [公网校验](playtests/ridge/fire-watch/public.txt)。包名 org.bobbik.wintershelter.ridge，versionCode 16，v2/v3 签名证书与 1.4.0 一致。X1T Godot 4.3 校验了 64 个源文件与资源并通过 1,469 项逻辑检查。服务器验包后切换按钮，公网按实际链接匿名完整回下载，30,126,676 字节，SHA-256 91a14a4b0b5db5c8b268b827d7c98f42b51f5c78aa012a33c80dfd286e739490。未验证真机覆盖安装及帧率。
+- [GAME] Godot 4.7.2 · tests/run_all.gd 逻辑 1469 项、tests/touch.gd 全谷 2978 项、tests/lesson_touch.gd 教学 352 项、tests/fire_stir.gd 专项 188 项、tests/free_camp.gd 自由选址 1056 项均为零失败。点火和添柴仅按站在火边回暖，西岬点火后保暖 97.76，烤火后 100。临近天亮时回放只选剩余时间允许的操作。
+- [GAME] 无额外备柴的自由选址回放均未叫醒看火。林间单坡棚冷醒两次、倒木与垒高雪床各一次，起身活动后均到 07:00。全谷回放的高床洞遇到堵口，未触发守火。
+- [GAME] 专项固定日落雪沟、薄垫、衣湿 25%，随后用触控事件操作。20:27 [门火转小](playtests/ridge/fire-watch/watch_weak.png)，维持原状预计 03:15 冷醒。[添一份柴](playtests/ridge/fire-watch/watch_again.png) 后 20:32 回铺。22:46 拒绝再添，23:26 [只余炭火](playtests/ridge/fire-watch/watch_embers.png)，00:26 熄灭，05:24 首次冷醒，和添柴前的对照预测一致。
+- [GAME] Windows 桌面 844×390 隐藏窗口自动回放。上述三帧依次为 3 / 6 / 10 FPS，RenderingServer 实测 GPU 12.75 / 12.06 / 13.52 ms。含快进和截图开销，未测 Android 真机。
+
 ## 《隔脊》1.4.0-ridge · 2026-12-31 · R140
 
 [GAME] 基线 5b9b630。正式源码 a8630ea。仅更新《隔脊》Android 入口，保留原版 0.9.4 与 Web。回滚锚点为上一版下载页和 bb8c3f6 签名包。

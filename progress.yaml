@@ -4,24 +4,24 @@
 project:
   name: Winter Shelter (Snow Shelter Challenge)
   code: wild
-  version: "1.4.0-ridge"
+  version: "1.4.1-ridge"
   status: dev
   tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
-  current_milestone: "0.9.4 归档。《隔脊》1.4.0 已发布并完成公网回下载校验，Android 真机覆盖安装和性能待验证"
+  current_milestone: "0.9.4 归档。《隔脊》1.4.1 已发布并完成公网回下载校验，Android 真机覆盖安装和性能待验证"
   branch: master
   blocker: "Android 真机覆盖安装、交互与性能，以及真人读图观察待验"
   updated: "2026-12-31"
-  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、连续施工、随机山谷、自由落点、实地过夜、抬床和热量路径"
-  game_revision: "a8630ea"
-  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/night-valley/checks.txt, playtests/ridge/140/windows.txt, playtests/ridge/140/apk-checks.txt, playtests/ridge/140/public.txt]
+  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、连续施工、随机山谷、自由落点、实地过夜、抬床、热量路径和夜间守火"
+  game_revision: "31ed555"
+  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/night-valley/checks.txt, playtests/ridge/140/windows.txt, playtests/ridge/140/apk-checks.txt, playtests/ridge/140/public.txt, playtests/ridge/fire-watch/apk-checks.txt, playtests/ridge/fire-watch/public.txt]
 
 ridge_android:
-  version: "1.4.0-ridge"
-  version_code: 15
-  source: "a8630ea"
+  version: "1.4.1-ridge"
+  version_code: 16
+  source: "31ed555"
   delivery: done
   device_validation: todo
-  evidence: playtests/ridge/140/public.txt
+  evidence: playtests/ridge/fire-watch/public.txt
 
 legacy_version: "0.9.4"
 legacy_revision: "0f1c587"
@@ -29,6 +29,21 @@ legacy_pending: "原版 Android 覆盖安装与 U5 新玩家独立试玩"
 legacy_playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
 
 phases:
+  - id: R141-F
+    name: "《隔脊》守火与交付"
+    tasks:
+      - {id: R141-Fire, text: "火势渐弱，限制一次一份", status: done, evidence: playtests/ridge/fire-watch/apk-checks.txt}
+      - {id: R141-Watch, text: "醒来看火与两种选择的冷醒预报", status: done, evidence: playtests/ridge/fire-watch/apk-checks.txt}
+      - {id: R141-APK, text: "正式签名及包内回放", status: done, evidence: playtests/ridge/fire-watch/apk-checks.txt}
+      - {id: R141-GET, text: "公开按钮完整回下载", status: done, evidence: playtests/ridge/fire-watch/public.txt}
+  - id: R141-V
+    name: "守火真机测试"
+    tasks:
+      - {id: R141-UPGRADE, text: "1.4.0 覆盖安装与进度保留", status: todo}
+      - {id: R141-DEVICE, text: "守火界面、操作与持续帧率", status: todo}
+      - {id: R141-PLAYER, text: "玩家区分醒来看火与冷醒", status: todo}
+
+previous_ridge_phases:
   - id: R140-F
     name: "《隔脊》夜间热量与保暖"
     tasks:
@@ -49,7 +64,6 @@ phases:
       - {id: R140-PERF, text: "真机持续帧率与温升", status: todo}
       - {id: R140-PLAYER, text: "真人独立解释冷醒和下局选择", status: todo}
 
-previous_ridge_phases:
   - id: R130-F
     name: "《隔脊》1.3.0 玩法与画面"
     tasks:
@@ -244,30 +258,26 @@ android_v02_20261115:
   evidence: "语言 2821 项；全量 15 suites / 4061 assertions PASS；真实窗口手机配置 30/15/15 FPS，后台/恢复及物理 60 Hz PASS；snapshots/power_20261115_*.png"
   limitations: "桌面 CPU 对比通过；Android 真机安装、温度和耗电未验收；渲染后端提示与退出泄漏仍存在"
 
-progress_review: {"accept": "1.3.0 技术验收 7/11，真机与真人待验 4 项", "note": "两版 Godot 逻辑检查、桌面及解包回放和公网完整回下载通过。尚未在手机验证。", "revision": "bb8c3f6", "date": "2026-12-28", "evidence": "CURRENT_STAGE.md", "automatic": "passed_with_observations"}
+progress_review: {"accept": "1.4.1 守火、签名包及公网回下载已验，真机与真人待验", "note": "两版 Godot 逻辑检查、桌面及解包回放和公网完整回下载通过。尚未在手机验证。", "revision": "31ed555", "date": "2026-12-31", "evidence": "CURRENT_STAGE.md", "automatic": "passed_with_observations"}
 
 # Dashboard v1 · 复核依据见对应阶段记录。无独立清单保留 null。
 dashboard_metrics:
   version: 1
   as_of: '2026-12-31'
   maturity:
-    implementation: playtests/ridge/140/windows.txt
-    workflow: playtests/ridge/140/README.md
-    delivery: playtests/ridge/140/public.txt
+    implementation: playtests/ridge/fire-watch/apk-checks.txt
+    workflow: CURRENT_STAGE.md
+    delivery: playtests/ridge/fire-watch/public.txt
   iteration:
-    scope: R140-Android
-    items: [R140-Heat, R140-Bed, R140-Fire, R140-View]
+    scope: R141-Android
+    items: [R141-Fire, R141-Watch, R141-APK, R141-GET]
   acceptance:
-    scope: R140
+    scope: R141
     items:
-      - {id: R140-A-Heat, status: passed, evidence: playtests/ridge/140/windows.txt}
-      - {id: R140-A-Bed, status: passed, evidence: playtests/ridge/140/bank_raised.png}
-      - {id: R140-A-Fire, status: passed, evidence: playtests/ridge/140/windows.txt}
-      - {id: R140-A-View, status: passed, evidence: playtests/ridge/140/README.md}
-      - {id: R140-A-Loop, status: passed, evidence: playtests/ridge/140/windows.txt}
-      - {id: R140-A-Package, status: passed, evidence: playtests/ridge/140/apk-checks.txt}
-      - {id: R140-A-Public, status: passed, evidence: playtests/ridge/140/public.txt}
-      - {id: R140-UPGRADE, status: pending}
-      - {id: R140-DEVICE, status: pending}
-      - {id: R140-PERF, status: pending}
-      - {id: R140-PLAYER, status: pending}
+      - {id: R141-A-Fire, status: passed, evidence: playtests/ridge/fire-watch/apk-checks.txt}
+      - {id: R141-A-Watch, status: passed, evidence: playtests/ridge/fire-watch/watch_weak.png}
+      - {id: R141-A-Package, status: passed, evidence: playtests/ridge/fire-watch/apk-checks.txt}
+      - {id: R141-A-Public, status: passed, evidence: playtests/ridge/fire-watch/public.txt}
+      - {id: R141-UPGRADE, status: pending}
+      - {id: R141-DEVICE, status: pending}
+      - {id: R141-PLAYER, status: pending}

@@ -1,0 +1,12 @@
+2026-12-31  31ed555  Android 1.4.1-ridge  ARM64  versionCode 16
+Anonymous GET https://test.bobbik.org/winter/download/
+Previous HTML SHA-256 b1a781767e6e9a68fe1b6f47b0e08f45666e25f0cd6dcec810188805a1a942d0
+STAGED APK VERIFIED 30126676 91a14a4b0b5db5c8b268b827d7c98f42b51f5c78aa012a33c80dfd286e739490
+PUBLISHED 3bfe4fa30a71125071e6c2e8230c5c368533bbab92fd020fc774608690ac1751
+Buttons: winter-shelter-ridge-31ed555.apk and winter-shelter-0f1c587.apk
+Original 0.9.4 card unchanged.
+https://test.bobbik.org/winter/download/winter-shelter-ridge-31ed555.apk
+X1T and Windows followed the public button and downloaded the full APK.
+PUBLIC VERIFIED 30126676 91a14a4b0b5db5c8b268b827d7c98f42b51f5c78aa012a33c80dfd286e739490
+X1T cmp against signed release: identical.
+Windows ZIP integrity check passed.

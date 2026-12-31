@@ -1,6 +1,6 @@
 # 隔脊 · 一晚与四种庇护所
 
-[GAME] **[1.4.0-ridge · Android 已发布](https://test.bobbik.org/winter/download/)**　[签名与回归](../playtests/ridge/140/apk-checks.txt) · [公网校验](../playtests/ridge/140/public.txt) · [查看桌面渲染对照](../playtests/ridge/night-valley/index.html) · [回放记录](../playtests/ridge/night-valley/checks.txt)。教学后自由进入森林会生成新地形。打开全谷图，点一处无名雪坡，检查路线再出发。入睡后横拖观察四周、竖拖调远近，点「看铺位」查看营地内部。想检验不同决策就选「同图再试」，想重新探路就选「换张地图」。
+[GAME] **[1.4.1-ridge · Android 已发布](https://test.bobbik.org/winter/download/)**　[签名与回归](../playtests/ridge/fire-watch/apk-checks.txt) · [公网校验](../playtests/ridge/fire-watch/public.txt) · [查看桌面渲染对照](../playtests/ridge/night-valley/index.html) · [回放记录](../playtests/ridge/night-valley/checks.txt)。火弱时一次添一份柴，醒来看火可比较添柴与继续睡的冷醒预报。教学后自由进入森林会生成新地形。打开全谷图，点一处无名雪坡，检查路线再出发。入睡后横拖观察四周、竖拖调远近，点「看铺位」查看营地内部。想检验不同决策就选「同图再试」，想重新探路就选「换张地图」。
 
 [GAME] [四种过夜实拍](../playtests/ridge/140/README.md)。睡前点「热量路径」或左上体感看身体得失热，金色指向身体，紫色从背下流失，蓝色提示风、湿衣和冷层。查看时暂停快进。雪沟可额外垒高雪床。比较抬床和加铺各自的冷醒预报，点一次执行一次，再决定下一步。高床洞门火只暖门外的人。遇到堵口要先疏通。
 

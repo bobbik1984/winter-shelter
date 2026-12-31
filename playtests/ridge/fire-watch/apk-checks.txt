@@ -1,0 +1,27 @@
+2026-12-31  1.4.1-ridge  source 31ed555
+Rebuild tree a0bf6e3087b3a914a321a7b71733152915cb0ef8
+64 Git source and shared asset SHA-256 checks matched before export.
+Godot 4.3 stable 77dcf97d8, X1T, isolated Android export.
+RIDGE checks=1469 failures=0
+MANIFEST org.bobbik.wintershelter.ridge 1.4.1-ridge 16 arm64-v8a
+APK winter-shelter-ridge-31ed555.apk
+30126676 bytes
+SHA-256 91a14a4b0b5db5c8b268b827d7c98f42b51f5c78aa012a33c80dfd286e739490
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+Certificate matches 1.4.0.
+
+Signed APK assets, Xvfb / Mesa 3D
+FIRE checks=188 taps=5 failures=0
+FREE checks=1056 taps=85 failures=0
+GUIDE checks=352 taps=48 failures=0
+APK_3D_DONE
+16:35 sleep, 20:27 add one log, 20:32 sleep, 22:46 decline, 23:26 embers, 00:26 out, 05:24 cold wake.
+
+Separate extracted copy, 3D drawing disabled for touch replay
+OVERNIGHT checks=1124 taps=91 failures=0
+WORK checks=99 failures=0
+TOUCH checks=2978 taps=239 failures=0
+APK_UI_DONE
+No Android device installation, hardware performance or physical touch test.
