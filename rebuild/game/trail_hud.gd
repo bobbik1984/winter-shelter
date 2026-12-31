@@ -203,7 +203,7 @@ func body(rate:float):
 	if s.fire_end:
 		panel(Rect2(24,231,227,54),shade,28)
 		glyph("fire",Vector2(54,258),gold if s.flame() else muted,0.88)
-		label(Vector2(80,266),"燃至 "+Sim.clock(s.fire_end) if s.flame() else s.fire_name(),20)
+		label(Vector2(80,266),s.fire_name()+" "+Sim.clock(s.fire_end) if s.flame() else s.fire_name(),20)
 	if s.warmth<=cfg.critical:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(frost,0.48),false,10)
 

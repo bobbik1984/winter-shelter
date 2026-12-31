@@ -91,7 +91,11 @@ func camp_actions():
 	var fire: String="添柴" if s.flame() else ("复燃" if s.fire_end else "生火")
 	var cost:=Sim.items(s.fuel_cost())
 	# Keep a generous 20px safety gutter between the primary right-thumb button (width-270) and camp maintenance buttons.
-	button("fire","门外无火位" if not s.fire_space else fire+" · "+("缺"+need if need else cost),width-548,height-91,258,false,not need.is_empty() or not s.fire_space)
+	var locked:bool=s.refuel_locked(s.fire_end)
+	var fire_title:=fire+" · "+("缺"+need if need else cost)
+	if locked: fire_title=Tx.t("ready_fire") % Sim.clock(s.refuel_at(s.fire_end))
+	if not s.fire_space: fire_title="门外无火位"
+	button("fire",fire_title,width-548,height-91,258,false,locked or not need.is_empty() or not s.fire_space)
 	var x:=width-562
 	if s.blocked:
 		x-=148
@@ -369,7 +373,10 @@ func field():
 		var cost:Vector3i=s.trail_cost()
 		var need:=Sim.items((cost-s.pack).max(Vector3i.ZERO))
 		var left:float=width-(692 if secondary else 560)
-		button("trailfire",("添柴" if pit.is_finite() else ("生火" if need else "野外生火"))+" · "+("缺"+need if need else Sim.items(cost)),left,height-91,266,false,not need.is_empty())
+		var locked:bool=pit.is_finite() and s.refuel_locked(s.trail_fires[pit])
+		var text:String=("添柴" if pit.is_finite() else ("生火" if need else "野外生火"))+" · "+("缺"+need if need else Sim.items(cost))
+		if locked: text=Tx.t("ready_fire") % Sim.clock(s.refuel_at(s.trail_fires[pit]))
+		button("trailfire",text,left,height-91,266,false,locked or not need.is_empty())
 		if pit.is_finite():
 			button("trailrest","烤火 · 余 %d分" % (s.trail_fires[pit]-s.minute),left,height-169,266,true)
 
@@ -456,14 +463,18 @@ func sleep_bar(f:Dictionary):
 	panel(Rect2(24,y,width-48,98),ink,18)
 	label(Vector2(47,y+38),Tx.t("sleeping")+"   ·   "+diagnosis(f)+"   ·   "+heat_trend(f.rate),21,paper)
 	var status:String=s.heat_text()
-	if s.flame(): status+="  "+Sim.clock(s.fire_end)
+	if s.flame(): status=Tx.t("burn_left") % [s.fire_name(),s.flame()]+"  ·  "+status
 	var cue:String="横拖环顾，竖拖远近" if game.valley.exterior else sill_text()
+	if s.flame(): cue=Tx.t("stock") % s.pile.x
 	if game.details: cue=Tx.t("trend")
 	label(Vector2(47,y+74),status+"   ·   "+cue,20,gold if f.fire>0 else muted)
 	label(Vector2(left,y+36),Sim.clock(s.asleep)+" 入睡",18,muted)
 	label(Vector2(left+bar-94,y+36),Sim.clock(cfg.dawn)+" 天亮",18,muted)
 	draw_line(Vector2(left,y+64),Vector2(left+bar,y+64),rim,6)
-	if s.flame(): draw_line(Vector2(now,y+64),Vector2(until,y+64),gold,6)
+	if s.flame():
+		var weak:=left+bar*clampf((s.refuel_at(s.fire_end)-s.asleep)/span,0,1)
+		if weak>now: draw_line(Vector2(now,y+64),Vector2(weak,y+64),gold,6)
+		draw_line(Vector2(maxf(now,weak),y+64),Vector2(until,y+64),alert,6)
 	draw_line(Vector2(left,y+64),Vector2(now,y+64),frost,6)
 	draw_circle(Vector2(now,y+64),8,paper)
 	button("up","起身照料",width-258,y+17,206,true)
@@ -480,7 +491,7 @@ func night():
 	var y:=height-177
 	panel(Rect2(24,y,width-48,155),ink,18)
 	var title:String="睡前检查" if s.phase==Phase.BED else ("熟睡中" if s.phase==Phase.SLEEP else s.wake_reason)
-	if not s.blocked: title+="  ·  "+diagnosis(f)
+	if not s.blocked and not s.fire_stir: title+="  ·  "+diagnosis(f)
 	label(Vector2(46,y+37),title,24,gold)
 	label(Vector2(46,y+73),sill_text()+"   ·   "+heat_trend(f.rate),21)
 	var info:String=s.heat_text()+"   ·   "+Tx.t("mat_thick" if s.padded else "mat_thin")+"   ·   "+Tx.t("left") % s.pile.x
@@ -497,6 +508,13 @@ func night():
 		elif s.pad_before: hint=s.pad_before+"  →  "+hint
 		elif not s.padded and not s.pile.y: hint+="  ·  加铺还缺 1 份垫料"
 		if s.site==1 and not s.vent_due and s.has_vent_clog() and not s.blocked: hint+=" · "+Tx.t("risk")
+		var watch:int=s.fire_pause_at()
+		var low_now:bool=s.flame()>0 and not s.refuel_locked(s.fire_end) and s.pile.x>0 and s.view_factor()>0 and not s.blocked
+		if (watch>=0 or low_now) and not game.details and not game.lesson:
+			var tip:String=Tx.t("watch_tip") % Sim.clock(watch) if watch>=0 else Tx.t("already_low")
+			panel(Rect2(width-374,y-68,350,56),ink,18)
+			label(Vector2(width-199,y-32),tip,20,gold,true)
+			if watch>=0 and not s.pad_before: hint=Tx.t("unaided")+hint
 		if s.lift_option and not game.lesson and not game.details:
 			panel(Rect2(24,y-84,493,74),ink,16)
 			button("lift",Tx.t("work") % cfg.bench_minutes,30,y-79,222)
@@ -508,6 +526,11 @@ func night():
 			button("bed_pad","加铺 · 1 草 / %d 分" % cfg.bed_minutes,left,y+66,306,game.lesson and not s.asleep)
 		button("back","回到营地",width-431,y+47,170)
 		button("sleep","入睡",width-242,y+47,193,true,game.lesson and not s.asleep and s.pad_option)
+	elif s.fire_stir:
+		hint=Tx.t("tend_tip") % [Sim.cold_text(s.forecast),Sim.cold_text(s.stoke_forecast)]
+		button("up","起身照料",width-720,y+47,163)
+		button("rest",Tx.t("slept"),width-543,y+47,158)
+		button("wood",Tx.t("stoke") % cfg.ignition_minutes,width-371,y+47,319,true)
 	elif s.phase==Phase.WAKE:
 		hint=Tx.t("back_out") if s.site==1 else Tx.t("warm_hint")
 		if s.blocked: hint="通风口堵住了，先清理积雪"
@@ -521,7 +544,7 @@ func night():
 		else:
 			button("warm","活动 %d分" % cfg.exercise_minutes,width-467,y+47,160,false,s.stamina<cfg.activity_cost)
 		button("rest","继续睡",width-293,y+47,152,false,s.blocked)
-		if s.fire_end and not s.blocked and not game.details and cfg.dawn-s.minute>cfg.bask_minutes+cfg.ignition_minutes:
+		if s.can_stoke_from_bed() and not game.details:
 			button("wood","添柴烤火 · 1柴 / %d分" % (cfg.ignition_minutes+cfg.bask_minutes),width-501,y-81,312,false,s.pile.x<1)
 	label(Vector2(46,y+139),hint,19,gold)
 	night_tools(f)

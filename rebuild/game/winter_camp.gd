@@ -23,7 +23,9 @@ func hearth():
 	for i in 9:
 		var cpos:=dir(i*2.4)*rand(0.04,0.22)+U*0.07
 		lump(cpos,Vector3(0.09,0.048,0.09),Color("d64514").lerp(Color("ff922e"),rand(0,1)),5)
-	v.finish(v.flame).material_override=coal_mat
+	var coals:=v.finish(v.flame) as MeshInstance3D
+	coals.name="Coals"
+	coals.material_override=coal_mat
 	# Sculpted multi-height organic flame tongues (tall central flame + dancing side tongues + bright inner heart).
 	flame_mat=ShaderMaterial.new()
 	flame_mat.shader=preload("res://flame.gdshader")
@@ -43,9 +45,12 @@ func hearth():
 		var h:=rand(0.24,0.44)
 		v.limb(p,p*0.75+U*(0.13+h*0.52),0.064,0.048,Color("ffe36e"),false,5)
 		v.limb(p*0.75+U*(0.13+h*0.52),p*0.3+U*(0.13+h)+X*0.04,0.048,0.006,Color("fff7be"),false,5)
-	v.finish(v.flame).material_override=flame_mat
+	var tongues:=v.finish(v.flame) as MeshInstance3D
+	tongues.name="Tongues"
+	tongues.material_override=flame_mat
 	for cloud in [smoke,sparks]:
 		var mist:bool=cloud==smoke
+		cloud.name="Smoke" if mist else "Sparks"
 		v.flame.add_child(cloud)
 		cloud.position.y=0.66 if mist else 0.28
 		# Strictly bounded mobile particle budget: <= 14 smoke, <= 24 sparks.
@@ -74,6 +79,22 @@ func hearth():
 		scale_curve.add_point(Vector2(0,0.6 if mist else 1))
 		scale_curve.add_point(Vector2(1,2.3 if mist else 0.06))
 		cloud.scale_amount_curve=scale_curve
+
+# Scale only the visible flame above the 0.11 m base. Keep logs and stones fixed.
+func show_fire(pit:Node3D,strength:float,lit:bool,time:float):
+	var tongues:MeshInstance3D=pit.get_node("Tongues")
+	var coals:MeshInstance3D=pit.get_node("Coals")
+	var sparks_fx:CPUParticles3D=pit.get_node("Sparks")
+	var smoke_fx:CPUParticles3D=pit.get_node("Smoke")
+	tongues.visible=lit
+	tongues.scale.y=maxf(0.01,strength)*(1+sin(time*14)*0.11)
+	tongues.position.y=0.11*(1.0-tongues.scale.y)
+	tongues.material_override.set_shader_parameter("intensity",strength)
+	tongues.material_override.set_shader_parameter("wind_dir",flame_mat.get_shader_parameter("wind_dir"))
+	coals.material_override.albedo_color=Color("302221").lerp(Color.WHITE,clampf(strength/cfg.ember_power,0,1))
+	sparks_fx.emitting=lit and strength>cfg.ember_power
+	smoke_fx.emitting=lit
+	smoke_fx.position.y=0.11+0.55*tongues.scale.y
 
 # Cross sections through the piled snow. The outside edge follows this hillside
 # in world space. +Z is the walking line and must remain open in every orientation.

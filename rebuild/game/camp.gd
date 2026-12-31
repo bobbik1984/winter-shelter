@@ -393,9 +393,10 @@ func activate(id:String):
 				sounds.cue("brush")
 				tell("材料已放在营地")
 			elif id in ["fire","trailfire"] and direction==Vector2.ZERO:
+				var prior:int=s.minute
 				var msg:String=s.kindle()
 				tell(msg)
-				if s.flame()>0 or not s.trail_fires.is_empty():
+				if s.minute>prior:
 					sounds.cue("spark")
 					valley.burst(s.hearth() if s.at_camp() else s.pos,"spark")
 			elif id=="trailrest":
@@ -436,13 +437,17 @@ func activate(id:String):
 			details=false
 		Phase.WAKE:
 			var before:float = s.warmth
+			var was_fire:bool=s.fire_stir
 			s.respond(id)
 			slow=cfg.slow_seconds
 			if s.phase==Phase.SLEEP:
 				match id:
 					"warm": tell("起身活动  ·  保暖 +%d" % roundi(s.warmth-before))
 					"clear": tell(Sim.Tx.t("clear"))
-					"wood": tell(Sim.Tx.t("result") % [s.warmth-before,s.heat_text(),s.pile.x])
+					"wood":
+						sounds.cue("spark")
+						valley.burst(s.hearth(),"spark")
+						tell(Sim.Tx.t("fire_again") % s.pile.x if was_fire else Sim.Tx.t("result") % [s.warmth-before,s.heat_text(),s.pile.x])
 			details = false
 	valley.update(s,0,Vector2.ZERO,"")
 
@@ -556,7 +561,8 @@ func _process(dt):
 		else: reset_input()
 		if s.phase==Phase.SLEEP and not details:
 			slow=maxf(0,slow-dt)
-			night_fraction += minf(dt,0.2)*(cfg.night_start_speed if slow>0 else cfg.night_speed)
+			var fading:bool=s.flame()>0 and s.flame()<=2*cfg.low_fire_minutes and s.view_factor()>0
+			night_fraction += minf(dt,0.2)*(cfg.night_start_speed if slow>0 or fading else cfg.night_speed)
 			var ticks := floori(night_fraction)
 			night_fraction -= ticks
 			s.advance(ticks)

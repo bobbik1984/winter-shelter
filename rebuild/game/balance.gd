@@ -177,7 +177,6 @@ extends Resource
 @export var blaze_minutes := 65
 @export var blaze_power := 1.6
 @export var ember_power := 0.18
-@export var low_power := 0.5
 ## [TUNE] Air, exposure and direct radiation. Rates are game reserve points/hour.
 @export var bed_base_c := [-7.0,-2.5,-9.0,-8.5]
 @export var weather_degrees := 1.6

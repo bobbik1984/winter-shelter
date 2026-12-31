@@ -2,6 +2,11 @@ extends RefCounted
 # Keep interface strings separate from the energy budget. The original game
 # defaults to Chinese. Other locales can replace these keys via TranslationServer.
 const ZH = {
+	"full_fire":"火还旺 · %s 可添柴", "fading":"火势渐弱", "fire_stir":"门火转小 · 剩 %d 分钟明火",
+	"stoke":"添 1 柴再睡 · %d 分", "tend_tip":"继续睡%s  ·  添柴后%s",
+	"decline":"让火自然熄灭，继续睡",
+	"fire_again":"已添 1 柴，火势回升 · 余 %d 柴", "ready_fire":"%s 可添柴", "burn_left":"%s · 剩 %d 分",
+	"watch_tip":"预计 %s 醒来看火", "already_low":"小火 · 回营可添 1 柴", "unaided":"不添柴", "slept":"继续睡", "stock":"备柴 %d",
 	"soon":"离天亮还有 %d 分钟", "full":"保暖已满", "air":"铺边空气 %+.1f°C", "total":"净变化  %+.1f / 时",
 	"raise":"垒高雪床", "done":"已垒高雪床", "work":"垒高雪床 · %d 分",
 	"sill":"床高出入口 %d 厘米", "open":"敞口 · 空气流动",

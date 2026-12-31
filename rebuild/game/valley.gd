@@ -407,16 +407,21 @@ func update_trail_fires(s):
 			add_child(model)
 			model.position=world(point)+Vector3.UP*0.08
 			model.scale=Vector3.ONE
+			for part in ["Coals","Tongues"]:
+				var mesh:MeshInstance3D=model.get_node(part)
+				mesh.material_override=mesh.material_override.duplicate()
 			var light:OmniLight3D=fire.duplicate()
 			model.add_child(light)
 			light.position=Vector3.UP*0.5
-			light.light_energy=1.35
+			light.name="Glow"
 			light.show()
 			wild_models[point]=model
 		var pit:Node3D=wild_models[point]
 		pit.position.y=world(point).y+0.025-cfg.snow_sink.y*s.surface_history.sample(point).z
 		pit.visible=true
-		pit.scale.y=1+sin(time*18)*0.14
+		var strength:float=s.trail_power(point)
+		camp.show_fire(pit,strength,true,time)
+		pit.get_node("Glow").light_energy=1.35*strength
 
 func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	var history=s.surface_history
@@ -529,11 +534,10 @@ func update(s,dt:float,motion:Vector2,action:String,dig_progress:=0.0):
 	last_scoop=scoop
 	land.powder.set_shader_parameter("dig",Vector4(axis.x,axis.y,floor_y,float(s.site) if fraction>0 else -1.0))
 	land.powder.set_shader_parameter("excavation",Vector2(fraction,cfg.spoil_rise*minf(1.0,s.footing)*fraction))
-	var intensity:=clampf(s.power(s.minute),0.1,1.45)
+	var intensity:=clampf(s.power(s.minute),0.0,1.45)
 	if s.fire_end and s.site>=0:
 		flame.position.y=world(s.hearth()).y+0.025-cfg.snow_sink.y*history.sample(s.hearth()).z
-	flame.scale.y = intensity*(1+sin(time*14)*0.11)
-	if camp.flame_mat: camp.flame_mat.set_shader_parameter("intensity",intensity)
+	if flame.visible: camp.show_fire(flame,intensity,s.flame()>0,time)
 	fire.light_color = Color("d84919").lerp(Color("ff9b34"),clampf(intensity,0.0,1.0))
 	fire.light_energy = intensity*(1.12+darkness*1.34)*(1.0+sin(time*12)*0.07+cos(time*21)*0.045)
 	var gust:float=s.gust_at(s.pos,s.minute)
@@ -617,7 +621,7 @@ func switch_lens():
 func night_view(s,dt:float,darkness:float):
 	if last_phase!=s.phase:
 		if not manual_lens:
-			exterior=s.phase==Sim.Phase.SLEEP
+			exterior=s.phase==Sim.Phase.SLEEP or s.fire_stir
 			if not exterior: transition=0
 		last_phase=s.phase
 	if exterior:

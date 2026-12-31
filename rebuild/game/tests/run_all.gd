@@ -48,10 +48,10 @@ func run(s,help:bool):
 		var now:int=s.minute
 		s.advance(12)
 		check(now==s.minute,"time stopped")
-		if not help: s.respond("rest")
+		if s.fire_stir or not help: s.respond("rest")
 		elif s.blocked: s.respond("clear")
 		elif s.efforts==0: s.respond("warm")
-		elif s.site==0 and s.pile.x and s.fire_end: s.respond("wood")
+		elif s.site==0 and s.pile.x and s.can_stoke_from_bed(): s.respond("wood")
 		else: s.respond("warm")
 	print(Sim.NAMES[s.site]," finish ",Sim.clock(s.finished)," min ",s.low," ",s.events," ",s.advice())
 	check(s.phase==Phase.REPORT,"reached report")
@@ -79,10 +79,14 @@ func thermal_checks():
 		var cold:float=s.bed_c()
 		s.kindle()
 		check(is_equal_approx(s.bed_c(),cold) and s.pile.x==2 and s.pile.z==0,"ignition does not heat bed air")
+		check(s.outside_rate("kindle")>s.outside_rate("bask"),"fuel handling is not basking")
 		var before:float=s.warmth
 		s.prepare("bask")
 		check(s.warmth>before,"outside rewarming")
-		s.pass_day(Sim.cfg.blaze_minutes+Sim.cfg.low_fire_minutes)
+		var locked_at:int=s.minute
+		s.kindle()
+		check(s.minute==locked_at and s.pile.x==2,"no stacking wood on a hot fire")
+		s.pass_day(s.flame()-Sim.cfg.low_fire_minutes)
 		var old_heat:float=s.heat
 		var old_end:int=s.fire_end
 		var span:int=s.burn_span()
@@ -681,9 +685,75 @@ func energy_checks():
 				var forecast:int=s.forecast
 				s.sleep()
 				s.advance(2000)
+				if s.fire_stir:
+					s.respond("rest")
+					s.advance(2000)
 				check((s.phase==Phase.REPORT and forecast==-1) or (s.phase==Phase.WAKE and s.minute==forecast),"minute agreement "+str([weather,face,improved]))
 
+func fire_checks():
+	var previous:float=Sim.cfg.blaze_power
+	var smooth:=true
+	for elapsed in range(Sim.cfg.fire_minutes+Sim.cfg.ember_minutes+1):
+		var current:=Sim.burn_curve(Sim.cfg.fire_minutes-elapsed,Sim.cfg.blaze_minutes-elapsed)
+		if current>previous or current<0.0: smooth=false
+		previous=current
+	check(smooth and previous==0,"continuous burn fades to zero")
+	var s=Sim.new()
+	s.site=0
+	s.anchor=Sim.cfg.camps[0]
+	s.facing=1
+	s.stage=5
+	s.footing=s.dig()
+	s.pos=s.approach()
+	s.pile=Vector3i(4,0,1)
+	s.minute=Sim.cfg.sunset
+	s.wet=0.25
+	s.kindle()
+	var until:int=s.fire_end
+	var original:int=s.minute
+	s.pack.x=1
+	s.kindle()
+	check(s.pack.x==1 and s.pile.x==2 and s.minute==original and s.fire_end==until,"locked attempt cannot unload or burn time")
+	s.pack.x=0
+	var field=s.copy_state()
+	field.pass_day(field.flame()-Sim.cfg.low_fire_minutes-1)
+	field.kindle()
+	check(field.pile.x==2 and field.fire_end==until,"one minute too soon")
+	field.pass_day(1)
+	field.kindle()
+	field.kindle()
+	check(field.pile.x==1 and field.fire_end>until,"one log at boundary, no repeat")
+	s.prepare("bed")
+	var cold:int=s.forecast
+	var stir:int=s.fire_pause_at()
+	check(stir==until-Sim.cfg.low_fire_minutes and cold>stir,"expected fire watch")
+	s.pile.x=0
+	check(s.fire_pause_at()<0,"no reserve no watch")
+	s.pile.x=2
+	s.site=1
+	check(s.fire_pause_at()<0,"tunnel blocks watch")
+	s.site=0
+	s.forecast=-1
+	check(s.fire_pause_at()<0,"quiet if warm until dawn")
+	s.forecast=cold
+	var clock_before:int=s.next_wake
+	s.sleep()
+	s.advance(2000)
+	check(s.phase==Phase.WAKE and s.fire_stir and s.minute==stir and s.wakes==0 and s.first_cold.is_empty(),"pause is not cold")
+	var improved:int=s.stoke_forecast
+	s.respond("wood")
+	check(s.minute==stir+Sim.cfg.ignition_minutes and s.pile.x==1 and s.forecast==improved and (improved>cold or improved<0),"stoke preview and actual cost")
+	s.advance(2000)
+	check(s.fire_stir and s.wakes==0 and s.first_cold.is_empty(),"new load can fade again")
+	var before:int=s.minute
+	s.respond("rest")
+	check(s.minute==before and s.next_wake==clock_before and s.pile.x==1,"declining is free and does not defer cold")
+	s.advance(2000)
+	check(s.wakes==1 and s.minute==improved and not s.fire_stir and s.first_cold.minute==s.minute,"cold wake preserved")
+	print("FIRE initial=",Sim.clock(cold)," stoke=",Sim.clock(stir)," cold=",Sim.clock(s.minute))
+
 func _initialize():
+	fire_checks()
 	energy_checks()
 	basin_checks()
 	work_checks()
@@ -822,6 +892,9 @@ func route_checks():
 	if fire.is_finite():
 		var until:int=trip.trail_fires[fire]
 		trip.pack.x=1
+		trip.kindle()
+		check(trip.trail_fires[fire]==until and trip.pack.x==1,"trail fire cannot stack")
+		trip.pass_day(until-trip.minute-Sim.cfg.low_fire_minutes)
 		trip.kindle()
 		check(trip.trail_fires[fire]>until and trip.pack.x==0,"refuel nearby fire")
 		check(trip.outside_rate()<0,"warm by trail fire")

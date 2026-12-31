@@ -134,6 +134,10 @@ var ray_factor:=0.0
 var heat:float:
 	get: return target_heat(minute) if stage==5 else 0.0
 var hot_until := 0
+# One early decision per fuel load. It must not move the cold-wake clock.
+var fire_stir:=false
+var stoke_forecast:=-1
+var tended_end:=0
 var shielded := false
 var stamina := 100.0
 var heated_minutes := 0
@@ -271,10 +275,13 @@ func start_day2():
 	wet = 0.0
 	fire_end = 0
 	hot_until = 0
+	fire_stir=false
+	tended_end=0
 	surface_history.last=Vector2.INF
 	surface_history.fires.clear()
 	trail_lit.clear()
 	trail_fires.clear()
+	trail_hot_until.clear()
 	asleep = 0
 	low = warmth
 	low_time = minute
@@ -680,17 +687,41 @@ func state_name() -> String:
 	if warmth < cfg.cool_at: return "微冷"
 	return "舒适" if warmth < cfg.comfortable_at else "温暖"
 
+# [GAME] Decay starts before each named phase. The transition spans twice
+# the original plateau length, keeping roughly the same heat per load.
+static func burn_curve(remaining:int,hot_left:int) -> float:
+	if remaining<=0:
+		return cfg.ember_power*(1.0-smoothstep(0.0,cfg.ember_minutes,-remaining))
+	var blaze:=smoothstep(-cfg.blaze_minutes,cfg.blaze_minutes,hot_left)
+	var fading:=smoothstep(0.0,2*cfg.low_fire_minutes,remaining)
+	return lerpf(cfg.ember_power,lerpf(1.0,cfg.blaze_power,blaze),fading)
+
 func power(at:int) -> float:
-	if not fire_end: return 0.0
-	if at >= fire_end: return cfg.ember_power if at < fire_end+cfg.ember_minutes else 0.0
-	var yield_factor:float=1.0-fire_wind(at)*cfg.heat_wind_cost
-	if at < hot_until: return cfg.blaze_power*yield_factor
-	return yield_factor*(cfg.low_power if fire_end-at <= cfg.low_fire_minutes else 1.0)
+	if not fire_end or at>=fire_end+cfg.ember_minutes: return 0.0
+	return burn_curve(fire_end-at,hot_until-at)*maxf(0.0,1.0-fire_wind(at)*cfg.heat_wind_cost)
+
+func refuel_at(end:int) -> int:
+	return end-cfg.low_fire_minutes
+
+func refuel_locked(end:int) -> bool:
+	return minute<refuel_at(end)
+
+func fire_pause_at() -> int:
+	# Do not interrupt a warm night or a bed that cannot see the fire.
+	if fire_end==tended_end or not flame() or not fire_space or pile.x<1 or blocked: return -1
+	var at:=maxi(cfg.sunset,refuel_at(fire_end))
+	if at<=minute or at>=fire_end or at+cfg.ignition_minutes>=cfg.dawn: return -1
+	if forecast<=at or view_factor()<=0: return -1
+	return at
+
+func can_stoke_from_bed() -> bool:
+	if not fire_end or not fire_space or blocked or refuel_locked(fire_end): return false
+	return minute+cfg.ignition_minutes+(0 if fire_stir else cfg.bask_minutes)<cfg.dawn
 
 func fire_name() -> String:
 	if not fire_end: return "未点火"
 	if not flame(): return "余烬" if power(minute)>0 else "已熄灭"
-	if minute < hot_until: return "旺火"
+	if minute < hot_until and refuel_locked(fire_end): return "旺火"
 	return "小火" if flame()<=cfg.low_fire_minutes else "稳燃"
 
 func fuel_cost() -> Vector3i:
@@ -769,6 +800,7 @@ func tick_clock(activity:String):
 		breeze.clear()
 		note("风向转为"+wind_label_dir(wind_after))
 	observe(activity)
+	if phase!=Phase.SLEEP and fire_end and minute==refuel_at(fire_end): note(Tx.t("fading"))
 	if minute==fire_end: note("门火转为余烬")
 	if fire_end and minute==fire_end+cfg.ember_minutes: note("余烬熄灭")
 	if stage==5 and site==1 and has_vent_clog() and minute>=cfg.snow_event and not vent_due:
@@ -782,7 +814,13 @@ var surface_history = preload("res://snow_memory.gd").new()
 var snowfall := 0.0
 var lit_at := 0
 var trail_lit := {}
+var trail_hot_until := {}
 var trail_fires:Dictionary={}
+
+func trail_power(point:Vector2) -> float:
+	var remaining:int=trail_fires.get(point,0)-minute
+	if remaining<=0: return 0.0
+	return burn_curve(remaining,trail_hot_until.get(point,minute)-minute)
 
 func nearest_fire() -> Vector2:
 	var best:=Vector2.INF
@@ -819,6 +857,7 @@ func trail_action(bask:bool) -> String:
 		var before:=warmth
 		pass_day(mini(cfg.bask_minutes,trail_fires[near]-minute),"bask")
 		return "野外烤火  ·  回暖 %.1f" % (warmth-before)
+	if near.is_finite() and refuel_locked(trail_fires[near]): return Tx.t("full_fire") % clock(refuel_at(trail_fires[near]))
 	var cost:=trail_cost()
 	var need:=items((cost-pack).max(Vector3i.ZERO))
 	if need: return "背包缺 "+need
@@ -827,6 +866,7 @@ func trail_action(bask:bool) -> String:
 	pack-=cost
 	var span:int=cfg.extra_log if near.is_finite() else cfg.fire_minutes
 	if not near.is_finite(): trail_lit[point]=minute
+	trail_hot_until[point]=minute+cfg.blaze_minutes
 	trail_fires[point]=maxi(minute,trail_fires.get(point,minute))+roundi(span*(1.0-local_wind(point)*cfg.fuel_wind_cost))
 	pass_day(cfg.ignition_minutes,"kindle")
 	note("野外添柴" if near.is_finite() else "野外生火")
@@ -838,10 +878,13 @@ func outside_rate(action:String="") -> float:
 	if action=="walk": rate-=cfg.movement_heat
 	if action in ["work","collect"]: rate-=cfg.effort_heat
 	if near_fire() and power(minute)>0:
-		var boost:float=cfg.bask_gain if action in ["bask","dry","kindle"] else cfg.fireside_gain
+		# Tending fuel gives passive warmth. Only deliberate basking/drying uses full recovery.
+		var boost:float=cfg.bask_gain if action in ["bask","dry"] else cfg.fireside_gain
 		rate-=(cfg.watch_gain if action=="watch" else boost)*power(minute)
-	elif nearest_fire().is_finite():
-		rate-=cfg.bask_gain if action in ["bask","kindle"] else cfg.fireside_gain
+	elif not trail_fires.is_empty():
+		var pit:=nearest_fire()
+		if pit.is_finite():
+			rate-=(cfg.bask_gain if action=="bask" else cfg.fireside_gain)*trail_power(pit)
 	return rate
 
 # Forecast paid actions with real minutes on an independent copy, including cooling embers.
@@ -1100,6 +1143,7 @@ func kindle() -> String:
 	if phase!=Phase.FIELD: return "先起身到室外"
 	if not at_camp(): return trail_action(false)
 	if not fire_space: return "门外没有安全火位"
+	if refuel_locked(fire_end): return Tx.t("full_fire") % clock(refuel_at(fire_end))
 	unload()
 	var cost:=fuel_cost()
 	var missing:=items((cost-pile).max(Vector3i.ZERO))
@@ -1199,10 +1243,12 @@ func copy_state():
 	var trial=get_script().new(deep,weather_id,seed_val,wind_origin,basin)
 	trial.recording=false
 	for key in ["site","anchor","support","footing","reflector","fire_side","fire_space","stage","work_span","work_done","work_part","facing","pos","pile","pack","minute","wet","warmth","stamina",
-			"shielded","fire_end","hot_until","raised","padded","packed_minutes","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
+			"shielded","fire_end","hot_until","tended_end","raised","padded","packed_minutes","next_wake","vent_due","blocked","asleep","wind_after","wind_shifted","day_num"]:
 		trial.set(key,get(key))
 	trial.stock=stock.duplicate()
 	trial.trail_fires=trail_fires.duplicate()
+	trial.trail_lit=trail_lit.duplicate()
+	trial.trail_hot_until=trail_hot_until.duplicate()
 	trial.fraction=fraction
 	return trial
 
@@ -1289,6 +1335,7 @@ func approach() -> Vector2:
 
 func sleep():
 	if phase!=Phase.BED: return
+	fire_stir=false
 	if not asleep:
 		asleep=minute
 		first_bedding=pile.y
@@ -1311,6 +1358,7 @@ func sleep():
 func get_up():
 	if phase not in [Phase.WAKE,Phase.SLEEP,Phase.BED]: return
 	trips+=1
+	fire_stir=false
 	phase=Phase.FIELD
 	pos=approach()
 	note("起身照料营地")
@@ -1322,6 +1370,7 @@ func note(what:String, at:int = -1):
 	event_minutes.append(when)
 
 func wake(why:String):
+	fire_stir=false
 	phase = Phase.WAKE
 	wake_reason = why
 	note(why)
@@ -1351,6 +1400,7 @@ func advance(amount:int):
 		saved_heat+=warmth-no_fire
 		if flame(): heated_minutes+=1
 		var had_event:=vent_due
+		var check_fire:=minute+1==maxi(cfg.sunset,refuel_at(fire_end)) and fire_pause_at()==minute+1
 		tick_clock("睡眠")
 		rest_minutes+=1
 		stamina=minf(100,stamina+cfg.sleep_recovery)
@@ -1368,6 +1418,18 @@ func advance(amount:int):
 			wake("风雪压住通风口")
 		elif warmth<=cfg.wake_at and minute>=next_wake:
 			wake("冷醒")
+		elif check_fire and warmth>cfg.wake_at and facts().rate>0:
+			tended_end=fire_end
+			fire_stir=true
+			phase=Phase.WAKE
+			wake_reason=Tx.t("fire_stir") % flame()
+			# Price the quick action once with the same time, wind and exposure as a real trip.
+			var trial=copy_state()
+			trial.pos=trial.approach()
+			trial.kindle()
+			stoke_forecast=trial.forecast_cold()
+			note(wake_reason)
+		if fire_end and minute==refuel_at(fire_end) and not fire_stir: note(Tx.t("fading"))
 
 func respond(action:String):
 	if phase!=Phase.WAKE: return
@@ -1375,14 +1437,21 @@ func respond(action:String):
 	if action=="up":
 		get_up()
 		return
+	if fire_stir and action=="rest":
+		fire_stir=false
+		note(Tx.t("decline"))
+		phase=Phase.SLEEP
+		return
+	if fire_stir and action!="wood": return
 	var cost:=0
 	match action:
 		"wood":
-			if not fire_end or pile.x<1: return
+			if not can_stoke_from_bed() or pile.x<1: return
+			var quick:=fire_stir
 			get_up()
 			kindle()
 			if phase==Phase.FIELD:
-				prepare("bask")
+				if not quick: prepare("bask")
 				if phase==Phase.FIELD:
 					prepare("bed")
 					if phase==Phase.BED: sleep()

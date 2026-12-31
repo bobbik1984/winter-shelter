@@ -457,6 +457,7 @@ func run():
 	expect(game.s.nearest_fire().is_finite() and game.s.fire_end==0 and game.s.pack.z==0,"backpack fire outside camp")
 	var cold:float=game.s.warmth
 	await click("trailrest")
+	print("TRAIL at ignition=",cold," after bask=",game.s.warmth)
 	expect(game.s.warmth>cold,"outdoor recovery")
 	await capture("pit")
 	game.retry()
