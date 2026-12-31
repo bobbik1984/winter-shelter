@@ -1,0 +1,12 @@
+2026-12-31  a8630ea  Android 1.4.0-ridge  ARM64  versionCode 15
+Anonymous GET https://test.bobbik.org/winter/download/
+Previous HTML SHA-256 6738ccff7803d3638a615379db1bcff0a44a1f416809e4a4eab386409cd60312
+Server staging size and SHA-256 matched before atomic page replacement.
+PUBLISHED b1a781767e6e9a68fe1b6f47b0e08f45666e25f0cd6dcec810188805a1a942d0
+Buttons: winter-shelter-ridge-a8630ea.apk and winter-shelter-0f1c587.apk
+Original 0.9.4 card retained.
+https://test.bobbik.org/winter/download/winter-shelter-ridge-a8630ea.apk
+X1T and Windows independently parsed the button, downloaded the full file and verified the Android manifest.
+MANIFEST org.bobbik.wintershelter.ridge 1.4.0-ridge 15 arm64-v8a
+PUBLIC VERIFIED 30122580 ff2eb8b0d75d28ff26e09a37e220d04648ab4a7d31a72b1fc53dad854ec14d22
+X1T cmp against signed release: identical.

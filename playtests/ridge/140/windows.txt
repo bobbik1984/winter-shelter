@@ -1,0 +1,52 @@
+2026-12-31  a8630ea  Windows Godot 4.7.2  844 × 390
+rebuild/prepare.py  / headless run_all + injected touch in real 3D scenes
+Desktop captures. Concurrent background runs. No Android FPS or user observations.
+
+tests/run_all.gd
+BUDGET 雪沟 air=-8.25 thin=4.98 thick=2.96 incident=4.22 net_loss=-1.26
+BUDGET 高床雪洞 air=-2.5 thin=3.51 thick=1.49 incident=0.0 net_loss=1.49
+BUDGET 单坡棚 air=-9.0 thin=5.78 thick=3.76 incident=5.34 net_loss=-1.58
+BUDGET 倒木棚 air=-8.5 thin=5.57 thick=3.55 incident=4.93 net_loss=-1.38
+HEAT 0 air=-8.25 steady=4.2152235839524 stoked=6.74435773432384
+HEAT 1 air=-2.5 steady=0.0 stoked=0.0
+RIDGE checks=1429 failures=0
+
+tests/touch.gd
+FRAME near_cold fps 2.0 GPU ms 16.818000793457
+RESULT near ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "00:39  冷醒", "00:39  起身照料营地", "00:53  点火 · 1 柴", "00:58  火边取暖", "01:13  加铺床垫", "01:27  开始烘衣", "01:52  衣物已干", "01:52  回铺入睡", "03:12  门火转为余烬", "04:12  余烬熄灭", "07:00  寒冷生还"] low=48.8086337498209 finish=13:52 distance=30.0253225192428
+RESULT repeat ["13:52  营地完工", "13:52  点火 · 2 柴", "13:57  加铺床垫", "14:11  入睡", "18:29  门火转为余烬", "19:29  余烬熄灭", "07:00  安稳过夜"] low=53.1343089844783 finish=13:52 distance=21.860742919147
+RESULT far ["13:30  伐倒枯树", "14:58  营地完工", "14:58  点火 · 2 柴", "15:03  加铺床垫", "15:17  开始烘衣", "15:42  衣物已干", "15:42  入睡", "19:33  门火转为余烬", "20:33  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  起身照料营地", "02:10  清理通风口", "02:18  点火 · 1 柴", "02:23  火边取暖", "02:38  回铺入睡", "04:36  门火转为余烬", "05:36  余烬熄灭", "07:00  安稳过夜"] low=81.0242023946151 finish=14:58 distance=35.3782648220658
+TOUCH checks=3003 taps=239 failures=0
+
+tests/work_clock.gd
+WORK checks=99 failures=0
+
+tests/wind_map.gd
+WIND gpu_ms=12.2598665992419 push=(0.028767, -2.122772) checks=2190 failures=0
+
+tests/free_camp.gd
+FRAME pine_heat fps 3.0 GPU ms 12.8520002365112
+FREE RESULT pine ["13:31  营地完工", "13:45  火后立反射墙", "13:45  加铺床垫", "13:59  点火 · 2 柴", "14:04  入睡", "18:35  门火转为余烬", "19:35  余烬熄灭", "03:26  冷醒", "03:26  起身活动", "06:26  冷醒", "06:26  起身活动", "07:00  寒冷生还"] low=49.8378264437269 wall minutes=271 finish=13:31 distance=19.2600062265992
+FRAME trunk_heat fps 2.0 GPU ms 17.5
+FREE RESULT trunk ["13:26  营地完工", "13:40  火后立反射墙", "13:40  加铺床垫", "13:54  点火 · 2 柴", "13:59  入睡", "18:34  门火转为余烬", "19:34  余烬熄灭", "07:00  寒冷生还"] low=51.9813790285914 wall minutes=275 finish=13:26 distance=18.3350656703115
+FRAME bank_heat fps 3.0 GPU ms 15.3909997940063
+FRAME bank_raised fps 4.0 GPU ms 14.3170003890991
+FREE RESULT bank ["13:50  营地完工", "13:50  加铺床垫", "14:04  点火 · 2 柴", "14:25  已垒高雪床", "14:25  入睡", "17:55  门火转为余烬", "18:55  余烬熄灭", "07:00  安稳过夜"] low=53.493170447951 wall minutes=0 finish=13:50 distance=18.059227026999
+FREE checks=1054 taps=83 failures=0
+
+tests/overnight.gd
+FRAME hollow_heat fps 19.0 GPU ms 8.74199962615967
+REST hollow fps=36.0 gpu_ms=14.39
+RESULT hollow ["13:49  营地完工", "13:49  点火 · 2 柴", "13:54  开始烘衣", "14:19  衣物已干", "14:19  加铺床垫", "14:33  入睡", "18:26  门火转为余烬", "19:26  余烬熄灭", "07:00  安稳过夜"] low=62.5389587532905
+FRAME crest_heat fps 10.0 GPU ms 15.4469995498657
+REST crest fps=39.8 gpu_ms=12.43
+RESULT crest ["14:41  营地完工", "14:41  点火 · 2 柴", "14:46  开始烘衣", "15:11  衣物已干", "15:11  加铺床垫", "15:25  入睡", "19:17  门火转为余烬", "20:17  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  清理通风口", "07:00  安稳过夜"] low=76.5083278795108
+FRAME outpost_heat fps 15.0 GPU ms 11.4569997787476
+REST outpost fps=49.4 gpu_ms=12.66
+OUTPOST 180028 (-87.4781, 23.77737) 1 ["15:16  营地完工", "15:16  点火 · 2 柴", "15:21  加铺床垫", "15:35  开始烘衣", "16:00  衣物已干", "16:00  入睡", "19:54  门火转为余烬", "20:54  余烬熄灭", "02:10  积雪堵口", "02:10  风雪压住通风口", "02:10  清理通风口", "07:00  安稳过夜"] low=77.3995778689805
+OVERNIGHT checks=1131 taps=91 failures=0
+
+tests/lesson_touch.gd
+GUIDE checks=352 taps=48 failures=0
+
+Total checks=9258 failures=0

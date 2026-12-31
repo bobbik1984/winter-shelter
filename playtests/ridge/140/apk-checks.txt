@@ -1,0 +1,28 @@
+2026-12-31   Ridge 1.4.0-ridge   source a8630ea
+Verified rebuild tree 0189a2a1699f0ffae35ac11fa0651e7fb3de7301
+X1T Godot 4.3 stable 77dcf97d8, Android export, separate staging.
+63 source and asset SHA-256 entries matched.
+RIDGE checks=1429 failures=0
+MANIFEST org.bobbik.wintershelter.ridge 1.4.0-ridge 15 arm64-v8a
+APK winter-shelter-ridge-a8630ea.apk
+30122580 bytes
+SHA-256 ff2eb8b0d75d28ff26e09a37e220d04648ab4a7d31a72b1fc53dad854ec14d22
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: dafb9fbdc736f2c70864a7005cb199b70ab5816a6833e8ec3e5ba743fee338f5
+Matches 1.3.0 release certificate.
+
+Signed APK assets, Xvfb / Mesa software renderer, real 3D scenes
+FREE checks=1054 taps=83 failures=0
+GUIDE checks=352 taps=48 failures=0
+APK_3D_DONE
+pine 03:26 and 06:26 cold wakes, low=49.8378264437269
+trunk cold survival at dawn, low=51.9813790285914
+bank 14:25 raised then slept to dawn, low=53.4931724086611
+
+Separate extracted copy, 3D drawing disabled during touch replay
+OVERNIGHT checks=1131 taps=91 failures=0
+WORK checks=99 failures=0
+TOUCH checks=3003 taps=239 failures=0
+APK_UI_DONE
+No device installation, physical touch or sustained mobile performance measured.

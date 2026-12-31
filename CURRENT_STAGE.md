@@ -1,5 +1,13 @@
 # CURRENT_STAGE.md — 当前施工合同
 
+## 《隔脊》1.4.0-ridge · 2026-12-31 · R140
+
+[GAME] 基线 5b9b630。正式源码 a8630ea。仅更新《隔脊》Android 入口，保留原版 0.9.4 与 Web。回滚锚点为上一版下载页和 bb8c3f6 签名包。
+
+- [GAME] R140-Heat / R140-Bed / R140-Fire / R140-View。睡前对比加铺、垒床和实际冷醒，分开核对空气、受风、辐射、地面和衣湿。热量视图暂停快进并恢复视角。雪洞堵口必须干预。详见[现行规则](CORE_GAMEPLAY.md)、[四种构型的操作对照](playtests/ridge/140/README.md)。
+- [GAME] [Windows Godot 4.7.2](playtests/ridge/140/windows.txt) 逻辑和六组桌面渲染回放共 9,258 项检查，零失败。两组测试并发，844 × 390 夜间外景 60 帧采样 36.0–49.4 FPS，GPU 12.43–14.39 ms。Android 真机覆盖安装、操控、持续帧率与温升、真人读图仍待验证。
+- [GAME] R140-APK / R140-GET。[签名与包内回放](playtests/ridge/140/apk-checks.txt) · [公网核验](playtests/ridge/140/public.txt) · [下载页](https://test.bobbik.org/winter/download/) · [ARM64 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-a8630ea.apk)。包名 org.bobbik.wintershelter.ridge，versionCode 15。v2/v3 正式签名与上一版证书一致。X1T Godot 4.3 的 1,429 项逻辑检查通过，签名包解出资源后复测。先核对服务器暂存包，再更新下载卡片。匿名打开页面解析按钮并完整下载，30,122,580 字节，SHA-256 ff2eb8b0d75d28ff26e09a37e220d04648ab4a7d31a72b1fc53dad854ec14d22。
+
 ## 《隔脊》1.3.0-ridge · 2026-12-28 · Android 发布
 
 [下载页](https://test.bobbik.org/winter/download/) · [ARM64 APK](https://test.bobbik.org/winter/download/winter-shelter-ridge-bb8c3f6.apk) · [桌面回归](playtests/ridge/130/windows.txt) · [包内检查](playtests/ridge/130/apk-checks.txt) · [公网回下载](playtests/ridge/130/public.txt)

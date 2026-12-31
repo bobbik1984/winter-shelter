@@ -4,24 +4,24 @@
 project:
   name: Winter Shelter (Snow Shelter Challenge)
   code: wild
-  version: "1.3.0-ridge"
+  version: "1.4.0-ridge"
   status: dev
   tech: [Godot 4.3 stable, Compatibility, GDScript, NightCurve, NightSimulator]
-  current_milestone: "0.9.4 归档。《隔脊》1.3.0 已发布并完成公网回下载校验，Android 真机覆盖安装和性能待验证"
+  current_milestone: "0.9.4 归档。《隔脊》1.4.0 已发布并完成公网回下载校验，Android 真机覆盖安装和性能待验证"
   branch: master
   blocker: "Android 真机覆盖安装、交互与性能，以及真人读图观察待验"
-  updated: "2026-12-28"
-  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、连续施工、随机山谷、自由落点与实地过夜"
-  game_revision: "bb8c3f6"
-  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/night-valley/checks.txt, playtests/ridge/130/windows.txt, playtests/ridge/130/apk-checks.txt, playtests/ridge/130/public.txt]
+  updated: "2026-12-31"
+  playable: "《隔脊》教学与自由选址、气象与留守次夜、动态雪面、连续施工、随机山谷、自由落点、实地过夜、抬床和热量路径"
+  game_revision: "a8630ea"
+  evidence: [CURRENT_STAGE.md, HANDOVER_CODEX.md, playtests/balance_dec/README.md, playtests/ridge/README.md, playtests/ridge/decisions/README.md, playtests/ridge/110/README.md, playtests/ridge/night-valley/checks.txt, playtests/ridge/140/windows.txt, playtests/ridge/140/apk-checks.txt, playtests/ridge/140/public.txt]
 
 ridge_android:
-  version: "1.3.0-ridge"
-  version_code: 14
-  source: "bb8c3f6"
+  version: "1.4.0-ridge"
+  version_code: 15
+  source: "a8630ea"
   delivery: done
   device_validation: todo
-  evidence: playtests/ridge/130/public.txt
+  evidence: playtests/ridge/140/public.txt
 
 legacy_version: "0.9.4"
 legacy_revision: "0f1c587"
@@ -29,6 +29,27 @@ legacy_pending: "原版 Android 覆盖安装与 U5 新玩家独立试玩"
 legacy_playable: "五章与自由模式，八种常规屋型及帐篷套装，选址、施工、可干预夜晚、晨报、同图重试"
 
 phases:
+  - id: R140-F
+    name: "《隔脊》夜间热量与保暖"
+    tasks:
+      - {id: R140-Heat, text: "保暖净值、压实与湿衣、预报和归因", status: done, evidence: playtests/ridge/140/windows.txt}
+      - {id: R140-Bed, text: "垒高雪床及冷层和入口风", status: done, evidence: playtests/ridge/140/README.md}
+      - {id: R140-Fire, text: "门火遮挡和反射墙", status: done, evidence: playtests/ridge/140/windows.txt}
+      - {id: R140-View, text: "夜间体感变化与热量路径", status: done, evidence: playtests/ridge/140/README.md}
+  - id: R140-D
+    name: "《隔脊》Android 交付"
+    tasks:
+      - {id: R140-APK, text: "正式签名和包内回放", status: done, evidence: playtests/ridge/140/apk-checks.txt}
+      - {id: R140-GET, text: "公开按钮完整下载", status: done, evidence: playtests/ridge/140/public.txt}
+  - id: R140-V
+    name: "真机与玩家"
+    tasks:
+      - {id: R140-UPGRADE, text: "从 1.3.0 覆盖安装并保留解锁", status: todo}
+      - {id: R140-DEVICE, text: "真机操作热量路径、垒床与加铺", status: todo}
+      - {id: R140-PERF, text: "真机持续帧率与温升", status: todo}
+      - {id: R140-PLAYER, text: "真人独立解释冷醒和下局选择", status: todo}
+
+previous_ridge_phases:
   - id: R130-F
     name: "《隔脊》1.3.0 玩法与画面"
     tasks:
@@ -228,58 +249,25 @@ progress_review: {"accept": "1.3.0 技术验收 7/11，真机与真人待验 4 �
 # Dashboard v1 · 复核依据见对应阶段记录。无独立清单保留 null。
 dashboard_metrics:
   version: 1
-  as_of: '2026-12-28'
+  as_of: '2026-12-31'
   maturity:
-    implementation: 1.3.0 桌面与包内回归、正式签名和公网回下载
-    workflow: 1.3.0 桌面与包内回归、正式签名和公网回下载
-    delivery: 1.3.0 桌面与包内回归、正式签名和公网回下载
+    implementation: playtests/ridge/140/windows.txt
+    workflow: playtests/ridge/140/README.md
+    delivery: playtests/ridge/140/public.txt
   iteration:
-    scope: R130-Android
-    items:
-    - id: R130-Valley
-      status: done
-      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
-    - id: R130-Route
-      status: done
-      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
-    - id: R130-Night
-      status: done
-      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
-    - id: R130-View
-      status: done
-      evidence: CURRENT_STAGE.md 1.3 / playtests/ridge/night-valley/checks.txt
-    - id: R130-Publish
-      status: done
-      evidence: playtests/ridge/130/public.txt
+    scope: R140-Android
+    items: [R140-Heat, R140-Bed, R140-Fire, R140-View]
   acceptance:
-    scope: R130
+    scope: R140
     items:
-    - id: R130-A01  # 随机山谷与林缘树木
-      status: passed
-      evidence: playtests/ridge/night-valley/checks.txt
-    - id: R130-A02  # 视距与实地过夜
-      status: passed
-      evidence: playtests/ridge/130/windows.txt
-    - id: R130-A03  # 自由落点与抵达时间
-      status: passed
-      evidence: playtests/ridge/130/windows.txt
-    - id: R130-A04  # 施工时间
-      status: passed
-      evidence: playtests/ridge/130/windows.txt
-    - id: R130-A05  # 桌面回归复测
-      status: passed
-      evidence: playtests/ridge/130/windows.txt
-    - id: R130-A06  # 安装包核验
-      status: passed
-      evidence: playtests/ridge/130/apk-checks.txt
-    - id: R130-A07  # 公网下载
-      status: passed
-      evidence: playtests/ridge/130/public.txt
-    - id: R130-A08  # 覆盖升级
-      status: pending
-    - id: R130-A09  # 真机操作
-      status: pending
-    - id: R130-A10  # 帧率与温升
-      status: pending
-    - id: R130-A11  # 真人独立读图
-      status: pending
+      - {id: R140-A-Heat, status: passed, evidence: playtests/ridge/140/windows.txt}
+      - {id: R140-A-Bed, status: passed, evidence: playtests/ridge/140/bank_raised.png}
+      - {id: R140-A-Fire, status: passed, evidence: playtests/ridge/140/windows.txt}
+      - {id: R140-A-View, status: passed, evidence: playtests/ridge/140/README.md}
+      - {id: R140-A-Loop, status: passed, evidence: playtests/ridge/140/windows.txt}
+      - {id: R140-A-Package, status: passed, evidence: playtests/ridge/140/apk-checks.txt}
+      - {id: R140-A-Public, status: passed, evidence: playtests/ridge/140/public.txt}
+      - {id: R140-UPGRADE, status: pending}
+      - {id: R140-DEVICE, status: pending}
+      - {id: R140-PERF, status: pending}
+      - {id: R140-PLAYER, status: pending}
